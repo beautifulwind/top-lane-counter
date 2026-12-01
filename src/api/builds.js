@@ -5,7 +5,7 @@ import { getSavedInCounter } from './bookmarks';
 import { db } from './supabase';
 import { invalidateSearchIndex } from './searchIndex';
 import { invalidateBuildCount } from './buildCount';
-import { getItems, getLatestVersion, getRunes, getSummonerSpells } from './ddragon';
+import { freshGameData, getItems, getLatestVersion, getRunes, getSummonerSpells } from './ddragon';
 import { START_GOLD_MAX, compareBuilds, toProposalBuild, toRow } from '../lib/buildContent';
 import { toWikiPayload } from '../lib/wikiBuild';
 import { DIFFICULTY_BATCH, cleanDifficulty } from '../lib/difficulty';
@@ -309,8 +309,10 @@ export async function getStartGoldMax() {
 
 /** 빌드 입력·검토 화면이 쓰는 게임 데이터 + 시작템 합계 상한 */
 export async function getBuildGame() {
-  const [items, runes, spells, latest, startGoldMax] = await Promise.all([
-    getItems(), getRunes(), getSummonerSpells(), getLatestVersion(), getStartGoldMax(),
+  // 6-125: 저장된 게임 데이터를 쓰는 중이면 최신 패치 확인을 기다린 뒤 (옛 아이템·패치 번호로 등록하지 않게). DB 요청은 기다리지 않고 함께
+  const [[items, runes, spells, latest], startGoldMax] = await Promise.all([
+    freshGameData().then(() => Promise.all([getItems(), getRunes(), getSummonerSpells(), getLatestVersion()])),
+    getStartGoldMax(),
   ]);
   return { items, runes, spells, latest, startGoldMax };
 }

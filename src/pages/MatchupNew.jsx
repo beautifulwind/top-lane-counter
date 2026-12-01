@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { getChampions } from '../api/ddragon';
+import { freshGameData, getChampions } from '../api/ddragon';
 import { createMatchup, getBuildGame, saveDifficultyAfterCreate } from '../api/builds';
 import { getCountersFor } from '../api/content';
 import { getMyProposal } from '../api/proposals';
@@ -39,7 +39,7 @@ function MatchupNewForm() {
   const fromId = Number(params.get('from')) || null;
   const { data, error, loading, retry } = useAsync(async () => {
     const [list, game, mineProposal] = await Promise.all([
-      getChampions(), getBuildGame(), fromId ? getMyProposal(auth.user.id, fromId) : null,
+      freshGameData().then(getChampions), getBuildGame(), fromId ? getMyProposal(auth.user.id, fromId) : null,
     ]);
     const from = mineProposal?.type === 'new_counter' ? mineProposal : null;
     return { list, game, from, byId: Object.fromEntries(list.map((c) => [c.id, c])) };
