@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { getFollowedBuilds, getMyFollowingCards } from '../api/follow';
+import { getFollowedBuilds, getMyFollowingCards, getMyFollows } from '../api/follow';
 import { getChampionMap } from '../api/ddragon';
 import { isGuest, useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
 import { useBuildDifficulties } from '../lib/useBuildDifficulties';
 import { INFLUENCER_KINDS } from '../lib/nickname';
 import { ErrorBox, Loading } from '../components/Status';
+import Pagination from '../components/Pagination';
+import { useTitleInfo } from '../lib/titles';
 import InfluencerBuildCard from '../components/InfluencerBuildCard';
 import FollowButton from '../components/FollowButton';
 import InfluencerRow from '../components/InfluencerRow';
@@ -14,15 +16,19 @@ import { LayersIcon } from '../components/Icons';
 import MyChampions from '../components/MyChampions';
 
 export const NO_FOLLOW_TEXT = '아직 팔로우한 장인이 없습니다. 상단의 돋보기(장인 찾기)로 찾아보세요.';
-export const GUEST_FOLLOWING_TEXT = '비회원은 팔로우한 장인 목록을 볼 수 없습니다. 마이페이지에서 구글·카카오를 연결해 주세요.';
+export const NO_FOLLOWING_TEXT = '아직 팔로우한 사람이 없습니다. 상단의 돋보기(장인 찾기)로 장인을 찾거나, 개인 페이지에서 [팔로우]를 눌러 주세요.';
+export const GUEST_FOLLOWING_TEXT = '비회원은 팔로우한 사람 목록을 볼 수 없습니다. 마이페이지에서 구글·카카오를 연결해 주세요.';
+export const UNFOLLOWED_CLOSED_TEXT = '팔로우를 취소했습니다.';
+const FOLLOW_PAGE_SIZE = 20;
 
 /**
  * 팔로우 모아보기 (/following, 050 · SPEC 6-36). 상단 돋보기(장인 찾기) 검색 칸의 [내가 팔로우한 장인의 빌드 보기],
  * 내 목록(/lists, 6-82) [팔로우한 장인] 탭의 링크로 온다.
  * 탭 세 개 (?tab=list · ?tab=champions로 주소에 남는다):
  *  - 빌드: followed_builds — 팔로우한 장인들의 공개 빌드, 최근 수정순 20개씩 [더보기]. 카드 = 장인 닉네임·챔피언·상대법 이름 → 그 빌드로
- *  - 팔로우한 장인: my_following_cards(079, 없으면 my_following) — 20개씩, 장인 목록(/influencers)과 같은 카드(InfluencerRow, 6-115):
- *    사진(없으면 첫 글자 원)·닉네임·「인증」·유형·빌드 수·팔로워 수 + [팔로우중](누르면 취소, 다시 누르면 팔로우).
+ *  - 팔로우: 장인 + 개인 페이지 회원(my_follows_page, 083·6-130. 없거나 실패하면 my_following_cards → my_following, 장인만) — 20개씩 쪽 번호(?page=),
+ *    장인 목록(/influencers)과 같은 카드(InfluencerRow): 사진(없으면 첫 글자 원)·닉네임·「인증」 또는 「회원」·빌드 수·팔로워 수 + [팔로우중](누르면 취소, 다시 누르면 팔로우).
+ *    페이지가 닫힌 회원은 링크·수 없이 안내만, 취소할 수 있다(다시 팔로우는 못 함). 정지 중·탈퇴한 사람은 DB가 뺀다.
  *    063: 팔로우한 날은 보이지 않는다(DB도 주지 않음). 비회원(게스트)은 이 탭에서 안내만(DB도 거부).
  *  - 내 챔피언 (6-116, 080): 내 목록(/lists?tab=champions)과 같은 화면(components/MyChampions). 비회원도 쓸 수 있다.
  * 로그인하지 않았으면 로그인 안내만. 게스트도 빌드·내 챔피언 탭은 쓸 수 있다.
@@ -50,7 +56,7 @@ export default function Following() {
             <button type="button" role="tab" id="ft-builds" aria-selected={tab === 'builds'} aria-controls="ft-panel"
               className={tab === 'builds' ? 'btn btn-small on' : 'btn btn-small'} onClick={() => setTab('builds')}>빌드</button>
             <button type="button" role="tab" id="ft-list" aria-selected={tab === 'list'} aria-controls="ft-panel"
-              className={tab === 'list' ? 'btn btn-small on' : 'btn btn-small'} onClick={() => setTab('list')}>팔로우한 장인</button>
+              className={tab === 'list' ? 'btn btn-small on' : 'btn btn-small'} onClick={() => setTab('list')}>팔로우</button>
             <button type="button" role="tab" id="ft-champions" aria-selected={tab === 'champions'} aria-controls="ft-panel"
               className={tab === 'champions' ? 'btn btn-small on' : 'btn btn-small'} onClick={() => setTab('champions')}>내 챔피언</button>
           </div>
@@ -121,30 +127,75 @@ function FollowedBuilds({ userId }) {
   );
 }
 
-/** 내가 팔로우한 장인 목록 — 내 목록(/lists) [팔로우한 장인] 탭도 쓴다 */
+/**
+ * 내가 팔로우한 장인·회원 목록 — 내 목록(/lists) [팔로우] 탭도 쓴다. 20개씩 쪽 번호(주소 ?page=, 서버가 나눔).
+ * 새 함수가 한 번 실패하면 이 화면에서는 계속 예전 방식(장인만).
+ */
 export function FollowingList({ userId }) {
-  const list = usePaged((page) => async () => ({ page: await getMyFollowingCards(page) }), [userId]);
-  const [now, setNow] = useState({}); // 이 화면에서 바꾼 것 { 장인 id: { following, follower_count } }
-  if (list.loading && !list.data) return <Loading />;
-  if (list.error) return <ErrorBox error={list.error} onRetry={list.retry} />;
-  if (list.total === 0) return <p className="empty">{NO_FOLLOW_TEXT}</p>;
+  const [params, setParams] = useSearchParams();
+  const wanted = Math.max(1, Number.parseInt(params.get('page') ?? '', 10) || 1);
+  const legacy = useRef(false);
+  const listRef = useRef(null);
+  const moved = useRef(false);
+  const { data, error, loading, retry } = useAsync(async () => {
+    if (legacy.current) return getMyFollowingCards(wanted);
+    const r = await getMyFollows(wanted);
+    if (r.legacy) legacy.current = true;
+    return r;
+  }, [userId, wanted]);
+  const [now, setNow] = useState({}); // 이 화면에서 바꾼 것 { id: { following, follower_count } }
+  useTitleInfo(); // 회원의 대표 칭호 이름·그림
+
+  const total = Number(data?.total) || 0;
+  const pages = Math.max(1, Math.ceil(total / FOLLOW_PAGE_SIZE));
+  const setPage = (n) => {
+    const next = new URLSearchParams(params);
+    if (n <= 1) next.delete('page');
+    else next.set('page', String(n));
+    setParams(next, { replace: true });
+  };
+  const go = (n) => { moved.current = true; setPage(n); };
+  // 끝 쪽을 넘은 주소(취소로 줄어든 경우 등) → 끝 쪽
+  const past = !loading && !!data && total > 0 && wanted > pages;
+  useEffect(() => { if (past) setPage(pages); }, [past, pages]);
+  useEffect(() => {
+    if (!moved.current || loading) return;
+    moved.current = false;
+    listRef.current?.scrollIntoView?.({ block: 'start' });
+    listRef.current?.querySelector('li a')?.focus({ preventScroll: true });
+  });
+
+  if (error) return <ErrorBox error={error} onRetry={retry} />;
+  if (loading || !data || past) return <Loading />;
+  if (total === 0) return <p className="empty">{NO_FOLLOWING_TEXT}</p>;
   return (
-    <section aria-label="내가 팔로우한 장인">
-      <p className="hint">팔로우한 장인 {list.total}명 · [팔로우중]을 누르면 팔로우를 취소합니다.</p>
-      <ul className="inf-rows following-list">
-        {list.items.map((p) => {
+    <section aria-label="내가 팔로우한 사람">
+      <p className="hint">팔로우한 사람 {total}명 · [팔로우중]을 누르면 팔로우를 취소합니다.</p>
+      <ul className="inf-rows following-list" ref={listRef}>
+        {data.items.map((p) => {
           const st = now[p.id];
+          const member = p.kind === 'member';
+          const closed = member && p.page_open === false;
+          const following = st ? st.following : true;
           return (
-            <InfluencerRow key={p.id} p={p} kind={INFLUENCER_KINDS[p.influencer] ?? '장인'} followerCount={st ? st.follower_count : p.follower_count}>
-              <FollowButton
-                id={p.id} nickname={p.nickname} following={st ? st.following : true}
-                onChange={(r) => setNow((m) => ({ ...m, [p.id]: { following: !!r?.following, follower_count: Number(r?.follower_count) || 0 } }))}
-              />
+            <InfluencerRow
+              key={p.id} p={p} member={member} closed={closed}
+              kind={member ? null : (INFLUENCER_KINDS[p.influencer] ?? '장인')}
+              followerCount={st ? st.follower_count : p.follower_count}
+            >
+              {closed && !following ? (
+                <span className="hint" role="status">{UNFOLLOWED_CLOSED_TEXT}</span> // 닫힌 페이지는 다시 팔로우할 수 없다
+              ) : (
+                <FollowButton
+                  member={member} id={p.id} nickname={p.nickname} following={following}
+                  onChange={(r) => setNow((m) => ({ ...m, [p.id]: { following: !!r?.following, follower_count: Number(r?.follower_count) || 0 } }))}
+                />
+              )}
             </InfluencerRow>
           );
         })}
       </ul>
-      <MoreButton list={list} unit="명" />
+      <Pagination page={Math.min(wanted, pages)} pages={pages} go={go} />
     </section>
   );
 }

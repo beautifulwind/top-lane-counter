@@ -82,6 +82,7 @@ export const TABLES = {
   link_domains: LINK_DOMAINS(), // 047 허용 사이트 9개
   photo_reports: [], // 062 프로필 사진 신고 { id, owner_id, photo_path, reporter_id, reason, detail, status, created_at }
   link_reports: [], // 047 링크 신고 { id, link_id, reporter_id, reason, detail, status, created_at }
+  member_follows: [], // 083 { follower_id, member_id, created_at }
   influencer_follows: [], // 050 팔로우 { follower_id, influencer_id, created_at } (followRpc가 쓴다)
   // 014 경험치·칭호 (내 기록만 넣는다 — RLS 흉내는 테스트가 그렇게 넣는 것으로)
   xp_events: [],
@@ -152,7 +153,7 @@ export const EMPTY_USAGE = () => ({
 });
 // 테스트가 바꾸는 상태. setupTests.js가 테스트마다 초기화한다.
 export const fakeState = {
-  error: null, session: null, initError: null, oauthCalls: [], linkCalls: [], linkError: null, listeners: new Set(),
+  error: null, session: null, initError: null, oauthCalls: [], linkCalls: [], linkError: null, listeners: new Set(), followsPageCalls: [], // 083
   queryLog: [], inserts: [], insertError: null, pendingCounts: null, pendingCountsAsked: 0, rpcCalls: [], memberCalls: [], memberStats: { total: 0, members: 0, guests: 0, google: 0, kakao: 0, both: 0, new_7d: 0, new_7d_members: 0 }, members: [], memberInfo: {}, memberDetail: {}, deletedWritings: {}, buildRevisions: {}, rpcError: null, rpcErrorCode: null, reviewCalls: [], reviewers: {}, boardError: null,
   functionCalls: [], functionError: null, deleteApple: null, // Edge Function 호출 (017 delete-account, 6-65 Apple 결과)
   anonCalls: [], anonError: null, anonDelay: null, hideCounts: {}, signOutCalls: [], touched: 0, // 비회원 (020)
@@ -183,6 +184,7 @@ export function resetFake() {
   TABLES.link_reports = [];
   TABLES.photo_reports = [];
   TABLES.influencer_follows = [];
+  TABLES.member_follows = []; // 083
   fakeState.followStatusCalls = [];
   fakeState.searchCalls = [];
   fakeState.directoryCalls = [];
@@ -267,6 +269,8 @@ export function resetFake() {
   fakeState.restriction = null; // 068 내 활동 제한 (my_restriction)
   fakeState.restrictionsMissing = false; // true = 068 실행 전 DB
   fakeState.followCardsMissing = false; // true = 079 실행 전 DB (my_following_cards 없음)
+  fakeState.memberFollowsMissing = false; // true = 083 실행 전 DB
+  fakeState.followsPageCalls = [];
   fakeState.followCardsCalls = 0;
   TABLES.user_restrictions = [];
   fakeState.warningsMissing = false; // true = 069 실행 전 DB
@@ -1929,9 +1933,10 @@ function titleRpc(name, args) {
 
 // ---- 050 장인 팔로우 (SPEC 6-36): DB 함수와 같은 규칙만 흉내 낸다 ----
 const FOLLOW_RPCS = ['follow_influencer', 'unfollow_influencer', 'follow_status', 'influencer_builds', 'influencer_followers', 'influencer_follower_count',
-  'search_influencers', 'influencer_directory', 'followed_builds', 'my_following', 'my_following_cards', 'admin_influencer_list'];
+  'search_influencers', 'influencer_directory', 'followed_builds', 'my_following', 'my_following_cards', 'admin_influencer_list',
+  'follow_member', 'unfollow_member', 'member_follow_state', 'my_follows_page'];
 function followRpc(name, args) {
-  const writing = ['follow_influencer', 'unfollow_influencer'].includes(name);
+  const writing = ['follow_influencer', 'unfollow_influencer', 'follow_member', 'unfollow_member'].includes(name);
   if (writing) fakeState.rpcCalls.push({ name, args });
   if (name === 'follow_status') fakeState.followStatusCalls.push(args.p_users);
   if (fakeState.rpcError && writing) return { data: null, error: { message: fakeState.rpcError, code: fakeState.rpcErrorCode ?? '42501' } };
@@ -2016,7 +2021,59 @@ function followRpc(name, args) {
       })),
     }));
   }
+  // 083 회원 팔로우: 흐름만 (규칙 자체는 supabase/tests/member_follows_test.sql)
+  const restrictedNow = (id) => TABLES.user_restrictions.some((r) => r.user_id === id && !r.lifted_at && Date.parse(r.ends_at) > Date.now());
+  const publicCount = (id) => TABLES.builds.filter((b) => b.author_id === id && b.status === 'approved' && (b.counter?.status ?? 'approved') === 'approved').length;
+  const pageOpen = (id) => {
+    const p = prof(id);
+    return !!p && !!p.nickname && !p.influencer && p.role !== 'admin' && !p.is_guest && !restrictedNow(id) && publicCount(id) >= 5;
+  };
+  const memberCount = (id) => TABLES.member_follows.filter((f) => f.member_id === id).length;
+  if (['follow_member', 'unfollow_member', 'member_follow_state', 'my_follows_page'].includes(name) && fakeState.memberFollowsMissing) {
+    return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name} in the schema cache` } };
+  }
+  if (name === 'member_follow_state') {
+    if (!pageOpen(args.p_user)) return ok(null);
+    return ok({ follower_count: memberCount(args.p_user), following: TABLES.member_follows.some((f) => f.follower_id === meRow?.id && f.member_id === args.p_user) });
+  }
   if (!meRow) return { data: null, error: { message: 'permission denied for function ' + name, code: '42501' } };
+  if (name === 'follow_member') {
+    if (fakeState.restriction) return { data: null, error: { code: 'TL423', message: '활동이 제한된 상태입니다.' } };
+    if (!pageOpen(args.p_user)) return { data: null, error: { message: '개인 페이지가 열린 회원만 팔로우할 수 있습니다.', code: 'P0002' } };
+    if (args.p_user === meRow.id) return { data: null, error: { message: '나 자신은 팔로우할 수 없습니다.', code: '23514' } };
+    if (!TABLES.member_follows.some((f) => f.follower_id === meRow.id && f.member_id === args.p_user)) {
+      TABLES.member_follows.push({ follower_id: meRow.id, member_id: args.p_user, created_at: new Date().toISOString() });
+    }
+    return ok({ following: true, follower_count: memberCount(args.p_user) });
+  }
+  if (name === 'unfollow_member') {
+    TABLES.member_follows = TABLES.member_follows.filter((f) => !(f.follower_id === meRow.id && f.member_id === args.p_user));
+    return ok({ following: false, follower_count: memberCount(args.p_user) });
+  }
+  if (name === 'my_follows_page') {
+    fakeState.followsPageCalls.push(args.p_page);
+    if (meRow.is_guest) return { data: null, error: { message: '비회원은 팔로우한 사람 목록을 볼 수 없습니다.', code: '42501' } };
+    const all = [
+      ...TABLES.influencer_follows.filter((f) => f.follower_id === meRow.id && isInf(f.influencer_id))
+        .map((f) => ({ id: f.influencer_id, at: f.created_at, kind: 'influencer' })),
+      ...TABLES.member_follows.filter((f) => f.follower_id === meRow.id && !isInf(f.member_id))
+        .map((f) => ({ id: f.member_id, at: f.created_at, kind: 'member' })),
+    ].filter((x) => prof(x.id)?.nickname && !restrictedNow(x.id))
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)) || String(a.id).localeCompare(String(b.id)));
+    return ok(structuredClone({
+      total: all.length, page: Math.max(1, args.p_page ?? 1), size: 20,
+      items: pageOf(all, args.p_page).map((x) => {
+        const u = prof(x.id);
+        const open = x.kind === 'influencer' || pageOpen(x.id);
+        return {
+          id: x.id, kind: x.kind, nickname: u.nickname, photo_path: u.photo_path ?? null, influencer: u.influencer ?? null,
+          main_title: u.main_title ?? null, page_open: open,
+          follower_count: !open ? null : x.kind === 'influencer' ? count(x.id) : memberCount(x.id),
+          build_count: !open ? null : publicCount(x.id),
+        };
+      }),
+    }));
+  }
   if (name === 'follow_status') {
     return ok(Object.fromEntries([...new Set(args.p_users ?? [])].map((u) => [u, isInf(u) && TABLES.influencer_follows.some((f) => f.follower_id === meRow.id && f.influencer_id === u)])));
   }

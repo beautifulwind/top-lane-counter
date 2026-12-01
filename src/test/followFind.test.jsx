@@ -7,7 +7,7 @@ import TopSearch from '../components/TopSearch';
 import { fakeFetch } from './fakeDdragon';
 import { TABLES, fakeBuild, fakeLogin, fakeState } from './fakeSupabase';
 import { NO_RESULT_TEXT } from '../components/InfluencerSearch';
-import { NO_FOLLOW_TEXT } from '../pages/Following';
+import { NO_FOLLOWING_TEXT, NO_FOLLOW_TEXT } from '../pages/Following';
 
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(fakeFetch());
@@ -137,8 +137,8 @@ test('모아보기: 팔로우한 장인이 없으면 안내 (빌드·장인 탭 
   fakeLogin('u-m', { nickname: '회원' }); // 063: 비회원은 장인 탭에서 안내만 (followPrivacy.test.jsx)
   start('/following');
   expect(await screen.findByText(NO_FOLLOW_TEXT)).toBeTruthy();
-  fireEvent.click(screen.getByRole('tab', { name: '팔로우한 장인' }));
-  expect(await screen.findByText(NO_FOLLOW_TEXT)).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: '팔로우' }));
+  expect(await screen.findByText(NO_FOLLOWING_TEXT)).toBeTruthy();
   expect(where()).toBe('/following?tab=list');
 });
 
@@ -184,7 +184,7 @@ test('모아보기 팔로우한 장인: 목록에서 [팔로우중]을 누르면
   follow('u-fan', 'u-103', '2026-11-05T00:00:00Z');
   follow('u-other', 'u-103');
   start('/following?tab=list');
-  const sec = await screen.findByRole('region', { name: '내가 팔로우한 장인' });
+  const sec = await screen.findByRole('region', { name: '내가 팔로우한 사람' });
   const rows = [...sec.querySelectorAll('.inf-row')]; // 6-115: 장인 목록과 같은 카드
   expect(rows.map((r) => r.querySelector('.user-nick').textContent)).toEqual(['칭호없음', '탑고수']); // 최근 팔로우 순
   expect(rows[0].textContent).toMatch(/프로게이머 · 빌드 \d+ · 팔로워 2/);

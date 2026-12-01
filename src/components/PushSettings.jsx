@@ -23,7 +23,7 @@ export default function PushSettings({ auth }) {
       <p className="lead">
         {APPROVAL_ENABLED
           ? `켜 두면 ${staffAccount ? '새 제안·문의·오류 신고·새 신고나 ' : ''}내 제안의 처리 결과를 휴대폰 잠금 화면 알림으로 받습니다.`
-          : `켜 두면 ${staffAccount ? (auth.isOperatorAccount ? '새 상대법·새 빌드·새 글·새 문의·새 오류 신고·새 신고·새 장인 신청이나 ' : '새 문의·새 오류 신고·새 신고나 ') : ''}숨겨졌던 내 상대법·빌드가 다시 공개된 소식, 내가 만들거나 고친 빌드의 수정 소식, 장인 인증 결과, 팔로우한 장인의 새 빌드, 내 글·댓글에 달린 새 댓글·답글, 새 공지를 휴대폰 잠금 화면 알림으로 받습니다.`}
+          : `켜 두면 ${staffAccount ? (auth.isOperatorAccount ? '새 상대법·새 빌드·새 글·새 문의·새 오류 신고·새 신고·새 장인 신청이나 ' : '새 문의·새 오류 신고·새 신고나 ') : ''}숨겨졌던 내 상대법·빌드가 다시 공개된 소식, 내가 만들거나 고친 빌드의 수정 소식, 장인 인증 결과, 팔로우한 장인의 새 빌드, 내 글·댓글에 달린 새 댓글·답글, 새 공지, 내 개인 페이지가 열린 소식을 휴대폰 잠금 화면 알림으로 받습니다.`}
         알림을 누르면 그 내용을 볼 수 있는 화면으로 갑니다.
       </p>
       {support === 'ok' ? <DeviceSwitch userId={auth.user.id} />
@@ -184,8 +184,11 @@ function PushKinds({ userId, influencer, staffAccount, operatorAccount, operator
       </label>
       <label className="check-row">
         <input type="checkbox" checked={settings.notice !== false} onChange={(e) => change('notice', e.target.checked)} />
-        {/* 051: 푸시 묶음 notice (기본 켜짐). 운영자가 [알림 보내기]를 켜고 올린 공지만 */}
-        <span>공지: 운영자가 새 공지를 올렸을 때</span>
+        {/* 051: 푸시 묶음 notice (기본 켜짐). 운영자가 [알림 보내기]를 켜고 올린 공지, 083: 내 개인 페이지가 열렸다는 알림 */}
+        <span>
+          공지: 운영자가 새 공지를 올렸을 때, 내 개인 페이지가 열렸을 때
+          <small className="hint">꺼 두어도 알림 목록에는 쌓입니다.</small>
+        </span>
       </label>
       {influencer && (
         <label className="check-row">

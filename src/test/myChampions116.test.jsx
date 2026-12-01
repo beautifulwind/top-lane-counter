@@ -186,7 +186,7 @@ test('20개씩 쪽 번호(?page=), 차단한 사람의 빌드는 빼고 개수 �
 
 test('비로그인: 다른 탭과 같은 로그인 안내 (/lists·/following 모두), 함수를 부르지 않음', async () => {
   start('/lists?tab=champions');
-  expect(await screen.findByText(/로그인하면 저장한 빌드와 팔로우한 장인을 모아 볼 수 있습니다/)).toBeTruthy();
+  expect(await screen.findByText(/로그인하면 저장한 빌드와 팔로우한 사람을 모아 볼 수 있습니다/)).toBeTruthy();
   expect(screen.queryByRole('region', { name: '내 챔피언' })).toBeNull();
   cleanup();
   start('/following?tab=champions');
@@ -195,11 +195,11 @@ test('비로그인: 다른 탭과 같은 로그인 안내 (/lists·/following �
   expect(calls('my_champions')).toHaveLength(0);
 });
 
-test('탭 순서: /lists = 저장한 빌드 · 팔로우한 장인 · 내 챔피언, /following도 세 번째 탭으로 같은 화면 · 비회원도 쓸 수 있음', async () => {
+test('탭 순서: /lists = 저장한 빌드 · 팔로우 · 내 챔피언, /following도 세 번째 탭으로 같은 화면 · 비회원도 쓸 수 있음', async () => {
   fakeLogin('u-me', { nickname: '나' });
   start('/lists');
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map((t) => t.textContent)).toEqual(['저장한 빌드', '팔로우한 장인', '내 챔피언']);
+  expect(tabs.map((t) => t.textContent)).toEqual(['저장한 빌드', '팔로우', '내 챔피언']);
   fireEvent.click(tabs[2]);
   expect(await panel()).toBeTruthy();
   expect(where()).toBe('/lists?tab=champions');
@@ -208,7 +208,7 @@ test('탭 순서: /lists = 저장한 빌드 · 팔로우한 장인 · 내 챔피
   cleanup();
   start('/following');
   const ftabs = await screen.findAllByRole('tab');
-  expect(ftabs.map((t) => t.textContent)).toEqual(['빌드', '팔로우한 장인', '내 챔피언']);
+  expect(ftabs.map((t) => t.textContent)).toEqual(['빌드', '팔로우', '내 챔피언']);
   fireEvent.click(ftabs[2]);
   expect(await panel()).toBeTruthy();
   expect(where()).toBe('/following?tab=champions');

@@ -72,6 +72,8 @@ export function followedBuildTitle(message) {
 // web-push(supabase/functions/web-push/index.ts)와 같은 제목·주소 — 테스트가 둘을 맞춰 본다
 export const NOTICE_TITLE = '새 공지가 올라왔습니다';
 export const NEW_FOLLOWERS_PATH = '/me/followers';
+// 083 member_page_opened: 내 개인 페이지로 (/me/page → /u/내 id). 휴대폰 알림(web-push)도 같은 주소
+export const MY_PAGE_PATH = '/me/page';
 /** 공지 알림 문장에서 「」 안의 공지 제목 (없으면 null) */
 export function noticeSubject(message) {
   const m = /「(.*)」\s*$/.exec(String(message ?? '').trim());
@@ -213,6 +215,9 @@ export function describeNotification(n, name = (id) => id, titleBook = []) {
   }
   if (n.kind === 'new_followers') {
     return { icon: 'users', title: String(n.message ?? '오늘 새 팔로워가 생겼습니다').replace(/\.$/, ''), subject: null, detail: null, to: NEW_FOLLOWERS_PATH };
+  }
+  if (n.kind === 'member_page_opened') {
+    return { icon: 'users', title: n.message ?? '개인 페이지가 생성됐습니다.', subject: null, detail: null, to: MY_PAGE_PATH };
   }
   if (n.kind === 'build_edited') {
     // 067: 빌드 수정·되돌리기. 운영자 몫("○○님이 △△님의 빌드를…")은 수정 기록 화면으로, 작성자·기여자 몫("회원님의"·"회원님이 참여한")은 그 빌드의 상대법 화면으로

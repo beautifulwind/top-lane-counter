@@ -84,3 +84,33 @@ export async function getMyFollowingCards(page = 1) {
   if (cardsMissing(error)) return getMyFollowing(page);
   throw friendly(error, '팔로우한 장인 목록을 불러오지 못했습니다.');
 }
+
+// ---- 개인 페이지 회원 팔로우 (083, SPEC 6-129·6-130) ----
+
+/** 개인 페이지가 열린 회원 팔로우 (로그인한 사람, 게스트 포함). { following: true, follower_count } */
+export const followMember = (id) => rpc('follow_member', { p_user: id }, '팔로우하지 못했습니다.');
+
+/** 회원 팔로우 취소 (페이지가 닫혀도, 활동 제한 중에도). { following: false, follower_count } */
+export const unfollowMember = (id) => rpc('unfollow_member', { p_user: id }, '팔로우를 취소하지 못했습니다.');
+
+/** 개인 페이지의 { follower_count, following } (비로그인도). 닫혔거나 못 읽으면 null - 팔로우 버튼·팔로워 수만 빠진다 */
+export async function getMemberFollowState(id) {
+  try {
+    const { data, error } = await db().rpc('member_follow_state', { p_user: String(id ?? '') });
+    return error ? null : (data ?? null);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 내가 팔로우한 장인 + 회원 (083 my_follows_page, 20개씩). { total, page, size, items: [{ id, kind, nickname, photo_path, influencer,
+ * main_title, page_open, follower_count, build_count }] }. 함수가 없거나 실패하면 조용히 예전 방식(my_following_cards, 장인만)으로: legacy true.
+ */
+export async function getMyFollows(page = 1) {
+  try {
+    const { data, error } = await db().rpc('my_follows_page', { p_page: page });
+    if (!error && Array.isArray(data?.items)) return data;
+  } catch { /* 아래 예전 방식 */ }
+  return { ...(await getMyFollowingCards(page)), legacy: true };
+}

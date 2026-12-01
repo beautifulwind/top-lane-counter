@@ -17,7 +17,7 @@ export const NO_SAVED_TEXT = '아직 저장한 빌드가 없습니다. 빌드 �
  * 내 목록 (/lists, SPEC 6-82). ☰ 메뉴 [내 목록 보기]로 온다. 위쪽 탭 세 개 (?tab=following · ?tab=champions로 주소에 남는다):
  *  - 저장한 빌드 (기본): my_saved_builds — 최근 저장순, 줄 모양은 전체 빌드 목록(/builds)과 같은 BuildRow(왼쪽 강조선 카드).
  *    20개씩 쪽 번호(이전 · 1 2 3 … · 다음, 쪽은 ?page=, 6-87), 차단한 사람의 빌드는 숨기고 개수 안내, 지금 볼 수 없는(숨김) 빌드 수 안내.
- *  - 팔로우한 장인: 팔로우 모아보기(/following)의 목록 그대로 (063 규칙: 내 것만, 팔로우한 날 없음, 비회원은 안내만).
+ *  - 팔로우: 팔로우 모아보기(/following)의 목록 그대로 (장인 + 회원, 6-130) (063 규칙: 내 것만, 팔로우한 날 없음, 비회원은 안내만).
  *  - 내 챔피언 (6-116, 080): 내가 하는 챔피언 최대 10개를 골라 그 챔피언들의 공개 빌드를 모아 본다 (components/MyChampions, /following과 같은 탭). 비회원도 쓸 수 있다.
  * 로그인하지 않았으면 로그인 안내만. 닉네임 전이면 목록은 보이고 저장하려면 닉네임이 필요하다고 알려 준다 (/following과 같은 규칙).
  */
@@ -35,7 +35,7 @@ export default function MyLists() {
       <h1 className="doc-title page-title"><BookmarkIcon size={26} className="title-icon" /> 내 목록</h1>
       {auth.status !== 'signedIn' ? (
         <p className="notice" role="status">
-          로그인하면 저장한 빌드와 팔로우한 장인을 모아 볼 수 있습니다.{' '}
+          로그인하면 저장한 빌드와 팔로우한 사람을 모아 볼 수 있습니다.{' '}
           <Link to="/login" state={{ from: `${location.pathname}${location.search}` }}>로그인</Link>
         </p>
       ) : (
@@ -44,7 +44,7 @@ export default function MyLists() {
             <button type="button" role="tab" id="ml-saved" aria-selected={tab === 'saved'} aria-controls="ml-panel"
               className={tab === 'saved' ? 'btn btn-small on' : 'btn btn-small'} onClick={() => setTab('saved')}>저장한 빌드</button>
             <button type="button" role="tab" id="ml-following" aria-selected={tab === 'following'} aria-controls="ml-panel"
-              className={tab === 'following' ? 'btn btn-small on' : 'btn btn-small'} onClick={() => setTab('following')}>팔로우한 장인</button>
+              className={tab === 'following' ? 'btn btn-small on' : 'btn btn-small'} onClick={() => setTab('following')}>팔로우</button>
             <button type="button" role="tab" id="ml-champions" aria-selected={tab === 'champions'} aria-controls="ml-panel"
               className={tab === 'champions' ? 'btn btn-small on' : 'btn btn-small'} onClick={() => setTab('champions')}>내 챔피언</button>
           </div>

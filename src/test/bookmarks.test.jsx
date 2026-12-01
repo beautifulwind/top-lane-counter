@@ -1,4 +1,4 @@
-// 6-82: 빌드 저장(북마크, 066) + 내 목록 /lists ([저장한 빌드] [팔로우한 장인])
+// 6-82: 빌드 저장(북마크, 066) + 내 목록 /lists ([저장한 빌드] [팔로우])
 // 저장 버튼(로그인·닉네임 안내는 추천과 같은 방식, 누르면 저장/다시 누르면 해제, 비회원·내 빌드도 저장, 서버 거절 사유),
 // 066 전 DB에서도 빌드 화면이 열림, 내 목록(최근 저장순·BuildRow 재사용·20개씩·숨김/차단 안내·팔로우 탭 063 규칙), 메뉴 [내 목록 보기]
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -133,7 +133,7 @@ test('메뉴 [내 목록 보기] → /lists, 로그인 전에는 로그인 안�
   const menu = await openMenu();
   fireEvent.click(menu.getByRole('link', { name: '내 목록 보기' }));
   expect(where()).toBe('/lists');
-  const note = await screen.findByText(/로그인하면 저장한 빌드와 팔로우한 장인을 모아 볼 수 있습니다/);
+  const note = await screen.findByText(/로그인하면 저장한 빌드와 팔로우한 사람을 모아 볼 수 있습니다/);
   expect(within(note).getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login');
   expect(screen.queryByRole('tab')).toBeNull();
   expect(document.title).toBe('내 목록 - 탑신병자');
@@ -203,16 +203,16 @@ test('20개씩 쪽 번호 — 쪽은 주소에 남아 빌드를 봤다 와도 �
   nav(-1);
   await waitFor(() => expect(where()).toBe('/lists?page=2'));
   await waitFor(() => expect(rows()).toHaveLength(3));
-  fireEvent.click(screen.getByRole('tab', { name: '팔로우한 장인' })); // 탭을 바꾸면 쪽 번호는 버린다
+  fireEvent.click(screen.getByRole('tab', { name: '팔로우' })); // 탭을 바꾸면 쪽 번호는 버린다
   await waitFor(() => expect(where()).toBe('/lists?tab=following'));
 });
 
-test('[팔로우한 장인] 탭: 내가 팔로우한 장인 목록(063 — 날짜 없음), 비회원은 안내만, 모아보기 링크', async () => {
+test('[팔로우] 탭: 내가 팔로우한 장인 목록(063 — 날짜 없음), 비회원은 안내만, 모아보기 링크', async () => {
   fakeLogin('u-me', { nickname: '나' });
   TABLES.profiles.push({ id: 'u-fk', nickname: 'Faker', role: 'user', level: 3, main_title: null, influencer: 'pro' });
   TABLES.influencer_follows.push({ follower_id: 'u-me', influencer_id: 'u-fk', created_at: '2026-11-10T00:00:00Z' });
   start('/lists');
-  fireEvent.click(await screen.findByRole('tab', { name: '팔로우한 장인' }));
+  fireEvent.click(await screen.findByRole('tab', { name: '팔로우' }));
   expect(where()).toBe('/lists?tab=following');
   expect(await screen.findByText('Faker')).toBeDefined();
   expect(document.body.textContent).not.toContain('2026-11-10');

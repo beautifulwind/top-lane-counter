@@ -39,7 +39,7 @@ const profileOf = (id) => TABLES.profiles.find((p) => p.id === id);
 
 // ---------------- 개인 페이지 ----------------
 
-test('개인 페이지: 닉네임·기본 아바타·대표 칭호·받은 칭호·공개 빌드. 인증 배지·유튜브·팔로우 없음', async () => {
+test('개인 페이지: 닉네임·기본 아바타·대표 칭호·받은 칭호·공개 빌드. 인증 배지·유튜브 없음 (팔로우는 6-130, memberFollow130.test.jsx)', async () => {
   addBuilderTitle();
   addBuilds(5);
   addBuilds(1, { status: 'hidden', name: '숨긴 빌드' });
@@ -56,8 +56,8 @@ test('개인 페이지: 닉네임·기본 아바타·대표 칭호·받은 칭�
   expect(within(titles).getAllByRole('listitem').map((li) => li.textContent.trim())).toEqual(['탑신병자', '빌드 설계자']);
   expect(main().querySelector('.inf-hero-avatar svg')).not.toBeNull(); // 사진 없음 → 기본 아바타
   expect(main().querySelector('.build-total').textContent).toBe('5');
-  expect(main().textContent).not.toMatch(/인증|장인|팔로워|팔로우|유튜브|숨긴 빌드/);
-  expect(main().querySelector('.follow, .yt-btn, .inf-tag, .is-influencer')).toBeNull();
+  expect(main().textContent).not.toMatch(/인증|장인|유튜브|숨긴 빌드/);
+  expect(main().querySelector('.yt-btn, .inf-tag, .is-influencer')).toBeNull();
   expect(document.title).toBe('기존유저 프로필 - 탑신병자');
 });
 

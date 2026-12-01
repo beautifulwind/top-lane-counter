@@ -156,6 +156,10 @@ export function describePush(n: PushNotice): { title: string; body: string; url:
   if (n.kind === 'new_followers') {
     return { title: '새 팔로워', body: cut(n.message ?? '오늘 새 팔로워가 생겼습니다.'), url: NEW_FOLLOWERS_PATH, tag };
   }
+  // 083 「개인 페이지가 열렸다」 (푸시 묶음 notice): 본문은 DB 문장 그대로, 누르면 내 개인 페이지 (화면 notifications.js MY_PAGE_PATH와 같음)
+  if (n.kind === 'member_page_opened') {
+    return { title: '개인 페이지가 열렸습니다', body: cut(n.message ?? '눌러서 확인해 주세요.'), url: '/me/page', tag };
+  }
   const ct = COMMENT_TITLE[n.kind];
   if (ct) {
     const line = String(n.message ?? '').split(' 메모: ')[0].trim();

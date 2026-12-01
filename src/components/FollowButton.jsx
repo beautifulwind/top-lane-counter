@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { followInfluencer, unfollowInfluencer } from '../api/follow';
+import { followInfluencer, followMember, unfollowInfluencer, unfollowMember } from '../api/follow';
 import { isGuest, useAuth } from '../lib/auth';
 
 /** 게스트가 팔로우할 때 한 줄 안내 (팔로우는 된다 — DB가 게스트도 허용) */
@@ -11,9 +11,10 @@ export const GUEST_FOLLOW_TEXT = '게스트는 기록이 사라질 수 있습니
  * - plus: 빌드 작성자 닉네임 옆 작은 [+] (팔로우 중이면 "팔로우중"). 아니면 장인 페이지의 [팔로우]
  * - 로그인 전: 누르면 로그인 안내 한 줄 / 게스트: 팔로우하고 "게스트는 기록이 사라질 수 있습니다." 한 줄
  * - 실패: DB가 준 이유를 그대로(호출이 너무 잦음 등), 아니면 쉬운 말
- * 자기 자신·장인이 아닌 사람에게는 부모가 버튼을 그리지 않는다. following·onChange는 부모가 들고 있다(목록에서 한꺼번에 불러온 값).
+ * 자기 자신에게는 부모가 버튼을 그리지 않는다. following·onChange는 부모가 들고 있다(목록에서 한꺼번에 불러온 값).
+ * member: 개인 페이지가 열린 회원(083) - follow_member·unfollow_member. 모양·동작은 장인과 같고, 새 빌드 알림 말만 없다.
  */
-export default function FollowButton({ id, nickname, following = false, onChange, plus = false }) {
+export default function FollowButton({ id, nickname, following = false, onChange, plus = false, member = false }) {
   const auth = useAuth();
   const location = useLocation();
   const [busy, setBusy] = useState(false);
@@ -28,7 +29,8 @@ export default function FollowButton({ id, nickname, following = false, onChange
     setBusy(true);
     setMsg(null);
     try {
-      const r = following ? await unfollowInfluencer(id) : await followInfluencer(id);
+      const [follow, unfollow] = member ? [followMember, unfollowMember] : [followInfluencer, unfollowInfluencer];
+      const r = following ? await unfollow(id) : await follow(id);
       onChange?.(r);
       if (!following && isGuest(auth)) setMsg({ kind: 'guest' });
     } catch (e) {
@@ -47,7 +49,7 @@ export default function FollowButton({ id, nickname, following = false, onChange
         className={`${plus ? 'btn btn-small follow-btn plus' : 'btn follow-btn'}${following ? ' on' : ''}`}
         aria-pressed={following}
         aria-label={label}
-        title={following ? '팔로우중입니다. 누르면 취소합니다.' : '팔로우하면 새 빌드 알림을 받습니다.'}
+        title={following ? '팔로우중입니다. 누르면 취소합니다.' : member ? '팔로우하면 내 목록에서 모아 볼 수 있습니다.' : '팔로우하면 새 빌드 알림을 받습니다.'}
         onClick={press}
         disabled={busy}
         data-write={!following || undefined} /* 068: 팔로우는 막고 취소는 그대로 */

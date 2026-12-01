@@ -116,6 +116,18 @@ function ScrollToTop() {
 }
 
 /** 옛 주소를 새 주소로 바꿔 보낸다 (뒤로 가기에 옛 주소가 남지 않게 replace) */
+/** 083 「개인 페이지가 열렸다」 알림(목록·휴대폰)이 가는 곳 /me/page → 내 개인 페이지 /u/내 id */
+function MyPage() {
+  return (
+    <RequireLogin>
+      <MyPageInner />
+    </RequireLogin>
+  );
+}
+function MyPageInner() {
+  const auth = useAuth();
+  return <Navigate to={`/u/${auth.user.id}`} replace />;
+}
 /** 052 새 팔로워 알림이 가는 곳 /me/followers → 내 장인 페이지의 팔로워 목록(/u/내 id?followers=1). 장인이 아니면 안내만 */
 function MyFollowers() {
   return (
@@ -167,6 +179,7 @@ export function AppRoutes() {
           <Route path="me/links" element={<MyLinks />} />
           <Route path="u/:id" element={<PublicProfile />} />
           <Route path="me/followers" element={<MyFollowers />} />
+          <Route path="me/page" element={<MyPage />} />
           <Route path="following" element={<Following />} />
           <Route path="builds" element={<AllBuilds />} />
           <Route path="lists" element={<MyLists />} />

@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { fakeFetch } from './fakeDdragon';
 import { TABLES, fakeGuestLogin, fakeLogin, fakeState } from './fakeSupabase';
-import { GUEST_FOLLOWING_TEXT, NO_FOLLOW_TEXT } from '../pages/Following';
+import { GUEST_FOLLOWING_TEXT, NO_FOLLOWING_TEXT } from '../pages/Following';
 
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(fakeFetch());
@@ -17,7 +17,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const start = (path) => render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>);
 const inf = (id, nickname, extra = {}) => TABLES.profiles.push({ id, nickname, role: 'user', level: 3, main_title: null, influencer: 'creator', email: `${id}@x.com`, ...extra });
 const follow = (who, whom, at = '2026-11-10T00:00:00Z') => TABLES.influencer_follows.push({ follower_id: who, influencer_id: whom, created_at: at });
-const section = () => screen.findByRole('region', { name: '내가 팔로우한 장인' });
+const section = () => screen.findByRole('region', { name: '내가 팔로우한 사람' });
 const rows = (sec) => [...sec.querySelectorAll('li.inf-row')];
 const nick = (row) => row.querySelector('.user-nick').textContent;
 
@@ -38,7 +38,7 @@ test('/following 팔로우한 장인: 장인 목록과 같은 카드 — 사진�
   start('/following?tab=list');
   const sec = await section();
   await waitFor(() => expect(rows(sec).map(nick)).toEqual(['사진장인', '빈사진'])); // 최근 팔로우 순, 정지장인(가장 최근) 제외
-  expect(sec.textContent).toContain('팔로우한 장인 2명');
+  expect(sec.textContent).toContain('팔로우한 사람 2명');
   expect(sec.querySelector('ul.inf-rows')).not.toBeNull();
   const [a, b] = rows(sec);
   await waitFor(() => expect(a.querySelector('img.inf-row-photo')?.getAttribute('src')).toContain('i-a/p.jpg'));
@@ -53,10 +53,10 @@ test('/following 팔로우한 장인: 장인 목록과 같은 카드 — 사진�
   // 팔로우 버튼은 줄 링크 밖 (눌러도 이동하지 않음)
   const btn = within(a).getByRole('button', { name: '사진장인 팔로우 취소' });
   expect(link.contains(btn)).toBe(false);
-  expect(fakeState.followCardsCalls).toBe(1);
+  expect(fakeState.followsPageCalls).toEqual([1]); // 6-130: my_follows_page 한 번
 });
 
-test('/lists [팔로우한 장인] 탭도 같은 카드 · [팔로우중]을 누르면 취소(팔로워 수 줄어듦), 다시 누르면 팔로우', async () => {
+test('/lists [팔로우] 탭도 같은 카드 · [팔로우중]을 누르면 취소(팔로워 수 줄어듦), 다시 누르면 팔로우', async () => {
   three();
   start('/lists?tab=following');
   const sec = await section();
@@ -76,6 +76,7 @@ test('/lists [팔로우한 장인] 탭도 같은 카드 · [팔로우중]을 누
 
 test('079 전 DB(my_following_cards 없음): my_following으로 되돌아가 닉네임·유형·팔로워는 보이고, 사진은 첫 글자 원·「빌드 N」은 빠짐', async () => {
   three();
+  fakeState.memberFollowsMissing = true; // 083 전 DB: my_follows_page 없음
   fakeState.followCardsMissing = true;
   start('/following?tab=list');
   const sec = await section();
@@ -87,7 +88,7 @@ test('079 전 DB(my_following_cards 없음): my_following으로 되돌아가 닉
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
-test('20명씩 [더보기] (겹침 없음), 팔로우한 장인이 없으면 안내, 비회원은 안내만(함수를 부르지 않음)', async () => {
+test('20명씩 쪽 번호 (겹침 없음), 팔로우한 장인이 없으면 안내, 비회원은 안내만(함수를 부르지 않음)', async () => {
   fakeLogin('u-fan', { nickname: '팬' });
   for (let i = 1; i <= 23; i++) {
     const id = `i-${String(i).padStart(2, '0')}`;
@@ -98,21 +99,23 @@ test('20명씩 [더보기] (겹침 없음), 팔로우한 장인이 없으면 안
   const sec = await section();
   await waitFor(() => expect(rows(sec)).toHaveLength(20));
   expect(nick(rows(sec)[0])).toBe('장인23');
-  fireEvent.click(within(sec).getByRole('button', { name: '더보기 (3명 남음)' }));
-  await waitFor(() => expect(rows(sec)).toHaveLength(23));
-  expect(new Set(rows(sec).map(nick)).size).toBe(23);
-  expect(nick(rows(sec)[22])).toBe('장인01');
+  const first = rows(sec).map(nick);
+  fireEvent.click(screen.getByRole('button', { name: '2쪽' }));
+  await waitFor(() => expect(rows(screen.getByRole('region', { name: '내가 팔로우한 사람' }))).toHaveLength(3));
+  const second = rows(screen.getByRole('region', { name: '내가 팔로우한 사람' })).map(nick);
+  expect(new Set([...first, ...second]).size).toBe(23);
+  expect(second[2]).toBe('장인01');
   cleanup();
   fakeLogin('u-none', { nickname: '새팬' });
   start('/lists?tab=following');
-  expect(await screen.findByText(NO_FOLLOW_TEXT)).toBeTruthy();
+  expect(await screen.findByText(NO_FOLLOWING_TEXT)).toBeTruthy();
   cleanup();
-  const calls = fakeState.followCardsCalls;
+  const calls = fakeState.followsPageCalls.length;
   fakeGuestLogin('u-guest', { nickname: '손님' });
   start('/following?tab=list');
   expect(await screen.findByText(GUEST_FOLLOWING_TEXT)).toBeTruthy();
   expect(document.querySelector('.inf-row')).toBeNull();
-  expect(fakeState.followCardsCalls).toBe(calls);
+  expect(fakeState.followsPageCalls).toHaveLength(calls);
 });
 
 test('긴 닉네임도 카드 안에서 줄바꿈 (380px 폭 — 줄·글자·버튼 칸이 줄어들 수 있게 min-width 0, 버튼 칸은 45%까지)', async () => {

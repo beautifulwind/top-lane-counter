@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { getMemberPage } from '../api/links';
 import { useAsync } from '../lib/useAsync';
 import { useBuildDifficulties } from '../lib/useBuildDifficulties';
+import FollowButton from './FollowButton';
 import InfluencerBuildCard from './InfluencerBuildCard';
 import Pagination, { usePaging } from './Pagination';
 import ProfilePhoto from './ProfilePhoto';
@@ -13,11 +15,13 @@ import { useTitleInfo } from '../lib/titles';
 /**
  * 일반 사용자 개인 페이지 (/u/:id — 장인이 아닌 사람, 075 member_page, SPEC 6-111). 장인 페이지와 같은 틀:
  * 위 카드 = 사진 자리(사진이 없으면 기본 아바타) · [대표 칭호] 닉네임 · 「빌드 N」, 아래 「받은 칭호」와 공개 빌드 목록(최근 수정순, 20개씩 ?page=).
- * 인증 배지·유튜브·링크·팔로우·팔로워는 없다. 누구에게 열리는지(공개 빌드 5개 이상 등)는 DB가 정한다.
- * first = member_page 1쪽 응답.
+ * 인증 배지·유튜브·링크는 없다. 누구에게 열리는지(공개 빌드 5개 이상 등)는 DB가 정한다.
+ * 6-130: 장인 페이지와 같은 자리에 「팔로워 N」과 [팔로우] (내 페이지에는 버튼 없음). 팔로워 목록은 없다.
+ * first = member_page 1쪽 응답, followState = member_follow_state ({ follower_count, following } | null), own = 내 페이지.
  */
-export default function MemberProfile({ first, champs }) {
+export default function MemberProfile({ first, champs, followState = null, own = false }) {
   const { member } = first;
+  const [follow, setFollow] = useState(() => followState && { following: !!followState.following, count: Number(followState.follower_count) || 0 });
   const total = Number(first.total) || 0;
   const pg = usePaging(total);
   const direct = pg.page === 1; // 1쪽은 이미 받아 둔 것
@@ -47,7 +51,16 @@ export default function MemberProfile({ first, champs }) {
         </div>
         <p className="doc-sub inf-meta">
           <span>빌드 <strong className="build-total">{total.toLocaleString()}</strong></span>
+          {follow && <>{' · '}<span>팔로워 <strong className="follower-count">{follow.count.toLocaleString()}</strong></span></>}
         </p>
+        {follow && !own && (
+          <div className="inf-btn-row">
+            <FollowButton
+              member id={member.id} nickname={member.nickname} following={follow.following}
+              onChange={(r) => setFollow({ following: !!r?.following, count: Number(r?.follower_count) || 0 })}
+            />
+          </div>
+        )}
       </header>
 
       <section className="me-section" aria-labelledby="pp-titles">

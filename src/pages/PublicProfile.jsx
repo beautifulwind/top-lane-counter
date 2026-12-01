@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getMemberPage, getPublicProfile } from '../api/links';
-import { getFollowStatus, getFollowers, getInfluencerBuilds } from '../api/follow';
+import { getFollowStatus, getFollowers, getInfluencerBuilds, getMemberFollowState } from '../api/follow';
 import { isYoutubeHost, youtubeHandle } from '../lib/links';
 import ProfileBuilds from '../components/ProfileBuilds';
 import MemberProfile from '../components/MemberProfile';
@@ -31,6 +31,7 @@ import NotFound from './NotFound';
  * 팔로워 수는 누구나. [팔로워 목록] 버튼(20개씩 [더보기])은 063부터 "내 페이지"일 때만(정식 회원) + 운영자(운영자 모드 켜짐)에게만 — DB도 같은 규칙.
  * 052: ?followers=1(새 팔로워 알림 → /me/followers)로 열면 볼 수 있는 사람에게는 팔로워 목록이 처음부터 펼쳐져 있다.
  * 6-111: 장인이 아니면(public_profile null) member_page(075)를 불러 일반 사용자 개인 페이지(MemberProfile)를 그린다.
+ * 6-130: 개인 페이지에도 [팔로우]·「팔로워 N」(083, 내 페이지에는 버튼 없음, 팔로워 목록은 없음).
  * 둘 다 null이면(없는 id·모양 틀림·공개 빌드 5개 미만·정지·탈퇴 등) 모두 같은 "없는 페이지" — 어느 쪽인지 화면으로 구분되지 않는다.
  * 이메일·라이엇 닉네임·역할·레벨은 DB가 주지 않는다.
  * 062: 장인 프로필 사진(있을 때만 — 없으면 예전 그대로, 보기 전용. 올리기·바꾸기·삭제는 마이페이지 카드에서).
@@ -50,7 +51,8 @@ export default function PublicProfile() {
       me && me !== id ? getFollowStatus([id]) : {},
     ]);
     const member = profile ? null : await getMemberPage(id, 1); // 장인이 아닐 때만 (장인 화면은 요청이 늘지 않는다)
-    return { profile, first, champs, member, following: !!status[id] };
+    const memberFollow = member ? await getMemberFollowState(id) : null; // 083: 개인 페이지의 팔로워 수·내 팔로우 여부 (못 읽으면 버튼 없이)
+    return { profile, first, champs, member, memberFollow, following: !!status[id] };
   }, [id, me]);
 
   if (loading) return <Loading />;
@@ -68,7 +70,9 @@ export default function PublicProfile() {
       </article>
     );
   }
-  if (!influencer) return <MemberProfile key={`${id}:${me}`} first={data.member} champs={data.champs} />;
+  if (!influencer) {
+    return <MemberProfile key={`${id}:${me}`} first={data.member} champs={data.champs} followState={data.memberFollow} own={me === data.member.member.id} />;
+  }
   return (
     <Profile
       key={`${id}:${me}`} data={data} me={me} signedIn={signedIn} notice={notice}
