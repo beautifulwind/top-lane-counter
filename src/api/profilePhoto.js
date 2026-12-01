@@ -58,6 +58,7 @@ async function upload(userId, { blob, mime, ext }) {
 /** 내 폴더의 파일 지우기 (지금 사진이 아닌 것만 지워진다). 실패해도 매일 정리가 지우므로 오류를 내지 않는다 */
 async function removeFile(path) {
   if (!path) return;
+  forgetProfilePhotoUrl(path);
   try {
     await db().storage.from(PHOTO_BUCKET).remove([path]);
   } catch {
@@ -117,16 +118,76 @@ export async function deleteApplicationPhoto(oldPath) {
   await removeFile(oldPath);
 }
 
-/** 보기 주소 (서명된 주소, 1시간). 못 받으면 null — 화면은 사진 없이 보여 준다 */
-export async function profilePhotoUrl(path) {
-  if (!path) return null;
+// ---- 보기 주소 (서명된 주소, 1시간) — 6-124: 경로별로 다시 쓰고, 같은 때 필요한 것은 한 번에 서명한다 ----
+// 만료 10분 전부터는 새로 서명한다. 메모리에만 두므로 앱·탭을 새로 열면 비어 있다.
+// 사진을 바꾸거나 지우면 그 경로를, 로그아웃·계정 전환이면 전부를 버린다 (볼 권한이 사람마다 달라서).
+
+export const SIGN_REFRESH_MARGIN_MS = 10 * 60 * 1000;
+const SIGN_BATCH = 100;
+
+const urls = new Map(); // 경로 → { promise, url(아직이면 null), refreshAt }
+let queue = []; // 이번에 같이 서명할 것 [{ path, entry, resolve }]
+
+const fresh = (entry) => !!entry && Date.now() < entry.refreshAt;
+
+async function signBatch(batch) {
+  // 만료 시각은 요청을 보내기 전 시각부터 센다 (실제보다 늦게 잡지 않게)
+  const refreshAt = Date.now() + SIGN_SECONDS * 1000 - SIGN_REFRESH_MARGIN_MS;
+  let signed = new Map();
   try {
-    const { data, error } = await db().storage.from(PHOTO_BUCKET).createSignedUrl(path, SIGN_SECONDS);
-    return error ? null : (data?.signedUrl ?? null);
+    const { data, error } = await db().storage.from(PHOTO_BUCKET).createSignedUrls(batch.map((b) => b.path), SIGN_SECONDS);
+    if (!error) signed = new Map((data ?? []).filter((d) => !d.error && d.signedUrl).map((d) => [d.path, d.signedUrl]));
   } catch {
-    return null;
+    /* 못 받으면 사진 없이 */
+  }
+  for (const { path, entry, resolve } of batch) {
+    const url = signed.get(path) ?? null;
+    // 그 사이에 버린 경로(바꿈·삭제·로그아웃)는 다시 담지 않는다
+    if (urls.get(path) === entry) {
+      if (url) Object.assign(entry, { url, refreshAt });
+      else urls.delete(path); // 실패는 기억하지 않는다 (다음에 다시 묻는다)
+    }
+    resolve(url);
   }
 }
+
+function flush() {
+  const all = queue;
+  queue = [];
+  for (let i = 0; i < all.length; i += SIGN_BATCH) signBatch(all.slice(i, i + SIGN_BATCH));
+}
+
+/** 보기 주소. 못 받으면 null — 화면은 사진 없이 보여 준다 */
+export function profilePhotoUrl(path) {
+  if (!path) return Promise.resolve(null);
+  const hit = urls.get(path);
+  if (fresh(hit)) return hit.promise;
+  let resolve;
+  const entry = { promise: new Promise((r) => { resolve = r; }), url: null, refreshAt: Infinity }; // 받는 중에는 같이 기다린다
+  urls.set(path, entry);
+  if (queue.length === 0) queueMicrotask(flush);
+  queue.push({ path, entry, resolve });
+  return entry.promise;
+}
+
+/** 이미 받아 둔 쓸 수 있는 주소 (없으면 null) — 다시 들어온 화면에서 사진이 바로 보이게 */
+export const peekProfilePhotoUrl = (path) => {
+  const hit = urls.get(path);
+  return fresh(hit) ? hit.url : null;
+};
+
+/** 받아 둔 주소를 다시 받아야 하는 시각 (없거나 받는 중이면 null) */
+export const photoUrlRefreshAt = (path) => {
+  const at = urls.get(path)?.refreshAt;
+  return Number.isFinite(at) ? at : null;
+};
+
+export const forgetProfilePhotoUrl = (path) => { urls.delete(path); };
+/** 그 사람 폴더(사용자id/…)의 주소를 모두 버린다 (운영자 삭제는 경로를 모르고 사람만 안다) */
+const forgetUserPhotoUrls = (userId) => {
+  for (const path of urls.keys()) if (path.startsWith(`${userId}/`)) urls.delete(path);
+};
+export const clearProfilePhotoUrls = () => { urls.clear(); };
 
 /** 장인 프로필 사진 신고 (정식 회원, 남의 사진). reason: PHOTO_REPORT_REASONS 키 */
 export const reportProfilePhoto = (userId, reason, detail) =>
@@ -163,5 +224,8 @@ export async function getMemberPhotoPath(userId) {
 }
 
 /** 운영자 삭제 (사유 필수 — 장인에게 알림이 간다) */
-export const removeProfilePhoto = (userId, note) =>
-  rpc('remove_profile_photo', { p_user: userId, p_note: note }, '프로필 사진을 삭제하지 못했습니다.');
+export async function removeProfilePhoto(userId, note) {
+  const result = await rpc('remove_profile_photo', { p_user: userId, p_note: note }, '프로필 사진을 삭제하지 못했습니다.');
+  forgetUserPhotoUrls(userId);
+  return result;
+}

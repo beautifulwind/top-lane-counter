@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  changeApplicationPhoto, changeProfilePhoto, deleteApplicationPhoto, deleteMyProfilePhoto, profilePhotoUrl,
+  changeApplicationPhoto, changeProfilePhoto, deleteApplicationPhoto, deleteMyProfilePhoto,
+  forgetProfilePhotoUrl, peekProfilePhotoUrl, photoUrlRefreshAt, profilePhotoUrl,
 } from '../api/profilePhoto';
 import { prepareSquare } from '../lib/imageCompress';
 import { getProfile } from '../api/auth';
@@ -11,18 +12,39 @@ import { getProfile } from '../api/auth';
  * 경로가 바뀌면(사진을 바꾸면 새 이름) 새 주소를 받아서 옛 사진이 남아 보이지 않는다.
  */
 export default function ProfilePhoto({ path, alt, className = 'profile-photo', fallback = null }) {
-  const [state, setState] = useState({ path: null, url: null, broken: false });
+  const [state, setState] = useState(() => ({ path, url: peekProfilePhotoUrl(path), broken: false }));
+  const [attempt, setAttempt] = useState(0); // 주소를 다시 받아야 할 때 올린다 (만료가 가까움·그림을 못 불러옴)
+  const retried = useRef(null); // 그림을 못 불러와 한 번 다시 받은 경로
   useEffect(() => {
     let alive = true;
-    setState({ path, url: null, broken: false });
-    if (path) profilePhotoUrl(path).then((url) => alive && setState({ path, url, broken: false }));
-    return () => { alive = false; };
-  }, [path]);
+    let timer;
+    // 같은 경로를 다시 받는 동안에는 지금 사진을 그대로 둔다
+    setState((s) => (s.path === path && s.url ? s : { path, url: peekProfilePhotoUrl(path), broken: false }));
+    if (path) {
+      profilePhotoUrl(path).then((url) => {
+        if (!alive) return;
+        setState((s) => (s.path === path && s.url === url ? s : { path, url, broken: false }));
+        // 화면을 오래 켜 두면 만료되기 전에 새 주소로 바꾼다 (아직 안 불러온 lazy 사진이 만료된 주소를 쓰지 않게)
+        const at = photoUrlRefreshAt(path);
+        if (url && at) timer = setTimeout(() => setAttempt((n) => n + 1), Math.max(1000, at - Date.now()));
+      });
+    }
+    return () => { alive = false; clearTimeout(timer); };
+  }, [path, attempt]);
   if (!path || state.path !== path || !state.url || state.broken) return fallback;
+  const onError = () => {
+    // 기기가 잠들었다 깨면 타이머보다 만료가 빠를 수 있다 → 한 번만 새 주소로 다시
+    if (retried.current !== path) {
+      retried.current = path;
+      forgetProfilePhotoUrl(path);
+      setState({ path, url: null, broken: false });
+      setAttempt((n) => n + 1);
+    } else setState((s) => ({ ...s, broken: true }));
+  };
   return (
     <img
-      src={state.url} alt={alt} className={className} width={512} height={512} decoding="async"
-      onError={() => setState((s) => ({ ...s, broken: true }))}
+      src={state.url} alt={alt} className={className} width={512} height={512} loading="lazy" decoding="async"
+      onLoad={() => { retried.current = null; }} onError={onError}
     />
   );
 }

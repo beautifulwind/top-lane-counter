@@ -10,6 +10,10 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <!-- crossorigin: Codespace 비공개 포트에서 manifest 요청에도 로그인 쿠키를 실어 CORS 오류를 막는다 -->
     <link rel="manifest" href="/manifest.json" crossorigin="use-credentials" />
+    <!-- 서버 미리 연결 (SPEC 6-124). crossorigin = fetch가 쓰는 연결, 없는 것 = 그림(<img>)이 쓰는 연결 -->
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
+    <link rel="preconnect" href="https://ddragon.leagueoflegends.com" crossorigin />
+    <link rel="preconnect" href="https://ddragon.leagueoflegends.com" />
     <title>탑신병자 - 롤 탑 카운터</title>
   </head>
   <body>

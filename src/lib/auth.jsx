@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { finishLoginFromUrl, getProfile, getSession, onAuthChange, touchLastSeen } from '../api/auth';
 import { blockUser, getMyBlocks, unblockUser } from '../api/blocks';
+import { clearProfilePhotoUrls } from '../api/profilePhoto';
 import { isGuest } from './guest';
 import { onNativeAuth } from './nativeAuth';
 import { syncAppPush } from './nativePush';
@@ -64,6 +65,13 @@ export function AuthProvider({ children }) {
   }, []);
 
   const userId = session?.user?.id ?? null;
+  // 6-124: 로그아웃·계정 전환이면 받아 둔 사진 주소를 버린다 (신청 사진처럼 본인·운영자만 볼 수 있는 것이 있다)
+  const lastUserId = useRef(null);
+  useEffect(() => {
+    if (lastUserId.current && lastUserId.current !== userId) clearProfilePhotoUrls();
+    lastUserId.current = userId;
+  }, [userId]);
+
   useEffect(() => {
     if (!userId) return undefined;
     let alive = true;

@@ -20,9 +20,30 @@ function swBuildId() {
   };
 }
 
+// Black Han Sans 선언에서 옛 형식(woff) 주소를 뺀다 → woff2만 남아 글꼴 CSS가 가벼워진다 (SPEC 6-124).
+// 지원하는 브라우저·앱 화면은 모두 woff2를 쓰므로 보이는 글자는 같다. Vite의 주소 바꾸기보다 먼저 돌아야 해서 Once에서 고친다.
+export function dropWoffFallback() {
+  return {
+    postcssPlugin: 'drop-woff-fallback',
+    Once(root) {
+      root.walkAtRules('font-face', (face) => {
+        face.walkDecls('src', (decl) => {
+          if (!decl.value.includes('black-han-sans')) return;
+          decl.value = decl.value.replace(/,\s*url\([^)]*\.woff['"]?\)\s*format\(['"]woff['"]\)/g, '');
+        });
+      });
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react(), swBuildId()],
+  css: { postcss: { plugins: [dropWoffFallback()] } },
+  build: {
+    // 작은 글꼴 조각도 CSS 안에 글자 데이터(data:)로 넣지 않고 파일로 둔다 → 그 글자를 쓸 때만 받는다. 다른 파일은 Vite 기본값 (SPEC 6-124)
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
+  },
   server: {
     port: 3000,
     // 3000이 이미 쓰이고 있으면 다른 포트로 몰래 넘어가지 않고 바로 실패한다.

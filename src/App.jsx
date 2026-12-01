@@ -9,15 +9,6 @@ import { APPROVAL_ENABLED, APPROVAL_OFF_NOTICE } from './lib/features';
 import NotFound from './pages/NotFound';
 import Login from './pages/Login';
 import Welcome from './pages/Welcome';
-import Me from './pages/Me';
-import MySettings from './pages/MySettings';
-import Notifications from './pages/Notifications';
-import Inquiries from './pages/Inquiries';
-import Board from './pages/Board';
-import BoardPost from './pages/BoardPost';
-import BoardWrite from './pages/BoardWrite';
-import MyProposal from './pages/MyProposal';
-import MyBuild from './pages/MyBuild';
 import { AuthProvider, useAuth } from './lib/auth';
 import { RequireLogin } from './components/RequireOperator';
 import { Loading } from './components/Status';
@@ -27,8 +18,8 @@ import { loadTitleInfo } from './lib/titles';
 const RELOAD_KEY = CHUNK_RELOAD_KEY;
 
 /**
- * 자주 안 쓰는 화면(운영자·감독관 /admin, 제안·빌드 작성, 방침·약관)은 처음 들어갈 때만 불러온다
- * — 첫 화면(홈·챔피언·매치업·로그인·마이페이지·자유게시판)의 자바스크립트가 작아진다. 불러오는 동안은 "불러오는 중…".
+ * 자주 안 쓰는 화면(운영자·감독관 /admin, 제안·빌드 작성, 방침·약관, 6-124부터 마이페이지·설정·자유게시판·문의·알림·내 제안/빌드)은
+ * 처음 들어갈 때만 불러온다 — 첫 화면(홈·챔피언·매치업·로그인)의 자바스크립트가 작아진다. 불러오는 동안은 "불러오는 중…".
  */
 function lazyPage(load) {
   // 새 버전을 배포한 뒤에는 옛 화면 조각 파일이 사라져 불러오기가 실패할 수 있다 → 한 번만 새로고침해서 새 버전을 받는다
@@ -56,6 +47,16 @@ function lazyPage(load) {
     );
   };
 }
+// 6-124: 첫 화면에 필요 없는 마이페이지·자유게시판·문의·알림·내 제안/빌드 화면도 처음 들어갈 때 불러온다
+const Me = lazyPage(() => import('./pages/Me'));
+const MySettings = lazyPage(() => import('./pages/MySettings'));
+const Board = lazyPage(() => import('./pages/Board'));
+const BoardPost = lazyPage(() => import('./pages/BoardPost'));
+const BoardWrite = lazyPage(() => import('./pages/BoardWrite'));
+const Inquiries = lazyPage(() => import('./pages/Inquiries'));
+const Notifications = lazyPage(() => import('./pages/Notifications'));
+const MyBuild = lazyPage(() => import('./pages/MyBuild'));
+const MyProposal = lazyPage(() => import('./pages/MyProposal'));
 const MatchupNew = lazyPage(() => import('./pages/MatchupNew'));
 const ProposeEdit = lazyPage(() => import('./pages/ProposeEdit'));
 const BuildNew = lazyPage(() => import('./pages/BuildNew'));

@@ -2533,3 +2533,11 @@ RLS 원칙:
 - **방침**: 난이도 별점, 「이의 제기」 문의(운영자만), 저장한 빌드(비회원 포함·해제 때 삭제), 경고 알림 읽은 시각, 운영진 처리 기록 종류, 장인 목록 공개 범위, 브라우저(앱) 저장소 값, 내 챔피언 해제 방법, Riot 서버에서 게임 자료를 불러올 때 접속 정보가 전달될 수 있다는 한 문장(5번).
 - **테스트**: 비교 기준 글을 `fixtures/legal-2026-11-25-{privacy,terms}.txt`로 바꾸고 12-14 파일은 삭제. `legalVersions.test.jsx`는 현행 판 비교 + 가짜 개정판(2027-01-01)으로 판 전환 검사.
 - **알려진 어긋남(고치지 않음)**: 신청한 장인 닉네임을 다른 회원이 쓰는 상태에서 활동 제한 중에 신청을 취소하면, 닉네임 되돌리기가 `restriction_guard`(profiles.nickname)에 걸려 TL423으로 실패한다(로컬 DB로 확인). 그 밖의 취소는 된다.
+
+### 6-124. 속도 개선 묶음 — 글꼴 CSS·사진 주소 재사용·화면 코드 분할·서버 미리 연결 (2026-12-01, 웹 코드·빌드 설정, DB·SQL·Edge Function·앱 네이티브 파일 변경 없음, 커밋만, 앱은 다시 빌드해야 반영)
+- **글꼴 CSS**: Black Han Sans의 woff 주소를 빌드 때 뺀다(`vite.config.js`의 PostCSS `dropWoffFallback`, 패키지는 그대로). 글꼴 파일은 작아도 CSS에 `data:`로 넣지 않는다(`build.assetsInlineLimit`). 글꼴 CSS 336.9KB(gzip 174KB) → 92.2KB(26.7KB). 선언 180개의 이름·글자 범위·설정·woff2 바이트가 전후 같고, Chromium에서 Black Han Sans 조각을 그린 화면이 픽셀까지 같음을 확인. 따로 떨어진 5개 조각은 그 글자를 쓸 때 받는다(받기 전 잠깐 시스템 글꼴, `swap`은 다른 조각과 같음). Pretendard는 그대로.
+- **프로필 사진 서명 주소**(`api/profilePhoto.js`, 6-71의 1시간 서명 그대로): 경로별로 메모리에 두고 **만료 10분 전**부터 새로 서명. 같은 때 필요한 것은 `createSignedUrls` 한 번(100개씩), 실패는 기억하지 않음. 버리는 때: 내 사진·신청 사진을 바꾸거나 지움(그 경로), 운영자 삭제(그 사람 폴더), 로그아웃·계정 전환(전부, `lib/auth.jsx`). `ProfilePhoto`는 `loading="lazy"`, 화면을 오래 켜 두면 만료 전에 주소를 바꾸고, 그림을 못 불러오면 한 번만 새 주소로 다시. 다른 기기에서 지운 사진은 이 기기에 길게는 주소 만료까지 남을 수 있다(목록을 다시 읽으면 경로가 바뀌거나 비어 사라진다).
+- **화면 코드 분할**(`App.jsx lazyPage`, 대기 화면은 기존 「불러오는 중…」): Me·MySettings(계정 설정·알림 설정·보상 칸 포함), Board·BoardPost·BoardWrite, Inquiries·Notifications·MyBuild·MyProposal. 홈·챔피언·상대법·로그인·닉네임 정하기는 그대로. 첫 화면 JS 726.8KB(gzip 219.2KB) → 668.5KB(206.8KB), 파일 20 → 28개.
+- **서버 미리 연결**(`index.html`): Supabase(`%VITE_SUPABASE_URL%`, 빌드 값) 1개, Data Dragon 2개(fetch용 `crossorigin`·그림용). 전에는 없었다.
+- **테스트**: `photoUrlCache124`·`codeSplit124`·`fontCss124`. 빌드 결과를 Chromium(가짜 서버, 외부 접속 차단)에서 22개 주소 열어 확인.
+
