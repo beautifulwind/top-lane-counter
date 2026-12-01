@@ -2550,3 +2550,15 @@ RLS 원칙:
 - **실패**: 저장소 없음·차단·용량 부족·열기 무응답(1.5초, 그 뒤로는 저장소를 안 씀)·깨진 값은 모두 조용히 네트워크 방식. 오류 화면을 새로 만들지 않는다. 저장분도 네트워크도 없을 때의 오류 문구는 예전 그대로.
 - **테스트**: `gameStore125.test.jsx`(개발 의존성 `fake-indexeddb` 추가). Chromium(가짜 서버)에서 첫 실행·서버 무응답·오프라인·패치 교체·교체 후 오프라인 확인. 실제 iOS·Android 기기는 확인하지 않음.
 - **남은 것**: 방침 7번(브라우저 저장소)에 게임 자료 저장 언급이 없다(고치지 않음, 문구 제안만). 그림 오래 저장(서비스 워커)은 조사만, 미구현.
+
+### 6-126. 챔피언 화면 상대법 목록 서버 쪽 나누기 — 읽기 함수 `champion_counters_page` (2026-12-01, DB만: 082 + 확인 스크립트, 화면·앱 변경 없음, 커밋만)
+- **지금 흐름(바꾸지 않음)**: `Champion.jsx` → `getCountersFor(id)`(`api/content.js`)가 `counters`(approved, `sort_order` → `id`) + `matchup_docs(summary)` + 그 상대법의 **모든 빌드**(id·작성자·요약·상태·추천·비추천·시각·작성자 `influencer`)를 RLS로 받고, `withTopBuild`/`topBuild`가 맨 앞 빌드를 고른다(공개 빌드만, 장인 빌드 먼저 → 추천 → 점수 → 최신, 6-77 칩). 로그인하면 `auth.blocked`(내가 차단한 사람)로 다시 고른다(061). Data Dragon에 없는 상대 챔피언 id는 화면에서 뺀다. `MatchupNew`·`AdminOrder`도 `getCountersFor`를 쓴다.
+- **새 함수** `champion_counters_page(p_champion text, p_counters text[] default null, p_page integer default 1, p_size integer default 20)` → `{ total, page, size, items: [{ id, counter_champion, rank, summary, top_build_id, top_influencer }] }`. stable · security definer · `search_path ''`, 비로그인·로그인 실행(public 회수).
+  - 정렬은 화면과 같이 `sort_order` → `id`. `rank`는 필터와 상관없는 전체 순위. 크기 1~100(기본 20), 쪽 번호 1 이상으로 맞춤. 마지막 쪽 뒤는 빈 목록.
+  - 검색: 화면이 Data Dragon으로 이름·초성 검색해 일치한 상대 챔피언 id 배열을 `p_counters`로 넘기면 그 상대만 쪽 나눈다(null = 전체, 빈 배열 = 0개).
+  - `summary`·`top_build_id`·`top_influencer`는 `withTopBuild`와 같고, 마지막 동점만 id 큰 순으로 정했다(화면은 정해져 있지 않았음).
+  - 보이는 범위는 지금과 같다: 상대법 approved만, 빌드 approved만, 부른 사람이 차단한 사람의 빌드는 맨 앞 빌드에서 제외(줄은 남음), 탈퇴 작성자(author null) 빌드는 후보·장인 아님, 활동 제한·경고·팔로우 비공개로는 빼지 않음. 운영자·감독관도 비로그인과 같은 결과.
+- **함수 수**: 쓰기 105/31/74 그대로, 일반 사용자가 부를 수 있는 읽기 함수 69 → 70(기존 DB 테스트 7개의 숫자를 고침). 기존 함수·표·정책·트리거·권한·데이터 변경 없음, 새 인덱스 없음 → 앱 1.1~1.3·지금 웹 그대로.
+- **파일**: `scripts/check_champion_counters_page_before.sql` → `migrations/082_champion_counters_page.sql`(맨 위 되돌리기) → `scripts/check_champion_counters_page_after.sql`(9번: 상대법이 있는 모든 챔피언에서 새 함수 = 지금 화면 규칙인지 비교, 10번: 받는 양 비교).
+- **검사**: `tests/champion_counters_page_test.sql`(순서·쪽·필터·맨 앞 빌드 규칙·차단·탈퇴·활동 제한·운영자/감독관, 부른 사람 권한(RLS)으로 읽어 화면 규칙으로 고른 결과와 비교, 되돌리기·다시 실행). 실제 `withTopBuild`에 같은 데이터를 넣은 결과와 비로그인·차단 2명·운영자로 대조(커밋하지 않은 일회성 확인). 예시 데이터(가렌 상대법 60개·공개 빌드 174개): 지금 약 46.8KB → 1쪽 2.6KB, 실행 약 2ms.
+- **다음 단계(화면)**: `Champion.jsx`가 이 함수로 바꾸면 Data Dragon에 없는 상대 id도 `total`·`rank`에 세는 점, 차단 목록이 바뀌면 다시 불러야 하는 점, 082 전 DB에서는 `getCountersFor`로 되돌아가는 처리를 정해야 한다.

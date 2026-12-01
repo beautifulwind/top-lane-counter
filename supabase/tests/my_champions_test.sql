@@ -4,7 +4,7 @@
 --   빌드 모음: 공개 빌드만(숨김·대기·거절·숨긴 상대법 제외), 챔피언 하나로 좁히기, /builds 추천순(장인 → 추천 → 최신 → id),
 --   쪽 나누기 20개(겹침·빠짐 없음), 차단한 사람 제외(blocked 개수), 탈퇴한 작성자 null, 칸 이름(이메일·운영 정보 없음),
 --   탈퇴·비회원 정리 때 cascade로 지워짐, 읽어도 데이터 그대로,
---   쓰기 함수 104/31/73 · 읽기 함수 69 · 허용 목록·푸시 판정·다른 함수 지문 그대로(되돌리기 블록으로 079 상태 확인), 다시 실행하면 멈춤
+--   쓰기 함수 104/31/73 · 읽기 함수 70(082 포함) · 허용 목록·푸시 판정·다른 함수 지문 그대로(되돌리기 블록으로 079 상태 확인), 다시 실행하면 멈춤
 \set ON_ERROR_STOP 1
 \set QUIET 1
 \set A   '00000000-0000-0000-0000-0000000005a1'
@@ -183,8 +183,8 @@ select t.ok('champion_catalog: RLS 켬, 정책 없음, 로그인·비로그인 �
   and not has_table_privilege('authenticated', 'public.champion_catalog', 'select') and not has_table_privilege('anon', 'public.champion_catalog', 'select')
   and (select count(*) from public.champion_catalog) = 173
   and (select count(*) from public.champion_catalog where champion_id in ('Ahri', 'Quinn', 'MonkeyKing', 'Darius')) = 4);
-select t.ok('함수 수: 쓰기 104 / 첫 줄 검사 31 / 허용 목록 73 / 읽기 69, set_my_champion은 검사 쪽이고 허용 목록에 없음 (' || pg_temp.counts() || ')',
-  pg_temp.counts() like '104/31/73/69/%'
+select t.ok('함수 수: 쓰기 104 / 첫 줄 검사 31 / 허용 목록 73 / 읽기 70(082 포함), set_my_champion은 검사 쪽이고 허용 목록에 없음 (' || pg_temp.counts() || ')',
+  pg_temp.counts() like '104/31/73/70/%'
   and (select prosrc ~ '^\s*declare\s*\n\s*_can_write constant boolean := public\.assert_can_write\(\);' from pg_proc where oid = 'public.set_my_champion(text, boolean)'::regprocedure)
   and not exists (select 1 from public.restriction_exemptions where name like '%champion%'));
 set role anon;
@@ -338,11 +338,11 @@ drop function public.my_champions();
 drop function public.set_my_champion(text, boolean);
 drop table public.user_champions;
 drop table public.champion_catalog;
-select t.ok('되돌리기: 세 함수·두 표 없음 · 다른 함수 지문 그대로 · 쓰기 103/30/73 · 읽기 67 · 허용 목록·푸시 판정·트리거·정책 그대로',
+select t.ok('되돌리기: 세 함수·두 표 없음 · 다른 함수 지문 그대로 · 쓰기 103/30/73 · 읽기 68(082 포함) · 허용 목록·푸시 판정·트리거·정책 그대로',
   to_regclass('public.user_champions') is null and to_regclass('public.champion_catalog') is null
   and to_regprocedure('public.set_my_champion(text, boolean)') is null and to_regprocedure('public.my_champions()') is null
   and to_regprocedure('public.my_champion_builds(text, integer)') is null
-  and pg_temp.fn_fp() = :'fn0' and pg_temp.counts() like '103/30/73/67/%' and split_part(pg_temp.counts(), '/', 5) = split_part(:'cnt0', '/', 5)
+  and pg_temp.fn_fp() = :'fn0' and pg_temp.counts() like '103/30/73/68/%' and split_part(pg_temp.counts(), '/', 5) = split_part(:'cnt0', '/', 5)
   and pg_temp.push_fp() = :'push0' and pg_temp.trig_pol_fp() = :'tp0');
 rollback;
 select t.ok('080 다시 (되돌림 취소): 지문·수 그대로', pg_temp.fn_fp() = :'fn0' and pg_temp.counts() = :'cnt0' and pg_temp.push_fp() = :'push0');

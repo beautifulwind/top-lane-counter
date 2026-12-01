@@ -1,5 +1,5 @@
 -- 로컬 검사 전용 (supabase/tests/run.sh). 실제 Supabase SQL Editor에서 실행하지 말 것. (운영 DB 확인은 scripts/check_unselect_my_champion_after.sql)
--- 081 unselect_my_champion: 모양·권한(비로그인 불가), 허용 목록(검사 없음) · 쓰기 함수 105/31/74 · 읽기 69,
+-- 081 unselect_my_champion: 모양·권한(비로그인 불가), 허용 목록(검사 없음) · 쓰기 함수 105/31/74 · 읽기 70(082 포함),
 --   set_my_champion 본문 그대로(080 지문), 해제(본인 것만, 없는 것 해제는 성공, 형식 거부, 비회원 가능),
 --   활동 제한 중: 해제는 되고 등록(set_my_champion)·set_my_champion 해제는 전처럼 TL423,
 --   다른 사람 데이터 영향 없음, 되돌리기 블록으로 080 상태(104/31/73, 다른 함수 지문 그대로), 다시 실행하면 멈춤
@@ -71,7 +71,7 @@ select t.ok('권한: 로그인만 실행, 비로그인·public 불가',
 select t.ok('허용 목록에 이유와 함께 1줄, 본문에 assert_can_write 없음',
   (select reason from public.restriction_exemptions where kind = 'function' and name = 'unselect_my_champion(text)') = '내 챔피언 해제 (등록은 막음)'
   and (select prosrc not like '%assert_can_write%' from pg_proc where oid = 'public.unselect_my_champion(text)'::regprocedure));
-select t.ok('함수 수: 쓰기 105 / 첫 줄 검사 31 / 허용 목록 74 / 읽기 69 (' || pg_temp.counts() || ')', pg_temp.counts() = '105/31/74/69');
+select t.ok('함수 수: 쓰기 105 / 첫 줄 검사 31 / 허용 목록 74 / 읽기 70(082 포함) (' || pg_temp.counts() || ')', pg_temp.counts() = '105/31/74/70');
 select t.ok('set_my_champion 본문은 080 그대로 (지문 9c23c989…) · 첫 줄 검사 그대로 · 허용 목록에 없음',
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.set_my_champion(text, boolean)'::regprocedure) = '9c23c989dfc6c22ba2d81400570f9c8b'
   and not exists (select 1 from public.restriction_exemptions where name = 'set_my_champion(text, boolean)'));
@@ -137,8 +137,8 @@ select pg_temp.mine(:'A') || '|' || pg_temp.others(:'A') as data0 \gset
 begin;
 drop function public.unselect_my_champion(text);
 delete from public.restriction_exemptions where kind = 'function' and name = 'unselect_my_champion(text)';
-select t.ok('되돌리기: 함수·허용 목록 줄 없음 · 쓰기 104/31/73 · 읽기 69 · 다른 함수 지문·허용 목록 그대로 · 등록 데이터 그대로 (' || pg_temp.counts() || ')',
-  to_regprocedure('public.unselect_my_champion(text)') is null and pg_temp.counts() = '104/31/73/69' and pg_temp.fn_fp() = :'fn0'
+select t.ok('되돌리기: 함수·허용 목록 줄 없음 · 쓰기 104/31/73 · 읽기 70(082 포함) · 다른 함수 지문·허용 목록 그대로 · 등록 데이터 그대로 (' || pg_temp.counts() || ')',
+  to_regprocedure('public.unselect_my_champion(text)') is null and pg_temp.counts() = '104/31/73/70' and pg_temp.fn_fp() = :'fn0'
   and (select count(*) || ':' || md5(string_agg(kind || name || reason, ',' order by kind, name)) from public.restriction_exemptions) = :'ex0'
   and pg_temp.mine(:'A') || '|' || pg_temp.others(:'A') = :'data0');
 rollback;
