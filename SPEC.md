@@ -2562,3 +2562,14 @@ RLS 원칙:
 - **파일**: `scripts/check_champion_counters_page_before.sql` → `migrations/082_champion_counters_page.sql`(맨 위 되돌리기) → `scripts/check_champion_counters_page_after.sql`(9번: 상대법이 있는 모든 챔피언에서 새 함수 = 지금 화면 규칙인지 비교, 10번: 받는 양 비교).
 - **검사**: `tests/champion_counters_page_test.sql`(순서·쪽·필터·맨 앞 빌드 규칙·차단·탈퇴·활동 제한·운영자/감독관, 부른 사람 권한(RLS)으로 읽어 화면 규칙으로 고른 결과와 비교, 되돌리기·다시 실행). 실제 `withTopBuild`에 같은 데이터를 넣은 결과와 비로그인·차단 2명·운영자로 대조(커밋하지 않은 일회성 확인). 예시 데이터(가렌 상대법 60개·공개 빌드 174개): 지금 약 46.8KB → 1쪽 2.6KB, 실행 약 2ms.
 - **다음 단계(화면)**: `Champion.jsx`가 이 함수로 바꾸면 Data Dragon에 없는 상대 id도 `total`·`rank`에 세는 점, 차단 목록이 바뀌면 다시 불러야 하는 점, 082 전 DB에서는 `getCountersFor`로 되돌아가는 처리를 정해야 한다.
+
+### 6-127. 챔피언 화면 상대 챔피언 검색·20개씩 쪽 — `champion_counters_page` 연결 (2026-12-01, 웹 코드만, DB·SQL 변경 없음, 커밋만, 앱은 다시 빌드해야 반영)
+- **검색**: 상대법 제목 아래 검색창 하나(`SearchField`). 메인 검색과 같은 규칙(`tokenize` + `rankChampions`: 한글 이름·초성·영문 id·별명)으로 Data Dragon에서 id를 찾아 `p_counters`로 보낸다. 입력이 비면 null, 맞는 챔피언이 없으면 빈 배열 → 「일치하는 상대 챔피언이 없습니다.」. 입력을 멈춘 뒤 300ms(`SEARCH_WAIT_MS`)에 주소 `?q=`에 올려 한 번 요청.
+- **쪽**: 20개씩, `Pagination`. 쪽은 주소 `?page=`(replace), 검색어가 바뀌면 1쪽, 끝 쪽을 넘으면 끝 쪽. 쪽을 옮기면 맨 위로 부드럽게(움직임 줄이기 설정이면 즉시), 새 목록의 첫 줄에 초점. 받는 동안 이전 목록 유지.
+- **줄**: 모양 그대로, 값만 함수 응답(`rank`·`summary`·`top_build_id`·`top_influencer`). 순위·첫 줄 강조는 검색과 상관없는 전체 순위. 개수 배지 = 지금 검색의 `total`.
+- **예전 방식 복귀**: 함수 호출이 실패하거나 응답 모양이 이상하면 `getCountersFor`로 받아 `pageCounters`(`api/content.js`)가 거르고 나눈다. 이 화면을 벗어나기 전까지 예전 방식(다시 받지 않음). 둘 다 실패하면 예전과 같은 오류 상자.
+- **Data Dragon에 없는 상대 id**: 평소에는 `p_counters` null. 받은 쪽에 모르는 id가 있으면 아는 챔피언 id 전체(검색 중이면 맞은 것)를 `p_counters`로 다시 요청 → 그 화면에서는 개수·쪽이 맞는다. 순위 번호는 서버의 전체 순위라 그 자리가 건너뛴다. 모르는 id가 있는 쪽을 아직 보지 않았으면 개수에 포함돼 있을 수 있다. 예전 방식은 전처럼 아는 챔피언 안에서 순위를 매긴다.
+- **차단 변경**: 차단 목록을 읽은 뒤 바뀌면 다시 요청. 로그인 확인이 끝난 뒤에 처음 요청한다.
+- **그대로**: `MatchupNew`·`AdminOrder`는 `getCountersFor`. 숨기기 뒤에는 처음부터 다시 받는다.
+- **테스트**: `championSearch127.test.jsx`, `fakeSupabase.js`에 082 흉내. Chromium 380px(가짜 서버)에서 가로 넘침 없음 확인.
+- **알려진 문제(고치지 않음)**: 알약 검색창(`.pill-search input`)이 전역 `input:not(…)` 배경에 밀려 입력칸 배경이 네모로 칠해지고 오른쪽 둥근 끝을 덮는다 — 홈·장인·내 챔피언 검색과 공통.

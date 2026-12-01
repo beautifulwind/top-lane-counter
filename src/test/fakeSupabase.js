@@ -2,6 +2,7 @@
 // 행 모양은 supabase/schema.sql + content.js의 select(관계 포함)가 돌려주는 모양을 따른다.
 import { hasReservedMark, mimicsInfluencer } from '../lib/nickname';
 import { hostOf, linkProblem } from '../lib/links';
+import { compareBuilds } from '../lib/buildContent';
 const runes = (keystone) => ({ primaryPath: 8000, keystone, primary: [9111, 9104, 8014], secondaryPath: 8100, secondary: [8143, 8106], shards: [5005, 5008, 5011] });
 const QUINN = { id: 1, target_champion: 'Darius', counter_champion: 'Quinn', status: 'approved' };
 const QUINN_DOC = {
@@ -228,6 +229,9 @@ export function resetFake() {
   fakeState.difficultyError = null; // set_build_difficulty가 낼 오류 문장 (071 쓰기 실패 흉내)
   fakeState.difficultiesError = null; // build_difficulties가 낼 오류 문장 (071 읽기 실패 흉내)
   fakeState.difficultyReads = []; // build_difficulties로 물은 id 목록들
+  fakeState.counterPageCalls = []; // champion_counters_page 인자들
+  fakeState.counterPageMissing = false;
+  fakeState.counterPageError = null;
   fakeState.queryLog = [];
   fakeState.contributors = {};
   fakeState.editorCounts = {};
@@ -661,6 +665,40 @@ async function rpc(name, args) {
     return {
       data: TABLES.user_warnings.filter((w) => w.user_id === me && !w.acked_at).sort((a, b) => a.id - b.id)
         .map(({ id, memo, created_at }) => ({ id, memo, created_at })),
+      error: null,
+    };
+  }
+  if (name === 'champion_counters_page') {
+    // 082: 공개 상대법을 sort_order → id 순, p_counters 필터, 쪽. 맨 앞 빌드는 화면 규칙(withTopBuild)과 같게, 차단한 사람 빌드 제외.
+    // 챔피언 화면이 알아서 부르는 것이라 rpcCalls·queryLog에는 넣지 않고 counterPageCalls에 남긴다.
+    // fakeState.counterPageMissing = 082 전 DB, counterPageError = 그 밖의 실패
+    (fakeState.counterPageCalls ??= []).push(structuredClone(args));
+    if (fakeState.counterPageMissing) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.champion_counters_page in the schema cache' } };
+    if (fakeState.counterPageError) return { data: null, error: { code: 'P0001', message: fakeState.counterPageError } };
+    if (fakeState.error) return { data: null, error: { message: fakeState.error } };
+    const me = fakeState.session?.user?.id;
+    const blocked = new Set(TABLES.user_blocks.filter((k) => k.blocker_id === me).map((k) => k.blocked_id));
+    const all = TABLES.counters.filter((c) => c.target_champion === args.p_champion && c.status === 'approved')
+      .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id).map((c, i) => ({ c, rank: i + 1 }));
+    const hit = args.p_counters == null ? all : all.filter((x) => args.p_counters.includes(x.c.counter_champion));
+    const size = args.p_size ?? 20;
+    const pg = Math.max(1, args.p_page ?? 1);
+    return {
+      data: structuredClone({
+        total: hit.length, page: pg, size,
+        items: hit.slice((pg - 1) * size, pg * size).map(({ c, rank }) => {
+          const doc = Array.isArray(c.matchup_docs) ? c.matchup_docs[0] : c.matchup_docs;
+          const inf = (b) => !!(Array.isArray(b.author) ? b.author[0] : b.author)?.influencer;
+          const top = TABLES.builds.filter((b) => b.counter_id === c.id && b.status === 'approved' && !blocked.has(b.author_id))
+            .sort((a, b) => Number(inf(b)) - Number(inf(a)) || compareBuilds(
+              { up: a.up_count, down: a.down_count, created_at: a.created_at }, { up: b.up_count, down: b.down_count, created_at: b.created_at },
+            ))[0] ?? null;
+          return {
+            id: c.id, counter_champion: c.counter_champion, rank, summary: top?.summary || doc?.summary || '',
+            top_build_id: top?.id ?? null, top_influencer: !!top && inf(top),
+          };
+        }),
+      }),
       error: null,
     };
   }

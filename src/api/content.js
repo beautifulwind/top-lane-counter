@@ -48,6 +48,44 @@ export function withTopBuild(c, blocked = null) {
   return { ...c, summary: top?.summary || c.docSummary || '', topBuildId: top?.id ?? null, topInfluencer: !!one(top?.author)?.influencer };
 }
 
+export const COUNTER_PAGE_SIZE = 20;
+
+/**
+ * 챔피언 화면 상대법 한 쪽 (082 champion_counters_page, 6-127). counters = 상대 챔피언 id 목록(null = 전체, [] = 0개).
+ * 돌려주는 값: { total, page, size, items: [{ id, counter_champion, rank, summary, top_build_id, top_influencer }] }
+ * 실패하면(082 전 DB 포함) 던진다 → 화면이 getCountersFor로 되돌아간다. 숨김·차단 규칙은 DB 함수가 지킨다.
+ */
+export async function getCountersPage(targetId, { counters = null, page = 1 } = {}) {
+  const data = await run(db().rpc('champion_counters_page', {
+    p_champion: targetId, p_counters: counters, p_page: page, p_size: COUNTER_PAGE_SIZE,
+  }));
+  if (!data || !Array.isArray(data.items) || !Number.isFinite(Number(data.total))) throw new Error('상대법 목록 응답이 이상합니다.');
+  return { ...data, total: Number(data.total) };
+}
+
+/**
+ * 예전 방식: getCountersFor로 받은 줄을 화면 안에서 거르고 나눠 getCountersPage와 같은 모양으로.
+ * known = 화면에 그릴 수 있는 챔피언(Data Dragon) → 순위는 그 안에서. matched = 검색에 맞은 id 목록 (null = 전체)
+ */
+export function pageCounters(rows, { known, blocked = null, matched = null, page = 1 }) {
+  const all = rows.filter((c) => known[c.counter_champion]).map((c, i) => ({ c, rank: i + 1 }));
+  const want = matched && new Set(matched);
+  const hit = want ? all.filter((x) => want.has(x.c.counter_champion)) : all;
+  const pages = Math.max(1, Math.ceil(hit.length / COUNTER_PAGE_SIZE));
+  const at = Math.min(Math.max(1, page), pages);
+  return {
+    total: hit.length,
+    page: at,
+    size: COUNTER_PAGE_SIZE,
+    items: hit.slice((at - 1) * COUNTER_PAGE_SIZE, at * COUNTER_PAGE_SIZE).map(({ c, rank }) => {
+      const top = blocked?.size > 0 ? withTopBuild(c, blocked) : c;
+      return {
+        id: c.id, counter_champion: c.counter_champion, rank, summary: top.summary, top_build_id: top.topBuildId, top_influencer: top.topInfluencer,
+      };
+    }),
+  };
+}
+
 /** 매치업 문서 (없으면 null) */
 export async function getMatchup(targetId, counterId) {
   const row = await run(

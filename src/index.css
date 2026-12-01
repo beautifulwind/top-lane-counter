@@ -1409,6 +1409,8 @@ a.inf-link:hover .user-nick, a.inf-link:focus-visible .user-nick { text-decorati
 
 /* 내 챔피언 (6-116, /lists·/following 「내 챔피언」 탭): 검색창 → 결과 줄(작은 아이콘 + 이름 + 오른쪽 선택/선택됨) → 이름 칩 한 줄 → 빌드 카드 */
 .my-champs-search { margin: 0 0 var(--gap-sm); }
+/* 챔피언 화면 상대 챔피언 검색 (6-127) */
+.champ-counter-search { margin: 0 0 var(--gap-sm); }
 .mc-results { list-style: none; margin: 0 0 var(--gap-md); padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); overflow: hidden; }
 .mc-results li + li { border-top: 1px solid var(--line-soft); }
 .mc-result {
