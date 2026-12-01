@@ -100,6 +100,9 @@ rows (ord, what, to_delete, to_keep, note) as (
   union all select 15.965, 'user_champions (내 챔피언 등록, 080)',
          case when to_regclass('public.user_champions') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.user_champions', false, true, '')))[1]::text::bigint end,
          0, '전부 지움 (080 실행 전이면 0). 챔피언 목록 champion_catalog는 설정이라 그대로'
+  union all select 15.966, 'member_follows + member_page_notices (회원 팔로우 / 페이지 열림 알림 보낸 기록, 083)',
+         case when to_regclass('public.member_follows') is null then 0 else (xpath('/row/c/text()', query_to_xml('select (select count(*) from public.member_follows) + (select count(*) from public.member_page_notices) as c', false, true, '')))[1]::text::bigint end,
+         0, '전부 지움 (083 실행 전이면 0). 페이지 열림 알림은 알림과 함께 지워진다 - 공개 뒤 5개를 넘는 회원이 다시 받음'
   union all select 15.97, 'build_edit_notices (빌드 수정 알림 짝, 067)',
          case when to_regclass('public.build_edit_notices') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.build_edit_notices', false, true, '')))[1]::text::bigint end,
          0, '알림과 함께 전부 지움 (067 실행 전이면 0)'

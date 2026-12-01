@@ -71,7 +71,7 @@ select t.ok('권한: 로그인만 실행, 비로그인·public 불가',
 select t.ok('허용 목록에 이유와 함께 1줄, 본문에 assert_can_write 없음',
   (select reason from public.restriction_exemptions where kind = 'function' and name = 'unselect_my_champion(text)') = '내 챔피언 해제 (등록은 막음)'
   and (select prosrc not like '%assert_can_write%' from pg_proc where oid = 'public.unselect_my_champion(text)'::regprocedure));
-select t.ok('함수 수: 쓰기 105 / 첫 줄 검사 31 / 허용 목록 74 / 읽기 70(082 포함) (' || pg_temp.counts() || ')', pg_temp.counts() = '105/31/74/70');
+select t.ok('함수 수: 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75 / 읽기 72(082·083 포함) (' || pg_temp.counts() || ')', pg_temp.counts() = '107/32/75/72');
 select t.ok('set_my_champion 본문은 080 그대로 (지문 9c23c989…) · 첫 줄 검사 그대로 · 허용 목록에 없음',
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.set_my_champion(text, boolean)'::regprocedure) = '9c23c989dfc6c22ba2d81400570f9c8b'
   and not exists (select 1 from public.restriction_exemptions where name = 'set_my_champion(text, boolean)'));
@@ -138,7 +138,7 @@ begin;
 drop function public.unselect_my_champion(text);
 delete from public.restriction_exemptions where kind = 'function' and name = 'unselect_my_champion(text)';
 select t.ok('되돌리기: 함수·허용 목록 줄 없음 · 쓰기 104/31/73 · 읽기 70(082 포함) · 다른 함수 지문·허용 목록 그대로 · 등록 데이터 그대로 (' || pg_temp.counts() || ')',
-  to_regprocedure('public.unselect_my_champion(text)') is null and pg_temp.counts() = '104/31/73/70' and pg_temp.fn_fp() = :'fn0'
+  to_regprocedure('public.unselect_my_champion(text)') is null and pg_temp.counts() = '106/32/74/72' and pg_temp.fn_fp() = :'fn0'
   and (select count(*) || ':' || md5(string_agg(kind || name || reason, ',' order by kind, name)) from public.restriction_exemptions) = :'ex0'
   and pg_temp.mine(:'A') || '|' || pg_temp.others(:'A') = :'data0');
 rollback;

@@ -2578,3 +2578,36 @@ RLS 원칙:
 - **문제**: 전역 `input:not(…)` 배경 규칙과 `:focus-visible` 테두리 규칙이 `.pill-search input`보다 우선순위가 높아, 입력칸이 네모 배경·네모 초점 테두리로 그려져 알약의 오른쪽 둥근 끝을 덮었다(홈·챔피언·장인·내 챔피언). 6-127의 「알려진 문제」 해결.
 - **고침**: `.pill-search input:not(#_)`로 우선순위를 올려 투명 배경·오른쪽 둥근 모서리·네모 테두리 없음(투명 outline은 강제 색 모드용). 초점 표시는 알약 테두리가 2px 두께로 한다(`:focus-within`에 `box-shadow`). 전역 규칙·글자 크기(16px)·다른 입력칸은 그대로.
 - **검사**: `pillSearch128.test.js`. Chromium 380px에서 전후 계산 스타일 비교 — 달라진 것은 알약 검색창 4곳뿐(문의·새 상대법 입력칸 그대로).
+
+### 6-129. 개인 페이지가 열린 회원 팔로우 + 「페이지가 열렸다」 알림 (2026-12-01, DB만: 083 + 확인 스크립트·일괄 알림 스크립트, 화면은 1.4 다음 단계)
+- **표**: 새 표 `member_follows(follower_id, member_id, created_at)`. 장인 팔로우 표를 같이 쓰지 않은 이유는, 옛 앱의 `my_following`(063)이 표의 모든 줄을 돌려주기 때문이다. RLS 켬, 정책 없음, 권한 회수, 자기 자신 금지 검사, 탈퇴하면 cascade로 지움. 활동 제한 트리거 `a_restriction`은 장인 팔로우 표와 같다.
+- **대상**: `member_page`(075)가 열리는 회원이다(공개 빌드 5개 이상, 닉네임 있음, 장인·운영자·비회원·정지 중 제외). 내부 함수 `member_page_open(uuid)`에 같은 조건을 옮겼다.
+- **장인 팔로우와 같은 규칙**: 인원 제한 없음, 장인·회원 팔로우를 합쳐 1분 30번(`follow_rate` 공유), 게스트도 팔로우 가능, 제한 중에는 팔로우 불가·취소 가능, 내가 차단하면 그 사람 팔로우를 지움(트리거 `user_blocks_unfollow_member`).
+- **함수**:
+  - 쓰기 `follow_member(uuid)`: 첫 줄 검사.
+  - 쓰기 `unfollow_member(uuid)`: 허용 목록 「팔로우 취소」. 페이지가 닫혀도 취소할 수 있다.
+  - 읽기 `member_follow_state(text)`: `{ follower_count, following }`, 페이지가 닫혀 있으면 null. 비로그인도 부를 수 있다.
+  - 읽기 `my_follows_page(int)`: `{ total, page, size 20, items: [{ id, kind 'influencer'|'member', nickname, photo_path, influencer, main_title, page_open, follower_count, build_count }] }`. 게스트는 거부한다.
+  - `member_page`·`my_following`·`my_following_cards`·장인 팔로우 함수는 그대로다.
+- **목록에서 닫힌 회원**:
+  - 공개 빌드 5개 미만 등으로 닫힌 회원은 목록에 남지만 `page_open` false이고, 팔로워 수·빌드 수는 null이다. 다시 열리면 그대로 돌아온다.
+  - 정지 중인 회원은 목록과 total에서 빠진다(장인과 같다).
+  - 탈퇴하면 줄이 지워진다.
+  - 회원이 장인이 되면 팔로우를 장인 팔로우로 옮긴다(팔로우한 때 그대로, 트리거 `member_follows_to_influencer`).
+- **알림 `member_page_opened`**:
+  - 문장은 「빌드 5개 이상 적어서 페이지가 생성됐습니다. 이제 다른 사람들이 팔로우해서 페이지를 확인할 수 있습니다.」이다.
+  - 푸시는 `notice`(알림 설정 「공지」) 묶음이다. 그래서 `push_group`에 줄 하나를 더했고, `push_wanted`는 그대로다.
+  - 알림 종류 검사에 이 종류 하나를 더했다.
+  - 이동 주소 규칙은 `/u/{받는 사람 id}`이다(1.4 화면의 알림 목록이 정한다).
+  - Edge Function은 바꾸지 않았다. 지금 푸시는 모르는 종류로 처리되어 제목 「탑신병자」, 본문은 이 문장이고 누르면 `/notifications`로 간다.
+- **평생 한 번**:
+  - 표 `member_page_notices(user_id 기본 키, notified_at, notification_id)`를 둔다. `member_page_notify(uuid)`가 이 표에 줄을 넣는 데 성공했을 때만 알림을 만든다. 알림을 지워도 기록은 남는다.
+  - 자동 알림은 공개 빌드 수가 기준 아래에서 기준 이상으로 넘어가는 순간에만 간다. 빌드 트리거 `builds_member_page_notice`는 「딱 5개」일 때, 상대법이 다시 공개될 때의 트리거 `counters_member_page_notice`는 「전 < 5 ≤ 후」일 때 보낸다.
+  - 이미 5개 이상인 사람은 자동으로 받지 않고, `scripts/backfill_member_page_notifications.sql`로 한 번 받는다. 이 스크립트는 기본이 「세기만」이고, 한 번에 300명까지 보내며, 여러 번 실행해도 중복이 없다.
+- **함수 수**: 쓰기 105/31/74 → 107/32/75, 읽기 70 → 72. 정책 수는 그대로다. 기존 DB 테스트 15개의 숫자와 `push_group` 지문(083 줄을 뺀 값)을 고쳤다.
+- **파일**: `scripts/check_member_follows_before.sql` → `migrations/083_member_follows.sql`(맨 위에 되돌리기) → `scripts/check_member_follows_after.sql` → (1.4 화면 배포 뒤) `scripts/backfill_member_page_notifications.sql`. 초기화 스크립트 두 개에 새 표 2개를 더했다.
+- **검사**: `tests/member_follows_test.sql`(54개)이 권한, 함수 수, 표 잠금, 넘어가는 순간 한 번, 숨김·삭제·상대법 공개, 제외 대상, 일괄 발송의 중복 없음, `push_wanted`(웹·앱·공지 끔), 팔로우 규칙, 목록, 옛 함수 그대로, 차단, 장인 전환, 탈퇴, 되돌리기를 확인한다.
+- **남은 것**:
+  - 1.4 화면(팔로우 버튼·목록·알림 목록 이동)을 만들어야 한다.
+  - 푸시를 눌러 바로 내 페이지로 가게 하려면 Edge Function 수정이 필요하다(선택).
+  - 방침·약관 문구는 고치지 않았고, 제안만 했다.

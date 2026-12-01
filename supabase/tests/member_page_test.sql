@@ -88,17 +88,17 @@ select t.ok('stable · security definer · search_path 빈 값 · jsonb',
 select t.ok('068 빠뜨림 방지 검사(volatile 쓰기 함수만)의 대상이 아니고, 허용 목록에도 없음',
   (select provolatile <> 'v' from pg_proc where oid = 'public.member_page(text, integer)'::regprocedure)
   and not exists (select 1 from public.restriction_exemptions where name like 'member_page%'));
-select t.ok('068 쓰기 함수 수: 105 / 첫 줄 검사 31 / 허용 목록 74 (080 · 081 포함)', (
-  select count(*) = 105
+select t.ok('068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 · 081 · 083 포함)', (
+  select count(*) = 107
      and count(*) filter (where p.prosrc ~ '^\s*declare\s*\n\s*_can_write constant boolean := public\.assert_can_write\(\);'
-                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 31
+                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 32
      and count(*) filter (where exists (select 1 from public.restriction_exemptions e where e.kind = 'function'
-                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 74
+                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 75
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
-select t.ok('일반 사용자가 부를 수 있는 읽기 함수 70개 (074까지 65 + member_page + 079 my_following_cards + 080 2개 + 082 champion_counters_page)', (
-  select count(*) = 70 and count(*) filter (where p.proname = 'member_page') = 1
+select t.ok('일반 사용자가 부를 수 있는 읽기 함수 72개 (074까지 65 + member_page + 079 my_following_cards + 080 2개 + 082 champion_counters_page + 083 2개)', (
+  select count(*) = 72 and count(*) filter (where p.proname = 'member_page') = 1
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile in ('s', 'i') and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));

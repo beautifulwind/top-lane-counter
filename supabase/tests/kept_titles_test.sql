@@ -85,17 +85,17 @@ select t.ok('새 함수 2개: 아무도(anon·authenticated·public) 실행 못 
                   and not exists (select 1 from unnest(p.proacl) a where a::text like '=%')
                   and p.prosecdef and p.proconfig = array['search_path=""']) and count(*) = 2
     from pg_proc p where p.oid in ('public.grant_kept_titles(uuid, boolean)'::regprocedure, 'public.kept_titles_on_change()'::regprocedure)));
-select t.ok('068 쓰기 함수 수: 105 / 첫 줄 검사 31 / 허용 목록 74 (080 · 081 포함)', (
-  select count(*) = 105
+select t.ok('068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 · 081 · 083 포함)', (
+  select count(*) = 107
      and count(*) filter (where p.prosrc ~ '^\s*declare\s*\n\s*_can_write constant boolean := public\.assert_can_write\(\);'
-                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 31
+                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 32
      and count(*) filter (where exists (select 1 from public.restriction_exemptions e where e.kind = 'function'
-                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 74
+                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 75
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
-select t.ok('읽기 함수 70개 (075 뒤 66 + 079 my_following_cards + 080 my_champions·my_champion_builds + 082 champion_counters_page)', (
-  select count(*) = 70 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+select t.ok('읽기 함수 72개 (075 뒤 66 + 079 my_following_cards + 080 my_champions·my_champion_builds + 082 champion_counters_page + 083 2개)', (
+  select count(*) = 72 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile in ('s', 'i') and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
 select t.ok('트리거 2개(077에서 edit_proposals_kept_titles 삭제): deferrable initially deferred, 지우기에는 반응 안 함', (
@@ -111,8 +111,8 @@ select t.ok('sync_rewards: 076 지문, 바뀐 줄을 되돌리면 076 전 지문
          from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure) = 'c405f7913721afcaf02a560d0427dd40'
   and (select pg_get_function_result(oid) = 'void' and prosecdef and proconfig = array['search_path=""'] and array_to_string(proacl, ',') = 'postgres=X/postgres'
          from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure));
-select t.ok('push_group·push_wanted 본문은 074 그대로, title_earned·title_revoked는 묶음 없음',
-  (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.push_group(text)'::regprocedure) = '2be75ed999aa158e20557beda4db0814'
+select t.ok('push_group(083 줄 뺌)·push_wanted 본문은 074 그대로, title_earned·title_revoked는 묶음 없음',
+  (select md5(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''member_page_opened'') then ''notice''  -- 083 개인 페이지 열림 (알림 설정 「공지」)', '')) from pg_proc where oid = 'public.push_group(text)'::regprocedure) = '2be75ed999aa158e20557beda4db0814'
   and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'fa8eb83cd5786a7155e5f2439917b04e'
   and public.push_group('title_earned') is null and public.push_group('title_revoked') is null);
 select t.ok('fixtures 빌드(작성자 없음)에는 칭호를 주지 않음', not exists (select 1 from public.user_titles where user_id is null));

@@ -79,11 +79,11 @@ insert into public.push_settings (user_id, my_results) values (:'M', false);
 insert into vault.decrypted_secrets values ('push_function_url', 'https://fn.test/functions/v1/web-push'), ('push_webhook_secret', 's3cret');
 
 -- ===== 1. 함수 본문: 줄 하나씩만 더해짐, 모양·권한 그대로 =====
-select t.ok('본문 지문: push_group 2be75ed9… / push_wanted fa8eb83c… (074 파일 그대로)',
-  (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.push_group(text)'::regprocedure) = '2be75ed999aa158e20557beda4db0814'
+select t.ok('본문 지문: push_group 2be75ed9…(083 줄 뺌) / push_wanted fa8eb83c… (074 파일 그대로)',
+  (select md5(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''member_page_opened'') then ''notice''  -- 083 개인 페이지 열림 (알림 설정 「공지」)', '')) from pg_proc where oid = 'public.push_group(text)'::regprocedure) = '2be75ed999aa158e20557beda4db0814'
   and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'fa8eb83cd5786a7155e5f2439917b04e');
 select t.ok('더한 줄을 빼면 069 push_group(ba44f97f…) · 073 push_wanted(e6f1723a…) 본문 그대로',
-  (select md5(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''post_comment'', ''doc_comment'', ''comment_reply'') then ''comments''  -- 074 댓글·답글', ''))
+  (select md5(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''member_page_opened'') then ''notice''  -- 083 개인 페이지 열림 (알림 설정 「공지」)', ''), E'\n    when p_kind in (''post_comment'', ''doc_comment'', ''comment_reply'') then ''comments''  -- 074 댓글·답글', ''))
      from pg_proc where oid = 'public.push_group(text)'::regprocedure) = 'ba44f97f41cc99cbb3590c8528ace024'
   and (select md5(replace(replace(prosrc, E'\r', ''), E'\n    when ''comments'' then\n      coalesce((select s.comments from public.push_settings s where s.user_id = p_user), true)  -- 074 댓글·답글', ''))
      from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'e6f1723ae3a6b0126ece4b51488a067c');
@@ -97,12 +97,12 @@ select t.ok('push_wanted 실행 권한 그대로 (anon·authenticated·service_r
   not has_function_privilege('anon', 'public.push_wanted(uuid, text)', 'execute')
   and not has_function_privilege('authenticated', 'public.push_wanted(uuid, text)', 'execute')
   and not has_function_privilege('service_role', 'public.push_wanted(uuid, text)', 'execute'));
-select t.ok('068 쓰기 함수 수: 105 / 첫 줄 검사 31 / 허용 목록 74 (080 set_my_champion · 081 unselect_my_champion 포함)', (
-  select count(*) = 105
+select t.ok('068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 set_my_champion · 081 unselect_my_champion · 083 follow_member·unfollow_member 포함)', (
+  select count(*) = 107
      and count(*) filter (where p.prosrc ~ '^\s*declare\s*\n\s*_can_write constant boolean := public\.assert_can_write\(\);'
-                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 31
+                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 32
      and count(*) filter (where exists (select 1 from public.restriction_exemptions e where e.kind = 'function'
-                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 74
+                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 75
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
@@ -112,8 +112,8 @@ select t.ok('댓글 3종 → comments', push_group('post_comment') = 'comments' 
 select t.ok('comments 묶음은 댓글 3종뿐 (숨김·삭제·다시 공개 알림 등은 여전히 묶음 없음)',
   (select array_agg(k order by k) from pg_temp.kinds() k where push_group(k) = 'comments') = array['comment_reply', 'doc_comment', 'post_comment']
   and push_group('comment_hidden') is null and push_group('doc_comment_deleted') is null and push_group('post_restored') is null);
-select t.ok('모든 알림 종류: 댓글 3종을 뺀 종류의 묶음은 069와 같음, 댓글 3종은 전에 없었음',
-  (select bool_and(push_group(k) is not distinct from pg_temp.old_group(k)) from pg_temp.kinds() k where not pg_temp.is_comment(k))
+select t.ok('모든 알림 종류: 댓글 3종(과 083 member_page_opened)을 뺀 종류의 묶음은 069와 같음, 댓글 3종은 전에 없었음',
+  (select bool_and(push_group(k) is not distinct from pg_temp.old_group(k)) from pg_temp.kinds() k where not pg_temp.is_comment(k) and k <> 'member_page_opened')
   and (select bool_and(pg_temp.old_group(k) is null) from pg_temp.kinds() k where pg_temp.is_comment(k)));
 select t.ok('검사 범위: 알림 종류 50개 이상', (select count(*) from pg_temp.kinds()) >= 50);
 
@@ -161,11 +161,11 @@ values (:'D', false, false, false, false, false, false, true);
 select t.ok('다른 묶음을 모두 꺼도 댓글만 켜 두면 댓글만 true (D)',
   push_wanted(:'D', 'comment_reply') and (select bool_and(not push_wanted(:'D', k)) from pg_temp.kinds() k where not pg_temp.is_comment(k)));
 delete from public.push_settings where user_id = :'D';
-select t.ok('모든 사람 × 댓글 3종을 뺀 모든 종류: push_wanted가 073과 같음 (운영자·감독관·설정 끔·기기 없음 포함)', (
-  select bool_and(push_wanted(p.id, k) = pg_temp.old_wanted(p.id, k)) from public.profiles p, pg_temp.kinds() k where not pg_temp.is_comment(k)));
+select t.ok('모든 사람 × 댓글 3종(과 083 member_page_opened = 공지 묶음, member_follows_test가 확인)을 뺀 모든 종류: push_wanted가 073과 같음 (운영자·감독관·설정 끔·기기 없음 포함)', (
+  select bool_and(push_wanted(p.id, k) = pg_temp.old_wanted(p.id, k)) from public.profiles p, pg_temp.kinds() k where not pg_temp.is_comment(k) and k <> 'member_page_opened'));
 update public.profiles set operator_mode = false where id = :'A';
 select t.ok('운영자 모드를 꺼도 위와 같음 (운영진 알림 false, 댓글은 그대로 true)', (
-  select bool_and(push_wanted(p.id, k) = pg_temp.old_wanted(p.id, k)) from public.profiles p, pg_temp.kinds() k where not pg_temp.is_comment(k))
+  select bool_and(push_wanted(p.id, k) = pg_temp.old_wanted(p.id, k)) from public.profiles p, pg_temp.kinds() k where not pg_temp.is_comment(k) and k <> 'member_page_opened')
   and not push_wanted(:'A', 'post_created') and push_wanted(:'A', 'post_comment'));
 update public.profiles set operator_mode = true where id = :'A';
 select t.ok('모든 사람 × 댓글 3종: 073에선 false, 지금은 「설정 켬(기본) and (웹 or 앱)」', (

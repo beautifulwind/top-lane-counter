@@ -48,7 +48,7 @@ grant execute on all functions in schema pg_temp to anon, authenticated;
 select t.ok('쓰기 함수가 있다 (판정 대상 90개 넘게)', (select count(*) from pg_temp.fn_coverage()) > 90);
 select coalesce(string_agg(sig || ' ' || state, ', ' order by sig), '') as bad_fn from pg_temp.fn_coverage() where state not in ('checked', 'exempt') \gset
 select t.ok('모든 쓰기 함수: 맨 앞에 검사가 있거나 허용 목록에 있음 [' || :'bad_fn' || ']', :'bad_fn' = '');
-select t.ok('검사가 든 함수 31개 (068의 29개 + 071 set_build_difficulty + 080 set_my_champion)', (select count(*) from pg_temp.fn_coverage() where state = 'checked') = 31);
+select t.ok('검사가 든 함수 32개 (068의 29개 + 071 set_build_difficulty + 080 set_my_champion + 083 follow_member)', (select count(*) from pg_temp.fn_coverage() where state = 'checked') = 32);
 select t.ok('검사와 허용 목록에 둘 다 있는 함수 없음', not exists (
   select 1 from pg_temp.fn_coverage() c join public.restriction_exemptions e on e.kind = 'function' and e.name = c.sig where c.state = 'checked'
   union all
@@ -83,10 +83,10 @@ select t.ok('로그인 사용자가 쓸 수 있는 public 표는 모두 RLS 켬'
           or has_table_privilege('authenticated', c.oid, 'delete') or has_table_privilege('anon', c.oid, 'insert'))));
 
 -- ===== 3. 표 트리거 (둘째 겹) =====
-select t.ok('restriction_guard 트리거 29개, 모두 before·켜짐', (select count(*) from pg_trigger
-  where tgfoid = 'public.restriction_guard()'::regprocedure and not tgisinternal and (tgtype & 2) <> 0 and tgenabled = 'O') = 29);
-select t.ok('새 줄을 막는 표 19개', (select count(distinct tgrelid) from pg_trigger
-  where tgfoid = 'public.restriction_guard()'::regprocedure and (tgtype & 4) <> 0) = 19);
+select t.ok('restriction_guard 트리거 30개(083 member_follows 포함), 모두 before·켜짐', (select count(*) from pg_trigger
+  where tgfoid = 'public.restriction_guard()'::regprocedure and not tgisinternal and (tgtype & 2) <> 0 and tgenabled = 'O') = 30);
+select t.ok('새 줄을 막는 표 20개', (select count(distinct tgrelid) from pg_trigger
+  where tgfoid = 'public.restriction_guard()'::regprocedure and (tgtype & 4) <> 0) = 20);
 select t.ok('트리거는 지우기(DELETE)를 막지 않는다', not exists (select 1 from pg_trigger
   where tgfoid = 'public.restriction_guard()'::regprocedure and (tgtype & 8) <> 0));
 
