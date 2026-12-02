@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { trackEvent } from '../lib/analytics';
 
 /**
  * [공유] 버튼 (1.3 패치 1-C, SPEC 6-98). url을 공유한다: 기기의 공유 창(navigator.share)이 있으면 그것을, 없거나 못 쓰면 주소를 복사한다.
@@ -11,6 +12,7 @@ export default function ShareButton({ url, title, label = '공유' }) {
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share({ title, url });
+        trackEvent('share_click', { kind: 'native_share' }); // 6-136: 주소·제목은 안 보냄
         return;
       } catch (e) {
         if (e?.name === 'AbortError') return;
@@ -18,8 +20,10 @@ export default function ShareButton({ url, title, label = '공유' }) {
     }
     try {
       await navigator.clipboard.writeText(url);
+      trackEvent('share_click', { kind: 'copy' });
       setState('done');
     } catch {
+      trackEvent('share_click', { kind: 'manual' });
       setState('manual');
     }
   };

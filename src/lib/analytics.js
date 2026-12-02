@@ -224,6 +224,15 @@ export const GA_EVENTS = {
   slow_load: ['screen', 'bucket'],
   login_wall_view: ['screen'],
   empty_result_view: ['screen', 'kind'],
+  push_open: ['kind', 'channel'],
+  build_vote: ['vote', 'screen'],
+  build_save: ['screen'],
+  build_unsave: ['screen'],
+  share_click: ['kind', 'screen'],
+  build_open: ['build_type', 'screen'],
+  my_champion_add: ['champion', 'screen'],
+  my_champion_remove: ['champion', 'screen'],
+  contact_submit: ['kind', 'screen'],
 };
 const SAFE_STRING = /^[A-Za-z0-9_.:/~%-]{1,100}$/;
 
@@ -268,6 +277,18 @@ export function trackEvent(name, params = {}) {
   } catch {
     return false;
   }
+}
+
+/** 누른 알림이 가는 화면으로 알림 종류를 짐작한다 (알림 내용은 보지 않는다) */
+export function pushKindFromPath(path) {
+  const p = sanitizePath(String(path ?? '').split('?')[0]);
+  if (p === '/me/page') return 'member_page_open';
+  if (p === '/me/followers') return 'new_followers';
+  if (p.startsWith('/board/')) return 'notice';
+  if (/^\/champion\/[^/]+\/counter\//.test(p)) return 'build';
+  if (p.startsWith('/me/proposals') || p.startsWith('/me/builds')) return 'review_result';
+  if (p === '/notifications') return 'list';
+  return 'other';
 }
 
 /** 경로의 첫 칸만 (/abc/def → /abc). 알 수 없는 주소에 든 글이 새지 않게 모양이 안전하지 않으면 /:other */
@@ -379,7 +400,14 @@ function onDocClick(e) {
     const own = deps.native() ? new URL(ANALYTICS_SITE_ORIGIN).host : window.location.host;
     if (url.host !== window.location.host && url.host !== own) { trackEvent('outbound_click', { target: classifyHost(url.hostname) }); return; }
     const m = MATCHUP.exec(url.pathname);
-    if (m) { trackEvent('matchup_open', { champion: m[1], counter: m[2], click_source: currentPath }); return; }
+    if (m) {
+      trackEvent('matchup_open', { champion: m[1], counter: m[2], click_source: currentPath });
+      if (url.searchParams.has('build')) { // 빌드 상세로 가는 링크: 카드 종류만 (빌드 id·작성자는 안 보냄)
+        const type = a.closest('.build-card.is-influencer') ? 'influencer' : a.closest('.build-card') ? 'member' : a.closest('.counter-row') ? 'counter_list' : 'other';
+        trackEvent('build_open', { build_type: type });
+      }
+      return;
+    }
     const c = CHAMP.exec(url.pathname);
     if (c) trackEvent('champion_select', { champion: c[1], click_source: currentPath });
   } catch { /* 분석이 화면을 막지 않는다 */ }

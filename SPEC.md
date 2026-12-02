@@ -2702,3 +2702,8 @@ RLS 원칙:
 - **방침**: 1번 이용 분석 행을 「화면 이동 경로·클릭과 중요한 동작·불러오기 실패·지연 분류」로 구체화, 입력 내용은 보내지 않는다고 명시. 약관 변경 없음.
 - **테스트**: `analytics136.test.jsx` 13개. 전체 121파일 1361개 통과.
 - **남은 것**: push, 앱 다시 빌드, 사이트 공지 4번 문구 반영, GA 맞춤 정의 등록, 스토어 양식 확인. 푸시 알림을 눌러 들어온 경우(notification_open)는 목록 클릭만 센다.
+- **6-136 추가(2026-12-02)**: 이벤트 9종 — `push_open`(kind, channel), `build_vote`(vote up/down/cancel, screen), `build_save`·`build_unsave`(screen), `share_click`(kind native_share/copy/manual, screen), `build_open`(build_type influencer/member/counter_list/other, screen), `my_champion_add`·`my_champion_remove`(champion, screen), `contact_submit`(kind=문의 분류, screen). 새 변수는 `vote`·`channel`·`build_type` 셋(나머지는 재사용). 빌드 id·작성자 id·알림 제목·본문·문의 내용·공유 주소는 보내지 않는다.
+  - `build_open`·`matchup_open`은 클릭 위임(링크 주소의 `?build=`와 카드 모양으로 종류 분류), 나머지는 해당 동작이 성공한 자리에서 직접 호출.
+  - `push_open` 감지 범위: 앱(iOS·Android)은 `pushNotificationActionPerformed` → `onPushOpen`으로 앱이 꺼져 있다 켜져도 감지. 웹 푸시는 서비스 워커가 열린 창에 `OPEN_PATH`를 보낼 때만 감지하고, 창이 닫혀 있어 `openWindow(path)`로 새로 열리는 경우는 감지하지 못한다(주소를 바꾸면 기존 서비스 워커 계약·테스트가 바뀌어 하지 않았다). 알림 종류는 서버가 보내지 않아 「가는 화면」으로 짐작한다(`pushKindFromPath`).
+  - 건너뜀: 공유는 개인 페이지의 `ShareButton`만 있고(`CopyButton`은 운영자용이라 제외), 방침 동의 화면은 요청대로 제외. 방침 문구는 「클릭과 중요한 동작(… 같은 동작의 종류)」로 충분해 고치지 않았다.
+  - 테스트: `analytics136b.test.jsx` 5개. 전체 122파일 1366개 통과.

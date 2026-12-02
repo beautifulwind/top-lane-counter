@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { voteBuild } from '../api/builds';
 import { saveBuild, unsaveBuild } from '../api/bookmarks';
+import { trackEvent } from '../lib/analytics';
 import { canWrite, isGuest, useAuth } from '../lib/auth';
 import GuestHint from './GuestHint';
 import VoteNotice, { useVoteNotice } from './VoteNotice';
@@ -180,6 +181,7 @@ function BuildActions({ build, onVoted }) {
       const cancel = votes.mine === value;
       const next = await voteBuild(build.id, cancel ? null : value);
       setVotes({ up: next.up, down: next.down, mine: next.mine ?? null });
+      trackEvent('build_vote', { vote: cancel ? 'cancel' : value === 1 ? 'up' : 'down' }); // 6-136: 빌드 id 없음
       setAnnounce(`${value === 1 ? '추천' : '비추천'}${cancel ? '을 취소했습니다' : '했습니다'}.`);
       onVoted?.(build.id, { up: next.up, down: next.down, mine: next.mine ?? null }); // 6-79: 빌드 탭·[더보기] 창의 추천 수도 같이
     } catch (e) {
@@ -200,6 +202,7 @@ function BuildActions({ build, onVoted }) {
     try {
       const next = saved ? await unsaveBuild(build.id) : await saveBuild(build.id);
       setSaved(!!next?.saved);
+      trackEvent(next?.saved ? 'build_save' : 'build_unsave', {}); // 6-136
       setAnnounce(next?.saved ? SAVE_MSG.saved : SAVE_MSG.unsaved);
       onVoted?.(build.id, { saved: !!next?.saved }); // 다른 빌드를 봤다가 돌아와도 그대로
     } catch (e) {

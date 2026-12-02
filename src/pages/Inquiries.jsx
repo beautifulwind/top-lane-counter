@@ -1,3 +1,4 @@
+import { trackEvent } from '../lib/analytics';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -76,6 +77,7 @@ function InquiryForm({ onSent }) {
     setError(null);
     try {
       await createInquiry(category, body);
+      trackEvent('contact_submit', { kind: category }); // 6-136: 분류만, 문의 내용은 안 보냄
       setCategory('');
       setBody('');
       onSent();

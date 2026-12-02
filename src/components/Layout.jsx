@@ -6,6 +6,7 @@ import { ShieldIcon } from './Icons';
 import SiteMenu from './SiteMenu';
 import StoreLinks from './StoreLinks';
 import AnalyticsSetting from './AnalyticsSetting';
+import { pushKindFromPath, trackEvent } from '../lib/analytics';
 import UpdateBanner from './UpdateBanner';
 import AppUpdateBanner from './AppUpdateBanner';
 import RestrictionBanner from './RestrictionBanner';
@@ -30,12 +31,12 @@ export default function Layout() {
   const restricted = !!useRestriction(auth.user?.id).restriction; // 068: 쓰기 버튼(data-write)을 흐리게
   // 잠금 화면 알림을 눌러 돌아오면 그 주소로 (037)
   useEffect(() => {
-    const stop = onOpenPath((path) => navigate(path));
+    const stop = onOpenPath((path) => { trackEvent('push_open', { kind: pushKindFromPath(path), channel: 'web_push' }); navigate(path); }); // 6-136: 알림 내용은 안 보냄
     return stop;
   }, [navigate]);
   // 앱(P-3): 휴대폰 알림을 누르면 서버가 data.url에 담은 주소로 (앱이 꺼져 있다가 켜졌어도)
   useEffect(() => {
-    const stop = onPushOpen((path) => navigate(path));
+    const stop = onPushOpen((path) => { trackEvent('push_open', { kind: pushKindFromPath(path), channel: 'app_push' }); navigate(path); });
     return stop;
   }, [navigate]);
   // 앱(6-57): 시스템 브라우저에서 로그인을 마치면 웹에서 돌아왔을 경로로 (로그인 화면이면 Login이 원래 페이지로 보낸다)

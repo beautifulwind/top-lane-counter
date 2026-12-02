@@ -1,3 +1,4 @@
+import { trackEvent } from '../lib/analytics';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getChampions } from '../api/ddragon';
@@ -68,6 +69,7 @@ export default function MyChampions({ userId }) {
     setNote(null);
     try {
       await setMyChampion(id, !selected);
+      trackEvent(selected ? 'my_champion_remove' : 'my_champion_add', { champion: id }); // 6-136: 공개 챔피언 이름만
       setItems(selected ? items.filter((x) => x !== id) : [id, ...items]);
       if (selected && filter === id) setFilter(null);
       setVersion((v) => v + 1);
