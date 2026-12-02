@@ -8,7 +8,8 @@ import { useAuth } from './auth';
  * 웹·홈 화면 앱(PWA)·iOS·Android 앱(Capacitor)이 같은 웹 코드를 쓰므로 측정 ID 하나로 모두 모은다.
  *
  * 보내는 것: 화면 이동(page_view)과 GA가 자동으로 모으는 클릭·스크롤·기기·브라우저·대략적 지역, 접속 환경(access_env).
- * 보내지 않는 것: 회원 id·닉네임·이메일(user_id를 쓰지 않는다), 주소의 쿼리·해시, 페이지 제목(닉네임이 들어갈 수 있어 주소로 대신한다).
+ * 보내지 않는 것: 회원 id·닉네임·이메일(user_id를 쓰지 않는다), 주소의 쿼리·해시, 실제 페이지 제목(닉네임이 들어갈 수 있어 정리된 경로로 대신한다), 들어온 곳의 경로·쿼리(도메인만).
+ * 모든 요청(자동 page_view·first_visit·session_start·scroll 포함)의 page_location·page_title·page_referrer는 gtag `set`으로 덮어쓴다(6-139).
  * 안 보내는 곳: 개발·테스트·localhost, /admin, 운영자 계정(운영자 모드와 무관), 이용 분석을 끈 기기. gtag.js는 로그인 확인이 끝난 뒤에만 불러온다(6-137). GA가 막혀도(광고 차단·네트워크) 아무 일도 없다.
  */
 export const GA_MEASUREMENT_ID = 'G-F077QTGEJS';
@@ -129,19 +130,34 @@ export function startAnalytics() {
   return true;
 }
 
-/** gtag.js 불러오기 (일반 방문자로 확인된 뒤 한 번) */
-function loadGtag() {
-  if (loaded || typeof window === 'undefined') return;
+/** 이 화면의 page_view에 실을 정리된 값: 쿼리·회원 번호 없는 주소, 경로를 제목으로, 출처는 주소 없이 도메인만 (6-139) */
+function pageParams(path, referrer) {
+  const base = deps.native() ? ANALYTICS_SITE_ORIGIN : deps.origin();
+  return { page_location: `${base}${path}`, page_title: path, ...(referrer ? { page_referrer: referrer } : {}) };
+}
+/** 처음 들어온 곳(document.referrer)은 도메인만 남긴다 — 경로·쿼리에 무엇이 있을지 모른다 */
+function entryReferrer() {
+  try { const r = deps.referrer(); return r ? `${new URL(r).origin}/` : undefined; } catch { return undefined; }
+}
+
+/**
+ * gtag.js 불러오기 (일반 방문자로 확인된 뒤 한 번). 정리된 주소·제목·출처를 `js`보다 먼저 `set`으로 깔아 둔다 —
+ * GA가 첫 로딩 때 스스로 보내는 page_view와 first_visit·session_start·scroll 같은 자동 이벤트도 실제 주소(회원 번호·쿼리) 대신 이 값을 싣는다(6-139).
+ * 실측: `send_page_view:false`를 줘도 GA는 첫 page_view를 자동으로 내보낸다(우리 코드 없는 최소 페이지에서도 같다). 그래서 첫 화면의 page_view는 이 자동 한 번에 맡기고 따로 보내지 않는다.
+ */
+function loadGtag(path) {
+  if (loaded || typeof window === 'undefined') return undefined;
   loaded = true;
   clearTimeout(fallbackTimer);
   try {
     window.dataLayer = window.dataLayer || [];
     window.gtag = gtagCall;
     apply();
+    const first = pageParams(path, entryReferrer());
+    window.gtag('set', first); // 반드시 js·config보다 먼저
     window.gtag('js', new Date());
     window.gtag('set', 'user_properties', { access_env: accessEnv() });
     const config = {
-      send_page_view: false, // 화면 이동마다 직접 보낸다 (자동 page_view와 겹치지 않게)
       allow_google_signals: false, // 구글 신호·광고 개인 최적화 끔 (광고 기능은 쓰지 않는다)
       allow_ad_personalization_signals: false,
     };
@@ -152,8 +168,9 @@ function loadGtag() {
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`;
     script.onerror = () => {}; // 광고 차단·네트워크 실패는 조용히 — 보내지 못할 뿐 화면은 그대로
     document.head.appendChild(script);
+    return first;
   } catch {
-    /* GA 문제는 사이트에 영향을 주지 않는다 */
+    return undefined; /* GA 문제는 사이트에 영향을 주지 않는다 */
   }
 }
 
@@ -191,24 +208,20 @@ export function reportPageView({ pathname, known, operator }) {
   blocked = { admin: path === '/admin' || path.startsWith('/admin/'), operator: !!operator, waiting: !known };
   if (typeof window === 'undefined' || !armed) return false;
   if (blocked.admin || blocked.operator || !isAnalyticsOn()) pending = [];
-  if (!blocked.admin && !blocked.operator && !blocked.waiting && isAnalyticsOn() && !loaded) loadGtag(); // 일반 방문자로 확인됨 → 이제 불러온다
+  let first; // 이번에 gtag.js를 처음 불러왔다면 그 첫 화면의 정리된 값
+  if (!blocked.admin && !blocked.operator && !blocked.waiting && isAnalyticsOn() && !loaded) first = loadGtag(path); // 일반 방문자로 확인됨 → 이제 불러온다
   if (!loaded) { apply(); lastPath = null; return false; }
   apply();
   if (blocked.admin || blocked.operator || blocked.waiting || !isAnalyticsOn()) { lastPath = null; return false; }
   flushPending(); // 확인이 끝났다: 모아 둔 이벤트를 먼저 보낸다
+  if (first) { lastPath = path; lastLocation = first.page_location; return true; } // 첫 화면의 page_view는 GA가 자동으로 한 번 보낸다(정리된 값으로)
   if (lastPath === path) return false;
   try {
-    const base = deps.native() ? ANALYTICS_SITE_ORIGIN : deps.origin();
-    const location = `${base}${path}`;
-    let referrer = lastLocation;
-    if (!referrer) { try { const r = deps.referrer(); referrer = r ? `${new URL(r).origin}/` : undefined; } catch { referrer = undefined; } }
-    window.gtag('event', 'page_view', {
-      page_location: location, page_path: path, page_title: path, // 제목에는 닉네임이 들어갈 수 있어 주소로 대신한다
-      ...(referrer ? { page_referrer: referrer } : {}),
-      access_env: accessEnv(),
-    });
+    const params = pageParams(path, lastLocation ?? entryReferrer());
+    window.gtag('set', params); // 이후 자동 이벤트(scroll 등)도 이 화면 값을 싣게
+    window.gtag('event', 'page_view', { ...params, page_path: path, access_env: accessEnv() });
     lastPath = path;
-    lastLocation = location;
+    lastLocation = params.page_location;
     return true;
   } catch {
     return false;

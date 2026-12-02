@@ -12,7 +12,9 @@ import { fakeLogin } from './fakeSupabase';
 
 const prod = () => { deps.prod = () => true; deps.host = () => 'top-lane-counter.pages.dev'; deps.origin = () => 'https://top-lane-counter.pages.dev'; };
 const events = () => (window.dataLayer ?? []).map((a) => [...a]);
-const pageViews = () => events().filter((e) => e[0] === 'event' && e[1] === 'page_view').map((e) => e[2]);
+// 첫 화면의 page_view는 GA가 gtag.js를 불러올 때 스스로 보낸다 — 그때 싣는 값은 `js`보다 먼저 건 `set`이다(6-139). 그 뒤 화면 이동은 우리가 보낸 page_view 이벤트.
+const firstView = () => { const list = events(); const at = list.findIndex((e) => e[0] === 'js'); return list.slice(0, at < 0 ? 0 : at).find((e) => e[0] === 'set' && e[1]?.page_location)?.[1]; };
+const pageViews = () => [firstView(), ...events().filter((e) => e[0] === 'event' && e[1] === 'page_view').map((e) => e[2])].filter(Boolean);
 const scripts = () => [...document.head.querySelectorAll('script[src*="googletagmanager"]')];
 
 beforeEach(() => {
@@ -35,7 +37,7 @@ test('개발·테스트·localhost에서는 불러오지도 보내지도 않는�
   expect(window.dataLayer).toBeUndefined();
 });
 
-test('운영: gtag.js를 한 번만 불러오고, 광고 기능은 끄고, 자동 page_view도 끈다', () => {
+test('운영: gtag.js를 한 번만 불러오고, 광고 기능은 끄고, 정리된 값을 js보다 먼저 건다', () => {
   prod();
   expect(startAnalytics()).toBe(true);
   expect(startAnalytics()).toBe(false); // 한 번만
@@ -46,7 +48,8 @@ test('운영: gtag.js를 한 번만 불러오고, 광고 기능은 끄고, 자�
   expect(scripts()[0].src).toBe(`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`);
   const cfg = events().find((e) => e[0] === 'config');
   expect(cfg[1]).toBe('G-F077QTGEJS');
-  expect(cfg[2]).toMatchObject({ send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
+  expect(cfg[2]).toMatchObject({ allow_google_signals: false, allow_ad_personalization_signals: false });
+  expect(cfg[2].send_page_view).toBeUndefined(); // GA는 이 값을 줘도 첫 page_view를 자동으로 보내므로 기대지 않는다(6-139)
   expect(events().some((e) => e[0] === 'set' && e[2]?.user_id)).toBe(false);
   expect(JSON.stringify(events())).not.toMatch(/user_id/);
 });
@@ -65,8 +68,11 @@ test('page_view: 정리된 주소만 보내고 제목·회원 정보는 없다, 
   startAnalytics();
   expect(reportPageView({ pathname: '/u/4d5eb179-b703-4b3a-b603-4742259dfbb8', known: true, operator: false })).toBe(true);
   expect(reportPageView({ pathname: '/u/4d5eb179-b703-4b3a-b603-4742259dfbb8', known: true, operator: false })).toBe(false);
+  expect(reportPageView({ pathname: '/champion/Garen?x=1#t', known: true, operator: false })).toBe(true); // 이동 → 우리가 한 번
+  expect(pageViews().map((v) => v.page_location)).toEqual(['https://top-lane-counter.pages.dev/u/:id', 'https://top-lane-counter.pages.dev/champion/Garen']);
+  expect(pageViews()[1]).toMatchObject({ page_path: '/champion/Garen', page_title: '/champion/Garen', page_referrer: 'https://top-lane-counter.pages.dev/u/:id', access_env: 'web' });
   const [pv] = pageViews();
-  expect(pv).toMatchObject({ page_location: 'https://top-lane-counter.pages.dev/u/:id', page_path: '/u/:id', page_title: '/u/:id', access_env: 'web' });
+  expect(pv).toMatchObject({ page_location: 'https://top-lane-counter.pages.dev/u/:id', page_title: '/u/:id' });
   expect(JSON.stringify(events())).not.toMatch(/4d5eb179|email|nickname|@/i);
 });
 
@@ -123,7 +129,7 @@ test('앱(Capacitor): localhost여도 보내고, 쿠키 대신 무작위 번호�
   expect(cfg.client_storage).toBe('none');
   expect(cfg.client_id).toBe(window.localStorage.getItem(ANALYTICS_CLIENT_KEY));
   reportPageView({ pathname: '/', known: true, operator: false });
-  expect(pageViews()[0]).toMatchObject({ page_location: 'https://top-lane-counter.pages.dev/', access_env: 'ios' });
+  expect(pageViews()[0]).toMatchObject({ page_location: 'https://top-lane-counter.pages.dev/' });
   setAnalyticsOn(false);
   expect(window.localStorage.getItem(ANALYTICS_CLIENT_KEY)).toBeNull();
 });
@@ -186,6 +192,6 @@ test('대조: 일반 회원 방문은 라우터에서 보낸다 (닉네임·회�
   render(<MemoryRouter initialEntries={['/u/u-old?x=1']}><AppRoutes /></MemoryRouter>);
   await screen.findByRole('main');
   await vi.waitFor(() => expect(pageViews().length).toBe(1));
-  expect(pageViews()[0].page_path).toBe('/u/:id');
+  expect(pageViews()[0].page_location).toBe('https://top-lane-counter.pages.dev/u/:id');
   expect(JSON.stringify(events())).not.toMatch(/u-old|x=1/);
 });
