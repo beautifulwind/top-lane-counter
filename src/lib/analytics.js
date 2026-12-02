@@ -9,7 +9,7 @@ import { useAuth } from './auth';
  *
  * 보내는 것: 화면 이동(page_view)과 GA가 자동으로 모으는 클릭·스크롤·기기·브라우저·대략적 지역, 접속 환경(access_env).
  * 보내지 않는 것: 회원 id·닉네임·이메일(user_id를 쓰지 않는다), 주소의 쿼리·해시, 페이지 제목(닉네임이 들어갈 수 있어 주소로 대신한다).
- * 안 보내는 곳: 개발·테스트·localhost, /admin, 운영자 모드가 켜진 운영자, 이용 분석을 끈 기기. GA가 막혀도(광고 차단·네트워크) 아무 일도 없다.
+ * 안 보내는 곳: 개발·테스트·localhost, /admin, 운영자 계정(운영자 모드와 무관), 이용 분석을 끈 기기. gtag.js는 로그인 확인이 끝난 뒤에만 불러온다(6-137). GA가 막혀도(광고 차단·네트워크) 아무 일도 없다.
  */
 export const GA_MEASUREMENT_ID = 'G-F077QTGEJS';
 /** 이용 분석 선택 값 (이 기기에만 저장, 서버 저장 없음). 'off'면 끔, 없으면 켜짐(기본) */
@@ -86,7 +86,10 @@ export function analyticsAllowedHere() {
 }
 
 // ---------------- 불러오기 ----------------
-let loaded = false;
+let armed = false; // 시작했다(보내도 되는 환경·켜짐). 아직 gtag.js는 안 불러왔을 수 있다
+let loaded = false; // gtag.js를 불러왔다 — 일반 방문자로 확인된 뒤에만
+let fallbackTimer = null;
+export const ANALYTICS_FALLBACK_MS = 3000; // 로그인 확인이 이만큼 걸리면 일반 방문자로 보고 불러온다
 let blocked = { admin: false, operator: false, waiting: true }; // 이유별 멈춤 (하나라도 true면 안 보냄)
 const nativeClientId = () => {
   let id = read(ANALYTICS_CLIENT_KEY);
@@ -105,14 +108,36 @@ function apply() {
 
 function gtagCall() { window.dataLayer.push(arguments); } // eslint-disable-line prefer-rest-params
 
-/** 앱 시작 때 한 번: 켜져 있고 보내도 되는 환경이면 gtag.js를 불러온다 (아니면 아무것도 안 함). 불러왔으면 true */
+/**
+ * 앱 시작 때 한 번: 켜져 있고 보내도 되는 환경이면 「준비」만 한다(클릭·스크롤 감시, 이벤트 모아 두기). 준비했으면 true.
+ * gtag.js는 여기서 불러오지 않는다 — 운영자인지 알기 전에 GA가 자동 이벤트(first_visit·session_start·scroll …)를 보내지 않게
+ * 로그인 확인이 끝난 뒤(reportPageView)에 불러온다. 확인이 3초 넘게 걸리면 일반 방문자로 보고 불러오고, 그 뒤 운영자로 판명되면 ga-disable로 끊는다.
+ */
 export function startAnalytics() {
-  if (typeof window === 'undefined' || loaded || !analyticsAllowedHere() || !isAnalyticsOn()) return false;
+  if (typeof window === 'undefined' || armed || !analyticsAllowedHere() || !isAnalyticsOn()) return false;
+  armed = true;
+  try {
+    installListeners();
+    clearTimeout(fallbackTimer);
+    fallbackTimer = setTimeout(() => {
+      if (loaded || !armed || blocked.admin || blocked.operator || !blocked.waiting) return;
+      reportPageView({ pathname: currentPath, known: true, operator: false }); // 일반 방문자로 본다 (현재 화면 하나만 보낸다)
+    }, ANALYTICS_FALLBACK_MS);
+  } catch {
+    /* GA 문제는 사이트에 영향을 주지 않는다 */
+  }
+  return true;
+}
+
+/** gtag.js 불러오기 (일반 방문자로 확인된 뒤 한 번) */
+function loadGtag() {
+  if (loaded || typeof window === 'undefined') return;
   loaded = true;
+  clearTimeout(fallbackTimer);
   try {
     window.dataLayer = window.dataLayer || [];
     window.gtag = gtagCall;
-    apply(); // 로그인 상태(운영자인지)를 알기 전에는 아무것도 안 나가게 먼저 멈춰 둔다
+    apply();
     window.gtag('js', new Date());
     window.gtag('set', 'user_properties', { access_env: accessEnv() });
     const config = {
@@ -127,11 +152,9 @@ export function startAnalytics() {
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`;
     script.onerror = () => {}; // 광고 차단·네트워크 실패는 조용히 — 보내지 못할 뿐 화면은 그대로
     document.head.appendChild(script);
-    installListeners();
   } catch {
     /* GA 문제는 사이트에 영향을 주지 않는다 */
   }
-  return true;
 }
 
 function clearAnalyticsCookies() {
@@ -164,11 +187,13 @@ export function reportPageView({ pathname, known, operator }) {
   const path = sanitizePath(pathname);
   currentPath = path;
   if (view && view.path !== path) endView(); // 이전 화면의 떠남(멈춤 상태는 아직 이전 화면 기준)
-  if (loaded && (!view || view.path !== path)) beginView(path);
+  if (armed && (!view || view.path !== path)) beginView(path);
   blocked = { admin: path === '/admin' || path.startsWith('/admin/'), operator: !!operator, waiting: !known };
-  if (typeof window === 'undefined' || !window.gtag || !loaded) { if (blocked.admin || blocked.operator || blocked.waiting) lastPath = null; return false; }
-  apply();
+  if (typeof window === 'undefined' || !armed) return false;
   if (blocked.admin || blocked.operator || !isAnalyticsOn()) pending = [];
+  if (!blocked.admin && !blocked.operator && !blocked.waiting && isAnalyticsOn() && !loaded) loadGtag(); // 일반 방문자로 확인됨 → 이제 불러온다
+  if (!loaded) { apply(); lastPath = null; return false; }
+  apply();
   if (blocked.admin || blocked.operator || blocked.waiting || !isAnalyticsOn()) { lastPath = null; return false; }
   flushPending(); // 확인이 끝났다: 모아 둔 이벤트를 먼저 보낸다
   if (lastPath === path) return false;
@@ -248,7 +273,7 @@ const canSend = () => typeof window !== 'undefined' && loaded && typeof window.g
   && isAnalyticsOn() && !blocked.admin && !blocked.operator && !blocked.waiting;
 // 로그인 확인이 끝나기 전(운영자인지 모르는 동안)에 생긴 이벤트는 잠깐 모아 두었다가, 일반 방문자로 확인되면 보내고 운영자·/admin이면 버린다
 let pending = [];
-const waitingOnly = () => typeof window !== 'undefined' && loaded && typeof window.gtag === 'function' && isAnalyticsOn() && blocked.waiting && !blocked.admin && !blocked.operator;
+const waitingOnly = () => typeof window !== 'undefined' && armed && isAnalyticsOn() && (blocked.waiting || !loaded) && !blocked.admin && !blocked.operator;
 function flushPending() {
   const list = pending;
   pending = [];
@@ -448,7 +473,7 @@ export function Analytics() {
   const auth = useAuth();
   const on = useAnalyticsOn();
   const known = auth.status === 'signedOut' || (auth.status === 'signedIn' && (auth.profile !== undefined || !!auth.profileError));
-  const operator = !!auth.isOperator;
+  const operator = !!auth.isOperatorAccount; // 운영자 계정이면 운영자 모드가 꺼져 있어도 보내지 않는다 (6-137)
   useEffect(() => {
     reportPageView({ pathname, known, operator });
   }, [pathname, known, operator, on]);
@@ -468,6 +493,9 @@ export function Analytics() {
 /** 검사용: 모듈 안 기억을 처음 상태로 */
 export function resetAnalyticsForTest() {
   loaded = false;
+  armed = false;
+  clearTimeout(fallbackTimer);
+  fallbackTimer = null;
   blocked = { admin: false, operator: false, waiting: true };
   lastPath = null;
   lastLocation = null;

@@ -2707,3 +2707,11 @@ RLS 원칙:
   - `push_open` 감지 범위: 앱(iOS·Android)은 `pushNotificationActionPerformed` → `onPushOpen`으로 앱이 꺼져 있다 켜져도 감지. 웹 푸시는 서비스 워커가 열린 창에 `OPEN_PATH`를 보낼 때만 감지하고, 창이 닫혀 있어 `openWindow(path)`로 새로 열리는 경우는 감지하지 못한다(주소를 바꾸면 기존 서비스 워커 계약·테스트가 바뀌어 하지 않았다). 알림 종류는 서버가 보내지 않아 「가는 화면」으로 짐작한다(`pushKindFromPath`).
   - 건너뜀: 공유는 개인 페이지의 `ShareButton`만 있고(`CopyButton`은 운영자용이라 제외), 방침 동의 화면은 요청대로 제외. 방침 문구는 「클릭과 중요한 동작(… 같은 동작의 종류)」로 충분해 고치지 않았다.
   - 테스트: `analytics136b.test.jsx` 5개. 전체 122파일 1366개 통과.
+
+### 6-137. GA 운영자 제외 — gtag.js를 로그인 확인 뒤에 불러온다 (2026-12-02, 웹 코드만, DB 변경 없음, 커밋만)
+- **전**: `startAnalytics()`가 앱 시작 때 gtag.js를 바로 불러오고 `ga-disable`을 true로 두었다가 로그인 확인 뒤 풀거나 유지. 운영자 판별은 「운영자 모드가 켜진 운영자」(`isOperator`)라서 운영자 계정이 모드를 끄면 일반 방문자로 보내졌고, 확인 전에는 `ga-disable` 하나에만 기댔다.
+- **후**: `startAnalytics()`는 「준비」(클릭·스크롤 감시, 이벤트 모아 두기)만 한다. gtag.js는 `reportPageView`가 일반 방문자로 확인한 순간(known·운영자 아님·/admin 아님·켜짐)에 한 번 불러오고 그때 현재 화면 하나만 page_view를 보낸다(모아 둔 이벤트는 그 앞에 보냄). 운영자·/admin으로 확인되면 gtag.js를 아예 안 불러오고 모아 둔 이벤트는 버린다. 확인이 3초(`ANALYTICS_FALLBACK_MS`) 넘게 걸리면 일반 방문자로 보고 불러오며, 그 뒤 운영자로 판명되면 `ga-disable`을 켜서 끊는다.
+- **운영자 판별**: `isOperatorAccount`(role=admin) — 운영자 모드 켜짐/꺼짐과 무관하게 보내지 않는다. 방침 문구를 「운영자 화면과 운영자 계정의 방문은 보내지 않습니다」로 맞췄다(기준 글 갱신).
+- **유지**: 끄기 설정 우선, 개발 환경·localhost·`*.app.github.dev` 제외, Capacitor 앱 예외, 이벤트 허용 목록.
+- **테스트**: `analytics137.test.jsx` 9개, `analytics135.test.jsx` 3개를 새 순서에 맞게 고침. 전체 123파일 1375개 통과.
+- **남은 것**: push, 앱 다시 빌드. 이미 열려 있는 탭·옛 앱은 옛 방식(즉시 로딩) 그대로다.

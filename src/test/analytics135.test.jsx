@@ -39,6 +39,9 @@ test('운영: gtag.js를 한 번만 불러오고, 광고 기능은 끄고, 자�
   prod();
   expect(startAnalytics()).toBe(true);
   expect(startAnalytics()).toBe(false); // 한 번만
+  expect(scripts()).toHaveLength(0); // 6-137: 로그인 확인 전에는 아직 안 불러온다
+  reportPageView({ pathname: '/', known: true, operator: false });
+  reportPageView({ pathname: '/champion/Garen', known: true, operator: false });
   expect(scripts()).toHaveLength(1);
   expect(scripts()[0].src).toBe(`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`);
   const cfg = events().find((e) => e[0] === 'config');
@@ -115,6 +118,7 @@ test('앱(Capacitor): localhost여도 보내고, 쿠키 대신 무작위 번호�
   deps.prod = () => true; deps.host = () => 'localhost'; deps.native = () => true; deps.ios = () => true;
   deps.origin = () => 'capacitor://localhost';
   expect(startAnalytics()).toBe(true);
+  reportPageView({ pathname: '/', known: true, operator: false });
   const cfg = events().find((e) => e[0] === 'config')[2];
   expect(cfg.client_storage).toBe('none');
   expect(cfg.client_id).toBe(window.localStorage.getItem(ANALYTICS_CLIENT_KEY));
@@ -127,6 +131,7 @@ test('앱(Capacitor): localhost여도 보내고, 쿠키 대신 무작위 번호�
 test('GA를 못 불러와도(광고 차단) 화면은 정상', async () => {
   prod();
   startAnalytics();
+  reportPageView({ pathname: '/', known: true, operator: false });
   scripts()[0].onerror?.(new Event('error'));
   scripts()[0].dispatchEvent(new Event('error'));
   delete window.gtag; // 아예 없어도
