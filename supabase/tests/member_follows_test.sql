@@ -72,7 +72,7 @@ create function pg_temp.state(u uuid, m text) returns jsonb language plpgsql as 
 begin perform pg_temp.as_user(u); return public.member_follow_state(m); end $$;
 
 -- ===== 1. 모양·권한·함수 수 =====
-select t.ok('함수 수: 쓰기 105 → 107 / 첫 줄 검사 31 → 32 / 허용 목록 74 → 75 · 읽기 70 → 72 (' || pg_temp.counts() || ')', pg_temp.counts() = '107/32/75/72');
+select t.ok('함수 수: 쓰기 105 → 107 / 첫 줄 검사 31 → 32 / 허용 목록 74 → 75 · 읽기 70 → 72(+ 084 member_pages_open = 73) (' || pg_temp.counts() || ')', pg_temp.counts() = '107/32/75/73');
 select t.ok('권한: follow_member·unfollow_member·my_follows_page = 로그인만 / member_follow_state = 비로그인·로그인 / public 회수',
   has_function_privilege('authenticated', 'public.follow_member(uuid)', 'execute') and not has_function_privilege('anon', 'public.follow_member(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.unfollow_member(uuid)', 'execute') and not has_function_privilege('anon', 'public.unfollow_member(uuid)', 'execute')
@@ -365,6 +365,7 @@ drop function public.member_follow_state(text);
 drop function public.unfollow_member(uuid);
 drop function public.follow_member(uuid);
 drop function public.member_page_notify(uuid);
+drop function if exists public.member_pages_open(text[]);  -- 084가 member_page_open을 부르므로 084부터 되돌린다 (084 파일 되돌리기 안내)
 drop function public.member_page_open(uuid);
 delete from public.restriction_exemptions where kind = 'function' and name = 'unfollow_member(uuid)';
 drop table public.member_page_notices;

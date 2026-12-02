@@ -120,8 +120,8 @@ select t.ok('사진을 지우면(null) 사진 없는 묶음으로', not ('000000
 rollback;
 
 -- ===== 4. 바꾸지 않은 것 =====
-select t.ok('다른 함수 지문·107/32/75/72(079·080·081·082·083 포함)·허용 목록·푸시 판정 그대로 (' || pg_temp.counts() || ')',
-  pg_temp.counts() like '107/32/75/72/%');  -- 읽기 함수 70 = 078 때 66 + 079 my_following_cards + 080 2개 + 082 champion_counters_page
+select t.ok('다른 함수 지문·107/32/75/73(079·080·081·082·083·084 포함)·허용 목록·푸시 판정 그대로 (' || pg_temp.counts() || ')',
+  pg_temp.counts() like '107/32/75/73/%');  -- 읽기 함수 70 = 078 때 66 + 079 my_following_cards + 080 2개 + 082 champion_counters_page
 
 -- ===== 5. 되돌리기 블록 (078 파일 그대로) → 070 =====
 begin;

@@ -94,8 +94,8 @@ select t.ok('068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
-select t.ok('읽기 함수 72개 (075 뒤 66 + 079 my_following_cards + 080 my_champions·my_champion_builds + 082 champion_counters_page + 083 2개)', (
-  select count(*) = 72 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+select t.ok('읽기 함수 73개 (075 뒤 66 + 079 my_following_cards + 080 my_champions·my_champion_builds + 082 champion_counters_page + 083 2개 + 084 member_pages_open)', (
+  select count(*) = 73 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile in ('s', 'i') and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
 select t.ok('트리거 2개(077에서 edit_proposals_kept_titles 삭제): deferrable initially deferred, 지우기에는 반응 안 함', (
