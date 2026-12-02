@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 import { isNativeApp, isIosApp } from './native';
 import { useAuth } from './auth';
@@ -49,11 +49,20 @@ const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn)
 export const useAnalyticsOn = () => useSyncExternalStore(subscribe, isAnalyticsOn, () => true);
 
 // ---------------- 주소·환경 ----------------
+const EMAIL = /[^\s@]+(@|%40)[^\s@]+/i;
+const UUID_ANYWHERE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** uuid·이메일처럼 보이는 값 (어디에 들어 있어도) */
+const looksPrivate = (v) => EMAIL.test(v) || UUID_ANYWHERE.test(v);
+
 /** 보낼 화면 경로: 쿼리·해시 없이 경로만, 회원 id 자리는 :id (/u/<무엇이든> → /u/:id, 그 밖의 uuid 모양 칸도 :id) */
 export function sanitizePath(pathname) {
   const clean = String(pathname ?? '/').split(/[?#]/)[0] || '/';
   const parts = clean.split('/');
-  const out = parts.map((seg, i) => (i === 2 && parts[1] === 'u' && seg ? ':id' : UUID.test(seg) ? ':id' : seg));
+  const out = parts.map((seg, i) => {
+    if (i === 2 && parts[1] === 'u' && seg) return ':id';
+    if (UUID.test(seg) || looksPrivate(seg)) return ':id';
+    return seg;
+  });
   const path = out.join('/') || '/';
   return path.startsWith('/') ? path : `/${path}`;
 }
@@ -118,6 +127,7 @@ export function startAnalytics() {
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`;
     script.onerror = () => {}; // 광고 차단·네트워크 실패는 조용히 — 보내지 못할 뿐 화면은 그대로
     document.head.appendChild(script);
+    installListeners();
   } catch {
     /* GA 문제는 사이트에 영향을 주지 않는다 */
   }
@@ -146,15 +156,21 @@ export function setAnalyticsOn(on) {
 
 // ---------------- 화면 이동 ----------------
 let lastPath = null; // 마지막으로 보낸 경로
+let currentPath = '/'; // 지금 화면(정리한 경로, 보내지 않는 때도 기억)
 let lastLocation = null;
 
 /** 한 화면을 보낸다. 멈춤 이유(운영자·/admin·로그인 확인 전)가 있으면 보내지 않고, 풀리면 지금 화면을 다시 보낸다 */
 export function reportPageView({ pathname, known, operator }) {
   const path = sanitizePath(pathname);
+  currentPath = path;
+  if (view && view.path !== path) endView(); // 이전 화면의 떠남(멈춤 상태는 아직 이전 화면 기준)
+  if (loaded && (!view || view.path !== path)) beginView(path);
   blocked = { admin: path === '/admin' || path.startsWith('/admin/'), operator: !!operator, waiting: !known };
   if (typeof window === 'undefined' || !window.gtag || !loaded) { if (blocked.admin || blocked.operator || blocked.waiting) lastPath = null; return false; }
   apply();
+  if (blocked.admin || blocked.operator || !isAnalyticsOn()) pending = [];
   if (blocked.admin || blocked.operator || blocked.waiting || !isAnalyticsOn()) { lastPath = null; return false; }
+  flushPending(); // 확인이 끝났다: 모아 둔 이벤트를 먼저 보낸다
   if (lastPath === path) return false;
   try {
     const base = deps.native() ? ANALYTICS_SITE_ORIGIN : deps.origin();
@@ -174,6 +190,230 @@ export function reportPageView({ pathname, known, operator }) {
   }
 }
 
+// ---------------- 이벤트 (SPEC 6-136) ----------------
+/**
+ * 보낼 수 있는 이벤트와 변수의 허용 목록. 여기에 없는 이름·변수는 조용히 버린다.
+ * 값은 짧은 문자열(100자 이하, 영문·숫자·_ . : / - ~ % 만 — 사용자가 쓴 글이 들어갈 수 없는 모양)이나 숫자.
+ * uuid·이메일처럼 보이는 값은 보내지 않는다. user_id·닉네임·회원 id·검색어·댓글·글은 어느 이벤트에도 없다.
+ * 이름은 GA 자동 수집(page_view·scroll·click·search·login …)과 겹치지 않게 정했다.
+ */
+export const GA_EVENTS = {
+  champion_select: ['champion', 'click_source'],
+  matchup_open: ['champion', 'counter', 'click_source'],
+  build_start: ['form', 'screen'],
+  build_submit: ['form', 'screen'],
+  build_submit_fail: ['form', 'reason', 'screen'],
+  search_use: ['screen', 'query_length', 'result_count'],
+  search_empty: ['screen'],
+  pagination: ['screen', 'page_number'],
+  follow: ['target_type', 'screen'],
+  unfollow: ['target_type', 'screen'],
+  login_start: ['method', 'screen'],
+  login_complete: ['method'],
+  logout: ['screen'],
+  tab_change: ['screen', 'tab'],
+  filter_change: ['screen', 'filter'],
+  outbound_click: ['target', 'screen'],
+  notification_open: ['kind'],
+  setting_toggle: ['setting', 'setting_value'],
+  policy_view: ['doc'],
+  screen_leave: ['screen', 'engaged_seconds', 'max_scroll_pct', 'transport_type'],
+  not_found_view: ['view_path'],
+  load_error_view: ['screen'],
+  api_error: ['screen', 'error_kind'],
+  slow_load: ['screen', 'bucket'],
+  login_wall_view: ['screen'],
+  empty_result_view: ['screen', 'kind'],
+};
+const SAFE_STRING = /^[A-Za-z0-9_.:/~%-]{1,100}$/;
+
+function cleanValue(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 100) / 100 : undefined;
+  if (typeof v === 'boolean') return v ? 'true' : 'false';
+  if (typeof v !== 'string') return undefined;
+  if (!SAFE_STRING.test(v) || looksPrivate(v)) return undefined;
+  return v;
+}
+
+const canSend = () => typeof window !== 'undefined' && loaded && typeof window.gtag === 'function'
+  && isAnalyticsOn() && !blocked.admin && !blocked.operator && !blocked.waiting;
+// 로그인 확인이 끝나기 전(운영자인지 모르는 동안)에 생긴 이벤트는 잠깐 모아 두었다가, 일반 방문자로 확인되면 보내고 운영자·/admin이면 버린다
+let pending = [];
+const waitingOnly = () => typeof window !== 'undefined' && loaded && typeof window.gtag === 'function' && isAnalyticsOn() && blocked.waiting && !blocked.admin && !blocked.operator;
+function flushPending() {
+  const list = pending;
+  pending = [];
+  if (!canSend()) return;
+  for (const [name, out] of list) { try { window.gtag('event', name, out); } catch { /* 무시 */ } }
+}
+
+/** 허용 목록·값 검사를 거쳐 이벤트 하나를 보낸다. 보냈으면 true (끔·개발·운영자·/admin·검사 탈락이면 false). 실패해도 던지지 않는다 */
+export function trackEvent(name, params = {}) {
+  try {
+    const allowed = GA_EVENTS[name];
+    if (!allowed) return false;
+    const queue = !canSend() && waitingOnly();
+    if (!queue && !canSend()) return false;
+    const out = {};
+    for (const key of allowed) {
+      const raw = key === 'screen' && params.screen === undefined ? currentPath : params[key];
+      if (raw === undefined || raw === null) continue;
+      const v = key === 'screen' || key === 'view_path' ? cleanValue(typeof raw === 'string' ? sanitizePath(raw) : raw) : cleanValue(raw);
+      if (v !== undefined) out[key] = v;
+    }
+    out.access_env = accessEnv();
+    if (queue) { if (pending.length < 30) pending.push([name, out]); return false; }
+    window.gtag('event', name, out);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 경로의 첫 칸만 (/abc/def → /abc). 알 수 없는 주소에 든 글이 새지 않게 모양이 안전하지 않으면 /:other */
+export function firstSegment(pathname) {
+  const seg = sanitizePath(pathname).split('/')[1] ?? '';
+  return seg && !seg.startsWith(':') && SAFE_STRING.test(seg) && !looksPrivate(seg) ? `/${seg}` : '/:other';
+}
+
+/** 나타나면 이벤트 하나를 보내는 보이지 않는 칸 (화면 일부가 「결과 없음」일 때 등) */
+export function TrackView({ name, params }) {
+  useTrackOnce(name, params);
+  return null;
+}
+
+/** 지금 화면(정리한 경로) */
+export const currentScreen = () => currentPath;
+
+/** 화면 일부가 나타났을 때 한 번 보내는 이벤트용 (screen·ids 없이 이름과 변수만) */
+export function useTrackOnce(name, params, enabled = true) {
+  const key = JSON.stringify(params ?? {});
+  useEffect(() => { if (enabled) trackEvent(name, params); }, [name, key, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** 검색: 입력이 잠잠해진 뒤(1초) 같은 검색어는 한 번만 「사용 여부·글자 수·결과 수」를 보낸다. 검색어 글은 보내지 않는다 */
+export function useSearchTrack(screen, query, resultCount) {
+  const last = useRef('');
+  const q = String(query ?? '').trim();
+  useEffect(() => {
+    if (!q || resultCount == null || last.current === q) return undefined;
+    const t = setTimeout(() => {
+      last.current = q;
+      trackEvent('search_use', { screen, query_length: q.length, result_count: resultCount });
+      if (resultCount === 0) trackEvent('search_empty', { screen });
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [q, resultCount, screen]);
+}
+
+const API_KINDS = [['network', /network|fetch|load failed|offline|연결|인터넷/i], ['timeout', /timeout|시간/i], ['auth', /jwt|auth|401|403|permission|policy|권한|로그인/i], ['rate_limit', /429|too many|잦/i], ['server', /5\d\d|server|서버/i]];
+/** 오류 메시지를 분류 이름으로만 바꾼다 (메시지 글은 보내지 않는다) */
+export function classifyError(error) {
+  const text = String(error?.message ?? error ?? '');
+  return (API_KINDS.find(([, re]) => re.test(text)) ?? ['other'])[0];
+}
+
+const HOST_KINDS = [['google_play', /(^|\.)play\.google\.com$/], ['app_store', /(^|\.)apps\.apple\.com$/], ['instagram', /(^|\.)instagram\.com$/], ['youtube', /(^|\.)(youtube\.com|youtu\.be)$/], ['twitch', /(^|\.)twitch\.tv$/], ['chzzk', /(^|\.)chzzk\.naver\.com$/], ['soop', /(^|\.)(sooplive\.co\.kr|afreecatv\.com)$/]];
+export const classifyHost = (host) => (HOST_KINDS.find(([, re]) => re.test(String(host).toLowerCase())) ?? ['other'])[0];
+
+// ---- 화면 떠남(체류·스크롤) ----
+let view = null; // { path, engagedMs, since, maxPct, sent }
+let listening = false;
+const nowMs = () => Date.now();
+const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+function scrollPct() {
+  try {
+    const doc = document.documentElement;
+    const total = Math.max(doc.scrollHeight, document.body?.scrollHeight ?? 0);
+    const seen = (window.scrollY || window.pageYOffset || 0) + (window.innerHeight || doc.clientHeight || 0);
+    if (!total || total <= (window.innerHeight || 0) + 1) return 100; // 스크롤할 것이 없으면 다 본 것
+    return Math.min(100, Math.floor((seen / total) * 10) * 10);
+  } catch { return 0; }
+}
+function onScroll() { if (view) view.maxPct = Math.max(view.maxPct, scrollPct()); }
+function beginView(path) {
+  view = { path, engagedMs: 0, since: visible() ? nowMs() : null, maxPct: 0, sent: false };
+  onScroll();
+}
+/** 화면을 떠난다: 같은 화면에서 한 번만 보낸다 */
+function endView() {
+  const v = view;
+  if (!v || v.sent) return;
+  onScroll();
+  if (v.since != null) { v.engagedMs += nowMs() - v.since; v.since = null; }
+  v.sent = true;
+  trackEvent('screen_leave', { screen: v.path, engaged_seconds: Math.min(3600, Math.round(v.engagedMs / 1000)), max_scroll_pct: v.maxPct, transport_type: 'beacon' });
+}
+function onVisibility() {
+  if (!view) return;
+  if (document.visibilityState === 'hidden') endView();
+  else if (!view.sent && view.since == null) view.since = nowMs();
+}
+
+// ---- 클릭 이벤트 위임 ----
+const snake = (k) => k.replace(/^ga/, '').replace(/([A-Z])/g, '_$1').toLowerCase().replace(/^_/, '');
+const CHAMP = /^\/champion\/([^/]+)\/?$/;
+const MATCHUP = /^\/champion\/([^/]+)\/counter\/([^/]+)\/?$/;
+function onDocClick(e) {
+  try {
+    const el = e.target?.closest?.('[data-ga-click], [role="tab"], a[href]');
+    if (!el) return;
+    // 1) 속성으로 표시한 클릭: data-ga-click="이벤트" data-ga-변수="값"
+    const tagged = el.closest('[data-ga-click]');
+    if (tagged) {
+      const params = {};
+      for (const [k, v] of Object.entries(tagged.dataset)) if (k.startsWith('ga') && k !== 'gaClick') params[snake(k)] = /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
+      const name = tagged.dataset.gaClick;
+      if (name === 'login_start' && params.method && canSend()) { try { window.sessionStorage.setItem(LOGIN_FLAG, String(params.method)); } catch { /* 무시 */ } }
+      trackEvent(name, params);
+      return;
+    }
+    // 2) 탭
+    const tab = e.target.closest('[role="tab"]');
+    if (tab) { trackEvent('tab_change', { tab: (tab.dataset.gaTab || tab.id || 'tab').replace(/-?\d+$/, '') }); return; }
+    // 3) 링크: 바깥 사이트 / 챔피언·상대법 열기
+    const a = e.target.closest('a[href]');
+    if (!a || a.classList.contains('ext-link')) return; // ext-link는 확인 창의 [이동]에서 센다
+    const url = new URL(a.href, window.location.href);
+    if (!/^https?:$/.test(url.protocol)) return;
+    const own = deps.native() ? new URL(ANALYTICS_SITE_ORIGIN).host : window.location.host;
+    if (url.host !== window.location.host && url.host !== own) { trackEvent('outbound_click', { target: classifyHost(url.hostname) }); return; }
+    const m = MATCHUP.exec(url.pathname);
+    if (m) { trackEvent('matchup_open', { champion: m[1], counter: m[2], click_source: currentPath }); return; }
+    const c = CHAMP.exec(url.pathname);
+    if (c) trackEvent('champion_select', { champion: c[1], click_source: currentPath });
+  } catch { /* 분석이 화면을 막지 않는다 */ }
+}
+
+const LOGIN_FLAG = 'tlc.ga.loginMethod';
+let slowSent = false;
+function watchSlowLoad() {
+  try {
+    if (typeof PerformanceObserver === 'undefined' || slowSent) return;
+    let lcp = 0;
+    const po = new PerformanceObserver((list) => { const last = list.getEntries().pop(); if (last) lcp = last.startTime; });
+    po.observe({ type: 'largest-contentful-paint', buffered: true });
+    const report = () => {
+      if (slowSent) return;
+      slowSent = true;
+      po.disconnect();
+      if (lcp >= 2500) trackEvent('slow_load', { screen: currentPath, bucket: lcp >= 6000 ? 'over_6s' : lcp >= 4000 ? '4_to_6s' : '2_5_to_4s' });
+    };
+    setTimeout(report, 10000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') report(); }, { once: true });
+  } catch { /* 무시 */ }
+}
+
+function installListeners() {
+  if (listening || typeof document === 'undefined') return;
+  listening = true;
+  document.addEventListener('click', onDocClick, true);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', endView);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  watchSlowLoad();
+}
+
 /** 라우터 안에서 화면이 바뀔 때마다 알린다 (AppRoutes에 한 번) */
 export function Analytics() {
   const { pathname } = useLocation();
@@ -184,6 +424,16 @@ export function Analytics() {
   useEffect(() => {
     reportPageView({ pathname, known, operator });
   }, [pathname, known, operator, on]);
+  // 로그인 시작을 눌렀던 기기에서 로그인이 끝나 돌아오면 한 번 (방식만, 회원 정보 없음)
+  useEffect(() => {
+    if (auth.status !== 'signedIn' || !known) return;
+    try {
+      const method = window.sessionStorage.getItem(LOGIN_FLAG);
+      if (!method) return;
+      window.sessionStorage.removeItem(LOGIN_FLAG);
+      trackEvent('login_complete', { method });
+    } catch { /* 무시 */ }
+  }, [auth.status, known, on]);
   return null;
 }
 
@@ -194,6 +444,13 @@ export function resetAnalyticsForTest() {
   lastPath = null;
   lastLocation = null;
   memoryOff = false;
+  view = null;
+  pending = [];
+  currentPath = '/';
+  slowSent = false;
+  if (typeof document !== 'undefined') { document.removeEventListener('click', onDocClick, true); document.removeEventListener('visibilitychange', onVisibility); }
+  if (typeof window !== 'undefined') { window.removeEventListener('pagehide', endView); window.removeEventListener('scroll', onScroll); }
+  listening = false;
   if (typeof window !== 'undefined') { delete window[DISABLE_KEY]; delete window.gtag; delete window.dataLayer; }
   resetDeps();
 }

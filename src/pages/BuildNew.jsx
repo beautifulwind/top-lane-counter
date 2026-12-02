@@ -72,6 +72,7 @@ function BuildNewForm() {
         author={auth.profile}
         copyFrom={data.from}
         withDifficulty
+        gaForm="new_build"
         submitLabel="빌드 등록"
         cancelTo={data.from?.build.status === 'approved' ? `${path}?build=${data.from.build.id}` : path}
         onSubmit={async (v, difficulty) => {

@@ -1,3 +1,4 @@
+import { TrackView } from '../lib/analytics';
 import { useSearchParams } from 'react-router-dom';
 import { getAllPublicBuilds } from '../api/allBuilds';
 import { getChampionMap } from '../api/ddragon';
@@ -52,14 +53,14 @@ export default function AllBuilds() {
         {SORTS.map((o) => (
           <button
             key={o.key} type="button" className={sort === o.key ? 'btn btn-small on' : 'btn btn-small'}
-            aria-pressed={sort === o.key} onClick={() => pickSort(o.key)}
+            aria-pressed={sort === o.key} onClick={() => pickSort(o.key)} data-ga-click="filter_change" data-ga-filter={o.key}
           >{o.label}</button>
         ))}
       </div>
       {hidden > 0 && <p className="hint" role="note">{`차단한 사용자의 빌드 ${hidden}개는 숨겼습니다.`}</p>}
 
       {visible.length === 0 ? (
-        <p className="empty">{data.rows.length === 0 ? '아직 공개된 빌드가 없습니다.' : '보여 줄 빌드가 없습니다.'}</p>
+        <p className="empty"><TrackView name="empty_result_view" params={{ kind: 'builds' }} />{data.rows.length === 0 ? '아직 공개된 빌드가 없습니다.' : '보여 줄 빌드가 없습니다.'}</p>
       ) : (
         <ul className="build-cards all-builds" ref={pg.listRef} aria-label={`공개된 빌드 ${data.rows.length.toLocaleString('ko-KR')}개`}>
           {shown.map((b) => <BuildRow key={b.id} b={b} champs={data.champs} />)}

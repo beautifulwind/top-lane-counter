@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getSearchIndex } from '../api/searchIndex';
 import { useAuth } from '../lib/auth';
+import { useSearchTrack } from '../lib/analytics';
 import { searchAll, tokenize } from '../lib/championSearch';
 import { matchupShort } from '../lib/josa';
 import SearchField from './SearchField';
@@ -53,6 +54,7 @@ export default function BuildSearch({ champions, value, onChange }) {
   const open = tokens.length > 0 && !closed;
   const waiting = tokens.length > 0 && !index && !indexError;
   const empty = options.length === 0;
+  useSearchTrack('/', value, waiting ? null : options.length); // 6-136: 사용 여부·글자 수·결과 수만 (검색어 글은 안 보냄)
 
   const onKeyDown = (e) => {
     if (e.key === 'Escape') {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { trackEvent } from '../lib/analytics';
 
 /** 빌드 목록 한 쪽 개수 (전체 빌드 /builds·저장한 빌드 /lists, SPEC 6-87) */
 export const BUILD_PAGE_SIZE = 20;
@@ -84,8 +85,9 @@ export function usePaging(total, size = BUILD_PAGE_SIZE) {
  * 이전 · 1 2 3 … · 다음. 지금 쪽은 aria-current="page". 처음·끝에서는 이전·다음이 흐려진다(자리는 그대로).
  * 모든 칸이 44px 이상. 쪽이 하나뿐이면 아무것도 그리지 않는다.
  */
-export default function Pagination({ page, pages, go }) {
+export default function Pagination({ page, pages, go: rawGo }) {
   const compact = useCompact();
+  const go = (n) => { trackEvent('pagination', { page_number: n }); rawGo(n); }; // 6-136: 쪽 번호만
   if (pages <= 1) return null;
   const items = pageItems(page, pages, compact);
   return (

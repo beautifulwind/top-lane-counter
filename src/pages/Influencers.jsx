@@ -1,3 +1,4 @@
+import { useSearchTrack } from '../lib/analytics';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getFollowStatus, getInfluencerDirectory } from '../api/follow';
@@ -79,6 +80,7 @@ export default function Influencers() {
   const visible = (shown?.data.items ?? []).filter((p) => !isBlocked(auth, p.id));
   const total = !shown ? 0 : shown.serverMode ? Number(shown.data.total) || 0 : visible.length;
   const pages = Math.max(1, Math.ceil(total / INFLUENCER_PAGE_SIZE));
+  useSearchTrack('/influencers', query, shown && !loading ? total : null); // 6-136
   const page = clampPage(wantPage, pages);
   const items = !shown ? [] : shown.serverMode ? visible
     : photoFirst(visible).slice((page - 1) * INFLUENCER_PAGE_SIZE, page * INFLUENCER_PAGE_SIZE);

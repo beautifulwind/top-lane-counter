@@ -1,3 +1,4 @@
+import { useTrackOnce } from '../lib/analytics';
 import { Link } from 'react-router-dom';
 import { LEGAL, SITE_NAME } from '../lib/legal';
 import LegalFill from '../components/LegalFill';
@@ -10,6 +11,7 @@ import { LockIcon } from '../components/Icons';
  * 판(시행일) 전환 (6-88): 지금은 2026-12-02판 하나(6-134). 다음 개정판은 legal.js revisions에 날짜를 넣고 달라진 부분만 감싼다 (components/LegalVersion.jsx).
  */
 export default function Privacy() {
+  useTrackOnce('policy_view', { doc: 'privacy' }); // 6-136
   const email = <LegalFill value={LEGAL.contactEmail} label="운영자 이메일" email />;
   const version = useLegalVersion('privacy');
   return (
@@ -136,7 +138,9 @@ export default function Privacy() {
               <th scope="row">이용 현황 분석 (Google Analytics, 푸터의 &ldquo;이용 현황 분석&rdquo;을 켜 둔 경우 — 처음에는 켜짐)</th>
               <td>
                 <ul>
-                  <li>방문한 화면(주소에서 회원 번호와 검색어는 뺍니다), 화면에 머문 시간, 클릭과 스크롤</li>
+                  <li>방문한 화면과 화면 이동 경로(주소에서 회원 번호와 검색어는 뺍니다), 화면에 머문 시간과 스크롤한 정도</li>
+                  <li>클릭과 중요한 동작(챔피언·상대법 열기, 검색 사용 여부와 글자 수·결과 수, 쪽 이동, 팔로우·로그인·빌드 등록 같은 동작의 종류, 바깥 사이트로 이동, 설정 변경). 검색어·작성한 글·댓글·닉네임 같은 입력 내용은 보내지 않습니다</li>
+                  <li>화면을 못 찾았거나 불러오기에 실패·지연된 경우(원인 분류만, 오류 메시지는 보내지 않습니다)</li>
                   <li>기기 종류, 브라우저, 운영체제, 접속 환경(웹·홈 화면 앱·iOS 앱·Android 앱)</li>
                   <li>대략적인 지역(도시 단위). 이를 알아내고 스팸을 막는 데 접속 IP 주소가 쓰이며, Google의 설명에 따르면 IP 주소는 회원 번호·닉네임·이메일 같은 사용자 식별자와 연결되지 않고 쓴 뒤 폐기됩니다</li>
                   <li>분석용 쿠키 또는 기기 식별자(앱에서는 쿠키 대신 앱 저장소에 둔 무작위 번호)</li>

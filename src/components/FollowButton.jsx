@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { followInfluencer, followMember, unfollowInfluencer, unfollowMember } from '../api/follow';
 import { isGuest, useAuth } from '../lib/auth';
+import { trackEvent } from '../lib/analytics';
 
 /** 게스트가 팔로우할 때 한 줄 안내 (팔로우는 된다 — DB가 게스트도 허용) */
 export const GUEST_FOLLOW_TEXT = '게스트는 기록이 사라질 수 있습니다.';
@@ -31,6 +32,7 @@ export default function FollowButton({ id, nickname, following = false, onChange
     try {
       const [follow, unfollow] = member ? [followMember, unfollowMember] : [followInfluencer, unfollowInfluencer];
       const r = following ? await unfollow(id) : await follow(id);
+      trackEvent(following ? 'unfollow' : 'follow', { target_type: member ? 'member' : 'influencer' }); // 6-136: 종류만, 대상 id 없음
       onChange?.(r);
       if (!following && isGuest(auth)) setMsg({ kind: 'guest' });
     } catch (e) {

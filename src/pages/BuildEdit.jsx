@@ -107,6 +107,7 @@ function BuildEditForm() {
             author={build.author}
             withDifficulty={own}
             initialDifficulty={build.difficulty ?? null}
+            gaForm="edit_build"
             submitLabel="수정 저장"
             busyLabel="저장하는 중…"
             cancelTo={backTo}

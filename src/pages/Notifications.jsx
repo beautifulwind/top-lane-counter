@@ -142,7 +142,7 @@ function NotificationRow({ n, fresh, name, book, onRead }) {
   return (
     <li className={`noti-row${fresh ? ' new' : ''}`}>
       {d.to
-        ? <Link to={d.to} className="noti-main" onClick={onRead}>{body}</Link>
+        ? <Link to={d.to} className="noti-main" onClick={onRead} data-ga-click="notification_open" data-ga-kind={n.kind}>{body}</Link>
         : fresh
           ? (
             // 가는 곳이 없는 알림도 안 읽은 것은 눌러서 읽음 처리 (키보드 Enter·Space)

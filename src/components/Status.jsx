@@ -1,3 +1,4 @@
+import { classifyError, useTrackOnce } from '../lib/analytics';
 export function Loading() {
   return (
     <p className="status" role="status">
@@ -7,6 +8,7 @@ export function Loading() {
 }
 
 export function ErrorBox({ error, onRetry }) {
+  useTrackOnce('api_error', { error_kind: classifyError(error) }); // 6-136: 분류만, 메시지 글은 안 보냄
   return (
     <div className="status status-error" role="alert">
       <p>데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>

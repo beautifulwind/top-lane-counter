@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { trackEvent } from '../lib/analytics';
 
 /**
  * 화면을 그리다 오류가 나도 빈 화면 대신 안내 문구를 보여준다.
@@ -12,6 +13,7 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
+    trackEvent('load_error_view', {}); // 6-136: 화면 오류 안내가 떴다는 사실만
     console.error('[화면 오류]', error, info?.componentStack);
   }
 

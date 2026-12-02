@@ -1,3 +1,4 @@
+import { useTrackOnce } from '../lib/analytics';
 import { Link } from 'react-router-dom';
 import { LEGAL, SITE_NAME } from '../lib/legal';
 import LegalFill from '../components/LegalFill';
@@ -10,6 +11,7 @@ import { FileIcon } from '../components/Icons';
  * 판(시행일) 전환 (6-88): 지금은 2026-12-02판 하나(6-134). 다음 개정판은 legal.js revisions에 날짜를 넣고 달라진 부분만 감싼다 (components/LegalVersion.jsx).
  */
 export default function Terms() {
+  useTrackOnce('policy_view', { doc: 'terms' }); // 6-136
   const email = <LegalFill value={LEGAL.contactEmail} label="운영자 이메일" email />;
   const version = useLegalVersion();
   return (

@@ -7,6 +7,7 @@ import { disableAppPush, enableAppPush, getAppPushState } from '../lib/nativePus
 import { ErrorBox, Loading } from './Status';
 import SectionHead from './SectionHead';
 import { BellIcon } from './Icons';
+import { trackEvent } from '../lib/analytics';
 
 /**
  * /me/settings "휴대폰 알림" (037, SPEC 6-24): 이 기기에서 잠금 화면 알림 켜기/끄기 + 받을 알림 종류.
@@ -124,6 +125,7 @@ function PushKinds({ userId, influencer, staffAccount, operatorAccount, operator
     if (busy) return;
     const before = settings;
     const next = { ...settings, [key]: value };
+    trackEvent('setting_toggle', { setting: `push_${key}`, setting_value: value }); // 6-136: 설정 이름과 켬/끔만
     setData(next);
     setBusy(true);
     setSaveError(null);

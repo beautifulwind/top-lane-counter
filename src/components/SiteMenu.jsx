@@ -196,7 +196,7 @@ export default function SiteMenu() {
                   </>
                 )}
                 {canLogout && (
-                  <button type="button" className="menu-item menu-logout" onClick={() => { close(); logout(); }}>
+                  <button type="button" className="menu-item menu-logout" data-ga-click="logout" onClick={() => { close(); logout(); }}>
                     로그아웃
                   </button>
                 )}

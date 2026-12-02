@@ -1,3 +1,4 @@
+import { useTrackOnce } from '../lib/analytics';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getMemberPage, getPublicProfile } from '../api/links';
@@ -85,6 +86,7 @@ export default function PublicProfile() {
  * 어떤 경우든 같은 문구 — 존재 여부와 이유를 알려 주지 않는다. 장인 주소도 장인 페이지가 없으면 같다.
  */
 function NoPublicPage() {
+  useTrackOnce('not_found_view', { view_path: '/u/:id' }); // 6-136
   return (
     <div className="status">
       <h1 className="doc-title">아직 공개된 페이지가 없습니다</h1>

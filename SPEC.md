@@ -2690,3 +2690,15 @@ RLS 원칙:
 - **테스트**: `analytics135.test.jsx` 13개. 전체 120파일 1348개 통과.
 - **IP 문구 정정**: 처음 쓴 「GA4는 IP 주소를 저장하지 않습니다」는 사실과 달랐다(Google Analytics Help 「Usage of IP address for non-EU, non-Switzerland, or non-UK users」: 한국 등 EU·스위스·영국 밖 사용자의 IP는 수집되어 스팸 감지와 대략적 위치(도시 단위) 파악에 쓰이고, 원본 IP는 사용자 식별자와 연결되지 않으며 사용 뒤 폐기). 방침 1번을 「IP가 지역 파악·스팸 방지에 쓰이고 사용자 식별자와 연결되지 않으며 쓴 뒤 폐기된다는 Google의 설명을 따른다」로, 6번 위탁 표 항목에도 접속 IP 주소를 넣었다. 「저장하지 않는다」 단정이 다시 들어오지 못하게 analytics135 테스트에 막는 검사를 더했다.
 - **남은 것**: push, 앱 다시 빌드, 사이트 공지 게시, GA 관리에서 데이터 보관 14개월 설정, 스토어 양식.
+
+### 6-136. GA 이벤트 추적 확장 (2026-12-02, 웹 코드만, DB 변경 없음, 커밋만)
+- **도구**: `analytics.js`의 `trackEvent(name, params)` — `GA_EVENTS` 허용 목록(이벤트별 변수)에 없는 이름·변수는 버린다. 값은 숫자나 `[A-Za-z0-9_.:/~%-]` 100자 이하 문자열만(한글 글·공백이 든 글은 모양상 통과 못 함), uuid·이메일 모양은 버린다. 모든 이벤트에 `access_env`. `user_id` 미설정. 끔·개발·/admin·운영자 모드는 보내지 않고, 로그인 확인 전(`waiting`)에 생긴 이벤트는 모아 두었다가 일반 방문자로 확인되면 보내고 운영자·/admin이면 버린다.
+- **위임**: 문서 한 곳의 클릭 위임(`onDocClick`)이 `data-ga-click="이벤트" data-ga-변수="값"`, `role="tab"`(tab_change), 바깥 링크(outbound_click, 확인 창을 거치는 `ext-link`는 [이동]에서만), `/champion/:id`(champion_select), `/champion/:a/counter/:b`(matchup_open)를 처리. 직접 호출: 쪽 이동, 팔로우, 빌드 폼, 검색, 설정(푸시 묶음), 정책 열람, 없는 페이지, 오류 안내, 로그인 벽.
+- **이름 정리**: `source`는 GA 기본 차원과 겹칠 수 있어 `click_source`, `value`는 `setting_value`, `page`는 `page_number`, `path`는 `view_path`. `login`·`search`·`scroll`·`click` 같은 GA 자동·추천 이벤트 이름은 피했다.
+- **떠남**: `screen_leave`(경로, engaged_seconds=화면이 보이던 시간, max_scroll_pct 10 단위, `transport_type: beacon`) — 화면 이동·pagehide·hidden에서 같은 화면에 한 번만. GA 향상된 측정 `scroll`(90%에서 한 번)과 이름이 달라 겹치지 않고, 분포는 이쪽을 쓴다.
+- **slow_load**: 첫 로딩 LCP가 2.5초 이상이면 구간(2_5_to_4s·4_to_6s·over_6s)만 한 번.
+- **분류만 보내는 것**: 오류는 `classifyError`(network·timeout·auth·rate_limit·server·other), 바깥 사이트는 `classifyHost`, 없는 주소는 첫 칸만(모양이 안전하지 않으면 `/:other`).
+- **보내지 않는 것**: 회원 id·닉네임·이메일·팔로우 대상 id, 검색어, 글·댓글, 오류 메시지, 이용 분석을 끄는 순간(끄기 직전 한 번도 보내지 않는다 — 거부 의사를 존중).
+- **방침**: 1번 이용 분석 행을 「화면 이동 경로·클릭과 중요한 동작·불러오기 실패·지연 분류」로 구체화, 입력 내용은 보내지 않는다고 명시. 약관 변경 없음.
+- **테스트**: `analytics136.test.jsx` 13개. 전체 121파일 1361개 통과.
+- **남은 것**: push, 앱 다시 빌드, 사이트 공지 4번 문구 반영, GA 맞춤 정의 등록, 스토어 양식 확인. 푸시 알림을 눌러 들어온 경우(notification_open)는 목록 클릭만 센다.

@@ -1,3 +1,4 @@
+import { currentScreen, useSearchTrack } from '../lib/analytics';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { searchInfluencers } from '../api/follow';
@@ -24,6 +25,7 @@ export default function InfluencerSearch({ id, onGo }) {
   const seq = useRef(0);
   const input = useRef(null);
   const term = q.trim();
+  useSearchTrack(currentScreen(), term, res && res.query === term ? res.total : null); // 6-136
 
   useEffect(() => { input.current?.focus(); }, []);
 

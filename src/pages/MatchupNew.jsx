@@ -129,6 +129,7 @@ function MatchupNewForm() {
             initial={from ? { ...wikiBuildToForm({ ...(from.build ?? {}), ...from.content }), name: '' } : emptyWikiBuild()}
             author={auth.profile}
             withDifficulty
+            gaForm="new_matchup"
             submitLabel="상대법 등록"
             cancelTo={`/champion/${target.id}`}
             onSubmit={async (v, difficulty) => {

@@ -9,6 +9,7 @@ import { Loading } from '../components/Status';
 import Captcha, { captchaSiteKey } from '../components/Captcha';
 import GuestLinkDialog from '../components/GuestLinkDialog';
 import StoreLinks from '../components/StoreLinks';
+import { useTrackOnce } from '../lib/analytics';
 import { ShieldIcon, UserIcon } from '../components/Icons';
 
 export default function Login() {
@@ -21,6 +22,7 @@ export default function Login() {
   const [guestOpen, setGuestOpen] = useState(false); // [비회원으로 시작하기] 안내 칸
   const [choosing, setChoosing] = useState(null); // 비회원이 고른 구글·카카오 → 선택 창
   const guest = isGuest(auth);
+  useTrackOnce('login_wall_view', { screen: typeof location.state?.from === 'string' ? location.state.from : undefined }, !!location.state?.from && auth.status === 'signedOut'); // 6-136: 로그인이 필요해서 보낸 화면(경로만)
 
   if (auth.status === 'loading') return <Loading />;
   // 이미 로그인했으면 원래 페이지로 (닉네임이 없으면 Layout이 /welcome으로 보낸다). 비회원은 여기서 구글·카카오를 연결할 수 있다
@@ -62,6 +64,7 @@ export default function Login() {
               type="button"
               className={`btn login-btn ${provider}`}
               onClick={() => start(provider)}
+              data-ga-click="login_start" data-ga-method={provider}
               disabled={busy !== null}
             >
               {provider === 'kakao' && <KakaoSymbol />}
@@ -74,6 +77,7 @@ export default function Login() {
               type="button"
               className="btn login-btn guest"
               onClick={() => setGuestOpen(true)}
+              data-ga-click="login_start" data-ga-method="guest"
               disabled={busy !== null}
               aria-expanded={guestOpen}
             >
