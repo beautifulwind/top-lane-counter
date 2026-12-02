@@ -232,7 +232,7 @@ describe('web-push: 공지·새 팔로워', () => {
 
 // ---------------- 방침·약관 ----------------
 
-test('방침·약관 (051 공지·052 새 팔로워): 수집 항목·이용 목적·보관 기간, 제4조의3 / 시행일 2026-11-25', async () => {
+test('방침·약관 (051 공지·052 새 팔로워): 수집 항목·이용 목적·보관 기간, 제4조의3 / 시행일 2026-12-02', async () => {
   const before = { ...LEGAL };
   start('/privacy');
   await screen.findByRole('heading', { level: 1, name: '개인정보처리방침' });
@@ -244,10 +244,10 @@ test('방침·약관 (051 공지·052 새 팔로워): 수집 항목·이용 목�
   expect(privacy).toContain('30일이 지나면 지우고, 그 장인의 인증이 해제되거나, 팔로우한 사람 또는 장인이 탈퇴하거나, 비회원(게스트) 계정이 정리되면 바로 지웁니다.');
   cleanup();
   start('/terms');
-  const sec = (await screen.findByRole('heading', { name: '제4조의3 (장인 팔로우와 알림)' })).closest('section').textContent;
+  const sec = (await screen.findByRole('heading', { name: '제4조의3 (팔로우와 알림)' })).closest('section').textContent;
   expect(sec).toContain('하루에 한 번 그날 새로 생긴 팔로워 수만 알림으로 보냅니다');
   expect(sec).toContain('누가 팔로우했는지는 알리지 않으며');
   expect(sec).toContain('휴대폰 알림은 처음에 꺼져 있고 [계정 설정]의 “새 팔로워”에서 켤 수 있습니다');
   expect(LEGAL).toEqual(before);
-  expect(LEGAL.effectiveDate).toBe('2026-11-25');
+  expect(LEGAL.effectiveDate).toBe('2026-12-02');
 });

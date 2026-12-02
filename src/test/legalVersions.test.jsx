@@ -1,4 +1,4 @@
-// 6-88·6-123: 방침·약관은 2026-11-25판 하나. 본문은 저장해 둔 글과 같아야 하고(뜻하지 않은 문구 변경 방지),
+// 6-88·6-123: 방침·약관은 2026-12-02판 하나. 본문은 저장해 둔 글과 같아야 하고(뜻하지 않은 문구 변경 방지),
 // 판(시행일) 전환 장치는 다음 개정판을 위해 가짜 날짜(2027-01-01)로 계속 검사한다.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -10,9 +10,9 @@ import { LEGAL, kstDate, resolveLegalVersion } from '../lib/legal';
 import { fakeFetch } from './fakeDdragon';
 
 const SAVED = { ...LEGAL, revisions: [...LEGAL.revisions] };
-const FIRST = '2026-11-25';
+const FIRST = '2026-12-02';
 const NEXT = '2027-01-01'; // 검사용 가짜 개정판
-const TODAY = '2026-11-25T03:00:00Z'; // 한국 12:00
+const TODAY = '2026-12-02T03:00:00Z'; // 한국 12:00
 const LAST_MOMENT = '2026-12-31T14:59:59Z'; // 한국 12-31 23:59:59
 const FIRST_MOMENT = '2026-12-31T15:00:00Z'; // 한국 01-01 00:00:00
 
@@ -41,7 +41,7 @@ const leaves = (article) => [...article.querySelectorAll('li, p, h2, h3, td, th'
 const golden = (name) => readFileSync(`src/test/fixtures/legal-${FIRST}-${name}.txt`, 'utf8');
 const date = (iso) => new Date(iso).getTime();
 
-test('판은 방침·약관 모두 2026-11-25 하나', () => {
+test('판은 방침·약관 모두 2026-12-02 하나', () => {
   expect(resolveLegalVersion(null, date(TODAY), 'privacy')).toMatchObject({ versions: [FIRST], current: FIRST });
   expect(resolveLegalVersion(null, date(TODAY))).toMatchObject({ versions: [FIRST], current: FIRST });
 });

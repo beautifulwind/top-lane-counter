@@ -93,7 +93,7 @@ test('운영자 모드를 끈 운영자: 회원 관리는 안내만(계정 설�
   expect(calls()).toHaveLength(0);
 });
 
-test('방침·약관 (050 팔로우): 저장 목적·보관 기간·공개 범위, 팔로우·알림 조항 / 시행일 2026-11-25', async () => {
+test('방침·약관 (050 팔로우): 저장 목적·보관 기간·공개 범위, 팔로우·알림 조항 / 시행일 2026-12-02', async () => {
   const before = { ...LEGAL };
   start('/privacy');
   await screen.findByRole('heading', { level: 1, name: '개인정보처리방침' });
@@ -108,10 +108,10 @@ test('방침·약관 (050 팔로우): 저장 목적·보관 기간·공개 범�
   expect(privacy).toContain('장인 목록에서 장인의 닉네임·유형·직접 지정 여부·인증일·팔로워 수를 조회');
   cleanup();
   start('/terms');
-  const sec = (await screen.findByRole('heading', { name: '제4조의3 (장인 팔로우와 알림)' })).closest('section').textContent;
+  const sec = (await screen.findByRole('heading', { name: '제4조의3 (팔로우와 알림)' })).closest('section').textContent;
   expect(sec).toContain('언제든 취소할 수 있습니다');
   expect(sec).toContain('팔로워 목록(닉네임)은 그 장인 본인과 운영자만 볼 수 있습니다'); // 063
   expect(sec).toContain('“팔로우한 장인의 새 빌드”에서 끌 수 있습니다');
   expect(LEGAL).toEqual(before);
-  expect(LEGAL.effectiveDate).toBe('2026-11-25');
+  expect(LEGAL.effectiveDate).toBe('2026-12-02');
 });
