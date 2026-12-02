@@ -10,6 +10,7 @@ import NotFound from './pages/NotFound';
 import Login from './pages/Login';
 import Welcome from './pages/Welcome';
 import { AuthProvider, useAuth } from './lib/auth';
+import { Analytics } from './lib/analytics';
 import { RequireLogin } from './components/RequireOperator';
 import { Loading } from './components/Status';
 import { CHUNK_RELOAD_KEY } from './lib/reloadGuard';
@@ -159,6 +160,7 @@ export function AppRoutes() {
   return (
     <AuthProvider>
       <ScrollToTop />
+      <Analytics /> {/* 6-135: 화면 이동을 이용 현황 분석(GA4)에 보낸다 — 운영 빌드·켜짐·비운영자일 때만, 닉네임·회원 id 없이 */}
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />

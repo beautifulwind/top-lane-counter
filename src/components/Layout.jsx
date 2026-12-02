@@ -5,6 +5,7 @@ import ErrorBoundary from './ErrorBoundary';
 import { ShieldIcon } from './Icons';
 import SiteMenu from './SiteMenu';
 import StoreLinks from './StoreLinks';
+import AnalyticsSetting from './AnalyticsSetting';
 import UpdateBanner from './UpdateBanner';
 import AppUpdateBanner from './AppUpdateBanner';
 import RestrictionBanner from './RestrictionBanner';
@@ -130,6 +131,7 @@ export default function Layout() {
           <span aria-hidden="true"> · </span>
           <Link to="/terms">이용약관</Link>
         </nav>
+        <AnalyticsSetting />
         {pathname !== '/login' && <StoreLinks />} {/* 로그인 화면에는 창 안의 작은 묶음만 (SPEC 6-70) */}
         <p>{RIOT_NOTICE}</p>
       </footer>

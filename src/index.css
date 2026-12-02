@@ -529,6 +529,10 @@ a.op-link, .op-link { color: var(--op-dark); }
 /* 개인정보처리방침 · 이용약관 */
 .footer-links { max-width: calc(var(--page-max) - 2 * var(--gutter)); margin: 0 auto 8px; font-size: var(--fs-sm); }
 .footer-links a { color: var(--text); }
+/* 6-135 푸터의 이용 현황 분석 켜기·끄기 */
+.analytics-setting { max-width: calc(var(--page-max) - 2 * var(--gutter)); margin: 0 auto 8px; font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 2px; word-break: keep-all; overflow-wrap: anywhere; }
+.analytics-setting-label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.analytics-setting-label input { width: 20px; height: 20px; }
 .footer-privacy { font-weight: 700; }
 .login-consent { margin-top: 12px; font-size: var(--fs-sm); color: var(--muted); }
 .legal { line-height: 1.7; }
