@@ -22,7 +22,6 @@ import { ReportForm } from '../components/BoardParts';
 import ProfilePhoto, { ProfileAvatarEditor } from '../components/ProfilePhoto';
 import { PHOTO_REPORT_REASONS, removeProfilePhoto, reportProfilePhoto } from '../api/profilePhoto';
 import { useAsync } from '../lib/useAsync';
-import NotFound from './NotFound';
 
 /**
  * 장인 페이지 (/u/:id — 047 공개 프로필을 050에서 빌드 중심으로, SPEC 6-34 · 6-36).
@@ -58,7 +57,7 @@ export default function PublicProfile() {
   if (loading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={retry} />;
   const influencer = !!data.profile && !!data.first;
-  if (!influencer && !data.member) return <NotFound />;
+  if (!influencer && !data.member) return <NoPublicPage />;
   // 061: 내가 차단한 사용자 → 빌드·링크·팔로우 대신 안내만
   if (isBlocked(auth, influencer ? data.profile.id : data.member.member.id)) {
     return (
@@ -78,6 +77,20 @@ export default function PublicProfile() {
       key={`${id}:${me}`} data={data} me={me} signedIn={signedIn} notice={notice}
       onDone={(message) => { setNotice(message); retry(); }}
     />
+  );
+}
+
+/**
+ * 6-132: /u/:id에 볼 수 있는 페이지가 없을 때의 안내. 없는 id·모양 틀림·장인 아님·공개 빌드 5개 미만·활동 제한·비회원·탈퇴 등
+ * 어떤 경우든 같은 문구 — 존재 여부와 이유를 알려 주지 않는다. 장인 주소도 장인 페이지가 없으면 같다.
+ */
+function NoPublicPage() {
+  return (
+    <div className="status">
+      <h1 className="doc-title">아직 공개된 페이지가 없습니다</h1>
+      <p>이 주소에는 지금 공개된 페이지가 없습니다.</p>
+      <p><Link to="/">홈으로</Link></p>
+    </div>
   );
 }
 
@@ -274,7 +287,7 @@ function Followers({ id, count }) {
         <ul className="follower-list">
           {state.items.map((f) => ( // 차단 관계는 DB가 가른다 — 장인 본인에게는 빼고 세고, 운영자에게는 전부 (063)
             <li key={f.id}>
-              {f.nickname ? <InfluencerName profile={f} linkTo={f.influencer ? f.id : null} /> : <span className="muted">{displayNickname(f, '닉네임을 정하지 않은 사용자')}</span>}
+              {f.nickname ? <InfluencerName profile={f} linkTo={f.id} /> : <span className="muted">{displayNickname(f, '닉네임을 정하지 않은 사용자')}</span>}
             </li>
           ))}
         </ul>

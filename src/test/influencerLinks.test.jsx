@@ -154,11 +154,11 @@ test('공개 프로필: 닉네임·장인 표시·링크·최근 빌드(빌드 �
 
 test('공개 프로필: 장인이 아니거나 없는 id는 같은 "없는 페이지"', async () => {
   start('/u/u-old'); // 장인이 아닌 회원
-  expect(await screen.findByText('문서를 찾을 수 없습니다')).toBeTruthy();
+  expect(await screen.findByText('아직 공개된 페이지가 없습니다')).toBeTruthy();
   const a = document.querySelector('main')?.textContent ?? document.body.textContent;
   cleanup();
   start('/u/nobody');
-  expect(await screen.findByText('문서를 찾을 수 없습니다')).toBeTruthy();
+  expect(await screen.findByText('아직 공개된 페이지가 없습니다')).toBeTruthy();
   expect(document.querySelector('main')?.textContent ?? document.body.textContent).toBe(a);
 });
 

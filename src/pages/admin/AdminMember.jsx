@@ -21,6 +21,7 @@ import WarningAdmin, { WarningPanel, unackedWarnings, warnBlockedBy } from '../.
 import { getMemberRestrictions } from '../../api/restrictions';
 import { getMemberWarnings } from '../../api/warnings';
 import { MEMBER_TABS, PREVIEW_COUNT } from '../../lib/adminView';
+import { useMemberPageOpen } from '../../lib/memberPages';
 import AdminTabs, { TabPanel, useTabParam } from '../../components/AdminTabs';
 import LimitedList, { NoneLine } from '../../components/LimitedList';
 
@@ -154,11 +155,12 @@ function Info({ info, onDone }) {
   const { id } = useParams();
   useTitleInfo(); // 054: 칭호 이름은 앱이 처음 읽은 칭호 정보에서 (한정판 포함, 모르는 키는 키 그대로)
   const titles = (info.titles ?? []).map(titleName);
+  const pageOpen = useMemberPageOpen(info.influencer || info.role === 'admin' ? null : id); // 6-132: 개인 페이지가 열린 일반 회원에게도 [공개 프로필 보기]
   return (
     <section className="section" aria-label="기본 정보">
       <h2 className="section-title">기본 정보</h2>
       <p><UserName profile={info} /></p>
-      {info.influencer && <p><Link to={`/u/${id}`} className="op-link">공개 프로필 보기</Link></p>}
+      {(info.influencer || pageOpen) && <p><Link to={`/u/${id}`} className="op-link">공개 프로필 보기</Link></p>}
       <ul className="log-list info-grid" aria-label={`${info.nickname} 회원 정보`}>
         <li>가입일 {fmtDateTime(info.created_at)}</li>
         <li>가입 방식 {joinedWith(info)}</li>

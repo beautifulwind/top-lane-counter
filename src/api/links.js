@@ -42,6 +42,15 @@ export async function getMemberPage(id, page = 1) {
   return rpc('member_page', { p_user: String(id ?? ''), p_page: page }, '프로필을 불러오지 못했습니다.');
 }
 
+/**
+ * 개인 페이지가 지금 열린 회원 id만 (084 member_pages_open, 비로그인도, SPEC 6-131·6-132). 한 번에 100개까지 — 넘기면 DB가 거부하므로
+ * 부르는 쪽(lib/memberPages.js)이 나눠서 부른다. 돌려주는 값: 열린 회원 id 문자열 배열 (닫힌 이유는 알 수 없다)
+ */
+export async function getMemberPagesOpen(ids) {
+  const list = await rpc('member_pages_open', { p_users: ids }, '개인 페이지 정보를 불러오지 못했습니다.');
+  return Array.isArray(list) ? list.map(String) : [];
+}
+
 /** 상대법의 공개 빌드 링크 { 빌드 id: 링크 }. 못 읽으면 빈 값 — 링크만 빠진다 */
 export async function getBuildLinks(counterRowId) {
   const { data, error } = await db().rpc('build_links', { p_counter: counterRowId });

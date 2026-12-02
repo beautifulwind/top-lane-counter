@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { titleInfo, useTitleInfo } from '../lib/titles';
 import { useAuth } from '../lib/auth';
 import { INFLUENCER_TIP, displayNickname } from '../lib/nickname';
+import { useMemberPageOpen } from '../lib/memberPages';
+import { useOperatorNav } from '../lib/operatorNav';
 import TitleMedal, { BUILTIN_TITLE, titleColorClass, titleColorStyle } from './TitleMedal';
 
 /**
@@ -37,6 +39,11 @@ export function TitleBadge({ titleKey, space = false }) {
  */
 export function InfluencerName({ profile, linkTo = null }) {
   const nick = <span className="user-nick">{displayNickname(profile)}</span>;
+  // 6-132: 장인이 아닌 회원은 개인 페이지가 열려 있을 때만 /u/:id 링크 (084 member_pages_open — 화면의 id를 모아 한 번에 묻는다. 장인은 묻지 않는다)
+  const memberOpen = useMemberPageOpen(linkTo && profile?.nickname && !profile?.influencer ? linkTo : null);
+  const memberLink = (inner) => (memberOpen
+    ? <Link to={`/u/${linkTo}`} className="member-page-link" title="개인 페이지 보기">{inner}<span className="sr-only"> (개인 페이지 보기)</span></Link>
+    : inner);
   if (profile?.influencer) {
     const inner = (
       <>
@@ -58,14 +65,14 @@ export function InfluencerName({ profile, linkTo = null }) {
   if (profile?.nickname_state === 'pending') {
     return (
       <span className="nick-pending" title="장인 인증을 기다리는 닉네임">
-        <span aria-hidden="true">{'⏳'}</span> {nick} <small className="nick-pending-tag">인증 대기</small>
+        <span aria-hidden="true">{'⏳'}</span> {memberLink(nick)} <small className="nick-pending-tag">인증 대기</small>
       </span>
     );
   }
   if (profile?.nickname_state === 'yielding') {
-    return <>{nick}{' '}<span className="nick-yield-tag" title="장인과 같은 닉네임이라 곧 바뀝니다">닉네임 변경 예정</span></>;
+    return <>{memberLink(nick)}{' '}<span className="nick-yield-tag" title="장인과 같은 닉네임이라 곧 바뀝니다">닉네임 변경 예정</span></>;
   }
-  return nick;
+  return memberLink(nick);
 }
 
 /**
@@ -77,18 +84,28 @@ export function InfluencerName({ profile, linkTo = null }) {
  * linkTo: 회원 id를 주면 장인일 때만 닉네임이 공개 프로필(/u/:id) 링크가 된다 (047). 줄 전체가 이미 링크인 자리(회원 목록 등)에는 주지 않는다
  * 6-112: 운영자(운영자 모드 켜짐)에게는 linkTo·memberId가 있고 닉네임이 있으면 누구든(장인 포함) 닉네임이 회원 정보(/admin/members/:id) 링크가 된다.
  *        memberId: 운영자에게만 링크를 만들 자리(운영 화면의 작성자)에 준다 — 다른 사람에게는 아무것도 바뀌지 않는다. 탈퇴(id 없음)·닉네임 없음은 링크 없음.
+ * 6-132: ① 장인이 아닌 회원 닉네임도 개인 페이지가 열려 있으면 /u/:id 링크(InfluencerName — linkTo 자리 전부, 부르는 쪽은 그대로).
+ *        ② 운영자는 계정 설정의 「닉네임 누르면 이동」(이 기기에만 저장)이 「공개 페이지」면 장인·페이지가 열린 회원은 /u/:id, 닫힌 회원은 회원 정보로 간다
+ *           (기본 「회원 관리 화면」이면 위와 같다). 열림 여부는 「공개 페이지」일 때만 묻는다.
  */
 export default function UserName({ profile, plain = false, linkTo = null, memberId = null }) {
   const { isOperator } = useAuth();
+  const nav = useOperatorNav();
   const member = isOperator && profile?.nickname ? (memberId ?? linkTo) : null;
+  const toPublic = !!member && nav === 'public';
+  const memberOpen = useMemberPageOpen(toPublic && !profile?.influencer ? member : null);
+  const publicPage = toPublic && (!!profile?.influencer || memberOpen); // 닫혀 있으면(모르는 동안 포함) 회원 정보로
   return (
     <span className="user-name">
       {!plain && <><span className="user-lv">Lv.{profile.level}</span>{' '}</>}
       {!plain && <TitleBadge titleKey={profile.main_title} space />}
       {member ? (
-        <Link to={`/admin/members/${member}`} className="member-link" title="회원 정보 보기">
+        <Link
+          to={publicPage ? `/u/${member}` : `/admin/members/${member}`} className="member-link"
+          title={publicPage ? '공개 페이지 보기' : '회원 정보 보기'}
+        >
           <InfluencerName profile={profile} />
-          <span className="sr-only"> (회원 정보 보기)</span>
+          <span className="sr-only">{publicPage ? ' (공개 페이지 보기)' : ' (회원 정보 보기)'}</span>
         </Link>
       ) : (
         <InfluencerName profile={profile} linkTo={linkTo} />

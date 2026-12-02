@@ -130,7 +130,7 @@ test('장인 페이지: 내 페이지에는 [팔로우]가 없다 / 장인이 �
   expect(screen.queryByRole('button', { name: /팔로우/ })).toBeNull();
   cleanup();
   start('/u/u-old');
-  expect(await screen.findByText('문서를 찾을 수 없습니다')).toBeTruthy();
+  expect(await screen.findByText('아직 공개된 페이지가 없습니다')).toBeTruthy();
 });
 
 // ---------------- 상대법 화면 [+] ----------------

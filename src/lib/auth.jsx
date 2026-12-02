@@ -6,6 +6,7 @@ import { isGuest } from './guest';
 import { onNativeAuth } from './nativeAuth';
 import { syncAppPush } from './nativePush';
 import { isStaffPerson } from './nickname';
+import { clearMemberPages } from './memberPages';
 
 /**
  * 로그인 상태를 앱 전체에 공유한다.
@@ -108,6 +109,13 @@ export function AuthProvider({ children }) {
   }, [userId]);
   const blockRows = blockState.userId === userId ? blockState.rows : null;
   const blocked = useMemo(() => (blockRows && blockRows.length > 0 ? new Set(blockRows.map((r) => r.blocked_id)) : NO_BLOCKS), [blockRows]);
+
+  // 6-132: 닉네임 링크용 「개인 페이지 열림」 기억은 로그인 사용자가 바뀌면(로그아웃 포함) 비운다
+  const lastUser = useRef(null);
+  useEffect(() => {
+    if (lastUser.current && lastUser.current !== userId) clearMemberPages(); // 로그아웃·계정 전환 (처음 로그인 확인은 비우지 않는다)
+    lastUser.current = userId;
+  }, [userId]);
 
   // 마지막 접속 (오래 안 쓴 비회원 정리 기준, 하루 한 번)
   useEffect(() => {

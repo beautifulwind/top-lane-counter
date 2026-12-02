@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { OPERATOR_NAV, setOperatorNav, useOperatorNav } from '../lib/operatorNav';
 import { NICKNAME_MAX, deleteMyAccount, getNicknameRule, nicknameProblem, saveNickname, setOperatorMode } from '../api/auth';
 import { useAsync } from '../lib/useAsync';
 import { fmtDateTime } from '../lib/format';
@@ -66,7 +67,27 @@ function OperatorMode({ auth }) {
         {busy ? '바꾸는 중…' : on ? '운영자 모드 끄기' : '운영자 모드 켜기'}
       </button>
       {error && <p className="form-error" role="alert">{error}</p>}
+      {on && <OperatorNickTarget />}
     </section>
+  );
+}
+
+/**
+ * 「닉네임 누르면 이동」 (6-132): 운영자 모드가 켜져 있을 때 글·댓글·빌드의 닉네임을 누르면 어디로 갈지. 이 기기(브라우저·앱)에만 저장하고 서버에는 보내지 않는다.
+ * 「공개 페이지」를 골라도 개인 페이지가 열려 있지 않은 회원은 회원 관리 화면으로 간다.
+ */
+function OperatorNickTarget() {
+  const value = useOperatorNav();
+  return (
+    <fieldset className="operator-nick-target">
+      <legend>닉네임 누르면 이동</legend>
+      {Object.entries(OPERATOR_NAV).map(([key, label]) => (
+        <label key={key} className="radio-line">
+          <input type="radio" name="operator-nick-target" value={key} checked={value === key} onChange={() => setOperatorNav(key)} /> {label}
+        </label>
+      ))}
+      <p className="hint">이 기기에서만 적용됩니다. 「공개 페이지」를 골라도 개인 페이지가 열려 있지 않은 회원은 회원 관리 화면으로 이동합니다.</p>
+    </fieldset>
   );
 }
 

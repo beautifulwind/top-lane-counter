@@ -11,7 +11,9 @@ import { invalidateSearchIndex } from './api/searchIndex';
 import { resetRestrictionForTest } from './lib/restriction';
 import { resetWarningsForTest } from './lib/warning';
 import { clearProfilePhotoUrls } from './api/profilePhoto';
+import { clearMemberPages } from './lib/memberPages';
+import { OPERATOR_NAV_KEY, setOperatorNav } from './lib/operatorNav';
 
 // 테스트는 진짜 Supabase 대신 가짜 데이터를 쓴다
 vi.mock('./api/supabase', () => import('./test/fakeSupabase'));
-afterEach(() => { resetFake(); resetTitleInfo(); invalidateSearchIndex(); resetRestrictionForTest(); resetWarningsForTest(); clearProfilePhotoUrls(); });
+afterEach(() => { resetFake(); resetTitleInfo(); invalidateSearchIndex(); resetRestrictionForTest(); resetWarningsForTest(); clearProfilePhotoUrls(); clearMemberPages(); if (typeof window !== 'undefined') { setOperatorNav('admin'); window.localStorage.removeItem(OPERATOR_NAV_KEY); } });

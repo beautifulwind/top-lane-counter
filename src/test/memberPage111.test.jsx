@@ -75,7 +75,7 @@ test('개인 페이지: 20개씩 쪽 번호, 2쪽은 member_page에 다시 묻�
 test('개인 페이지: 없는 id·5개 미만·정지 중·비회원·운영자는 모두 같은 "없는 페이지"', async () => {
   const text = async (path) => {
     start(path);
-    expect(await screen.findByText('문서를 찾을 수 없습니다')).toBeTruthy();
+    expect(await screen.findByText('아직 공개된 페이지가 없습니다')).toBeTruthy();
     const t = main().textContent;
     cleanup();
     return t;

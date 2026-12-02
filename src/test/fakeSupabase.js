@@ -189,6 +189,8 @@ export function resetFake() {
   fakeState.searchCalls = [];
   fakeState.directoryCalls = [];
   fakeState.memberPageCalls = [];
+  fakeState.memberPagesOpenCalls = []; // 084 member_pages_open이 받은 id 목록들
+  fakeState.memberPagesOpenError = null; // 문자열이면 member_pages_open이 그 오류를 돌려줌
   fakeState.noticeQueue = []; // 051 create_notice가 [알림 보내기]를 켜고 올린 공지 id
   fakeState.influencerNextAt = null;
   TABLES.xp_events = [];
@@ -1668,10 +1670,10 @@ function LINK_DOMAINS() {
     ['twitch.tv', '트위치'], ['twitter.com', 'X (트위터 예전 주소)'], ['x.com', 'X'], ['youtu.be', '유튜브 (짧은 주소)'], ['youtube.com', '유튜브'],
   ].map(([domain, label]) => ({ domain, label }));
 }
-const LINK_RPCS = ['my_links', 'set_profile_links', 'set_build_link', 'public_profile', 'member_page', 'build_links',
+const LINK_RPCS = ['my_links', 'set_profile_links', 'set_build_link', 'public_profile', 'member_page', 'member_pages_open', 'build_links',
   'report_link', 'remove_link', 'admin_link_reports', 'dismiss_link_reports', 'admin_add_link_domain', 'admin_remove_link_domain']; // 뒤 6개: 3b
 function linkRpc(name, args) {
-  const reading = ['my_links', 'public_profile', 'member_page', 'build_links', 'admin_link_reports'].includes(name);
+  const reading = ['my_links', 'public_profile', 'member_page', 'member_pages_open', 'build_links', 'admin_link_reports'].includes(name);
   if (!reading) fakeState.rpcCalls.push({ name, args });
   if (fakeState.rpcError && !reading) return { data: null, error: { message: fakeState.rpcError, code: fakeState.rpcErrorCode ?? '42501' } };
   const links = TABLES.ext_links;
@@ -1691,6 +1693,20 @@ function linkRpc(name, args) {
   const nextId = () => 900 + links.length + Math.floor(Math.random() * 1e6);
   const meRow = meNow();
   try {
+    if (name === 'member_pages_open') {
+      // 084: 받은 id 중 개인 페이지가 열린 회원의 id만 (member_page와 같은 기준). 100개 넘으면 오류. 부른 기록은 memberPagesOpenCalls
+      fakeState.memberPagesOpenCalls = [...(fakeState.memberPagesOpenCalls ?? []), args.p_users];
+      if (fakeState.memberPagesOpenError) return { data: null, error: { message: fakeState.memberPagesOpenError, code: '57014' } };
+      if ((args.p_users ?? []).length > 100) return { data: null, error: { message: '한 번에 100명까지만 확인할 수 있습니다.', code: '22023' } };
+      const need = TABLES.xp_rules.find((r) => r.key === 'member_page_min_builds')?.value ?? 5;
+      const open = (id) => {
+        const p = prof(id);
+        if (!p || !p.nickname || p.influencer || p.role === 'admin' || p.is_guest) return false;
+        if (TABLES.user_restrictions.some((r) => r.user_id === p.id && !r.lifted_at && Date.parse(r.ends_at) > Date.now())) return false;
+        return TABLES.builds.filter((b) => b.author_id === p.id && b.status === 'approved' && (b.counter?.status ?? 'approved') === 'approved').length >= need;
+      };
+      return ok([...new Set((args.p_users ?? []).filter((id) => typeof id === 'string'))].filter(open));
+    }
     if (name === 'member_page') {
       // 075: 일반 사용자 개인 페이지. 기준에 안 맞으면 모두 null (장인·운영자·비회원·닉네임 없음·정지 중·공개 빌드 5개 미만·없는 id)
       fakeState.memberPageCalls = [...(fakeState.memberPageCalls ?? []), args];
