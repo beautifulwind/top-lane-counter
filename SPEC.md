@@ -2715,3 +2715,8 @@ RLS 원칙:
 - **유지**: 끄기 설정 우선, 개발 환경·localhost·`*.app.github.dev` 제외, Capacitor 앱 예외, 이벤트 허용 목록.
 - **테스트**: `analytics137.test.jsx` 9개, `analytics135.test.jsx` 3개를 새 순서에 맞게 고침. 전체 123파일 1375개 통과.
 - **남은 것**: push, 앱 다시 빌드. 이미 열려 있는 탭·옛 앱은 옛 방식(즉시 로딩) 그대로다.
+
+### 6-138. 앱 1.4 빌드 준비 — 버전 올리기 (2026-12-02, DB 변경 없음, 커밋만)
+- **바꾼 값**: iOS `MARKETING_VERSION` 1.3 → 1.4.0(Debug·Release 두 줄), Android `versionName` "1.3" → "1.4.0". `public/version.json`은 출시 후에 바꾼다(지금 그대로).
+- **자동으로 정해지는 값(저장소에서 고치지 않음)**: iOS 빌드 번호는 Codemagic이 TestFlight 최신 빌드 번호 + 1(Codemagic 빌드 번호가 더 크면 그것)로 빌드 머신 안에서만 바꾼다. Android `versionCode`는 Codemagic 빌드 번호(저장소 값 3 이하이면 3 + 1)로 빌드 머신 안에서만 바꾼다. 1.3이 versionCode 6으로 올라갔으므로 다음 실행은 7 이상이 된다.
+- **점검**: 두 워크플로 모두 `npm ci → npm run build → npx cap sync <플랫폼>` 순서. 앱의 GA는 운영 빌드(`vite build`, PROD=true)이고 Capacitor에서는 주소(localhost)와 무관하게 허용, 쿠키 대신 기기 번호. 로컬 `npm run build`로 분석 코드·push_open이 번들에 들어가는 것 확인. `appUpdate.test.jsx`의 버전 검사를 1.4.0으로 맞춤(1.4.0 앱도 지금 version.json으로는 배너 없음). 전체 123파일 1375개 통과.

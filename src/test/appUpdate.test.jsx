@@ -125,7 +125,7 @@ test('저장이 안 되는 기기: 이번 실행 동안만 숨기고 오류는 �
   expect(isSnoozed('1.3.0')).toBe(true);
 });
 
-test('version.json: iOS 1.3.0·Android 1.2.0 — 앱 1.3에서는 배너가 뜨지 않고, _headers에 CORS·no-cache가 있다 (6-105)', async () => {
+test('version.json: iOS 1.3.0·Android 1.2.0 — 앱 1.3·1.4.0에서는 배너가 뜨지 않고, _headers에 CORS·no-cache가 있다 (6-105)', async () => {
   const v = JSON.parse(readFileSync('public/version.json', 'utf8'));
   expect(v).toEqual({ ios: '1.3.0', android: '1.2.0' }); // 출시 뒤에만, 출시된 플랫폼만 올린다
   expect(compareVersions(v.android, '1.3')).toBe(-1);
@@ -134,11 +134,15 @@ test('version.json: iOS 1.3.0·Android 1.2.0 — 앱 1.3에서는 배너가 뜨�
   cap.installed = '1.3';
   fetchMock.mockResolvedValueOnce(json(v));
   expect(await checkAppUpdate()).toBeNull();
+  // 6-138: 저장소의 앱 버전은 1.4.0 (version.json은 출시 뒤에 올린다). 1.4.0 앱도 지금 version.json으로는 배너가 뜨지 않는다
+  cap.installed = '1.4.0';
+  fetchMock.mockResolvedValueOnce(json(v));
+  expect(await checkAppUpdate()).toBeNull();
   const gradle = readFileSync('android/app/build.gradle', 'utf8');
-  expect(gradle).toMatch(/versionName "1\.3"/);
-  expect(Number(gradle.match(/versionCode (\d+)/)[1])).toBeGreaterThan(2); // 1.2의 versionCode
+  expect(gradle).toMatch(/versionName "1\.4\.0"/);
+  expect(Number(gradle.match(/versionCode (\d+)/)[1])).toBeGreaterThan(2); // 실제 versionCode는 Codemagic이 정한다
   const pbx = readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8');
-  expect(pbx.match(/MARKETING_VERSION = 1\.3;/g)).toHaveLength(2);
+  expect(pbx.match(/MARKETING_VERSION = 1\.4\.0;/g)).toHaveLength(2);
   const headers = readFileSync('public/_headers', 'utf8');
   const block = headers.split('\n').slice(headers.split('\n').indexOf('/version.json'));
   expect(block.join('\n')).toMatch(/Access-Control-Allow-Origin: \*/);
