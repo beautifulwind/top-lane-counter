@@ -119,8 +119,8 @@ test('진행 안내(달성 전): n/5 · n/10, 내 개인 페이지 링크 없음
   fakeLogin(ME);
   start('/me');
   const box = await progress();
-  expect(box.textContent).toContain('공개 빌드 3/5 — 5개부터 내 개인 페이지가 공개됩니다');
   expect(box.textContent).toContain('공개 빌드 3/10 — 10개를 채우면 칭호 「빌드 설계자」를 받습니다');
+  expect(box.textContent).not.toContain('5개부터 내 개인 페이지가 공개됩니다'); // 6-133: 개인 페이지 줄은 잠금 카드로 바뀜 (memberLock133.test.jsx)
   expect(within(box).queryByRole('link')).toBeNull();
 });
 
@@ -143,7 +143,7 @@ test('진행 안내: 이미 받은 빌드 설계자는 빌드가 줄어도 「�
   start('/me');
   const box = await progress();
   expect(box.textContent).toContain('공개 빌드 10/10 — 달성했습니다');
-  expect(box.textContent).toContain('공개 빌드 2/5');
+  expect(screen.getByRole('progressbar', { name: '개인 페이지 열림까지' }).getAttribute('aria-valuetext')).toBe('2/5'); // 6-133 잠금 카드
 });
 
 test('진행 안내: 활동 제한 중이면 링크 대신 안내', async () => {
