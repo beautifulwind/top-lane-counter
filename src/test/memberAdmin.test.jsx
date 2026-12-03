@@ -1,10 +1,16 @@
 // 042·046: 운영자 회원 관리(/admin/members) — 가입자 수, 닉네임 검색(전체 회원은 검색으로만), 감독관 목록, 신규 가입자(24시간·정렬), 회원 정보 페이지(글·댓글·고친 빌드·처리 이력·지운 글), 탈퇴한 이용자. 감독관·일반 회원·운영자 모드 끈 운영자에게는 안 보인다
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { fakeFetch } from './fakeDdragon';
 import { fakeLogin, fakeState } from './fakeSupabase';
+
+// 운영자 화면은 lazy 조각이라 첫 사용 때 불러오고 변환하는 시간이 길 수 있다(전체 테스트를 병렬로 돌릴 때 findBy 기본 1초를 넘어 가끔 실패, SPEC 6-143).
+// 테스트 시간 밖에서 미리 불러 두면 시간 제한이 화면 그리기에만 쓰인다.
+beforeAll(async () => {
+  await Promise.all([import('../pages/admin/AdminHome'), import('../pages/admin/AdminMembers'), import('../pages/admin/AdminMember')]);
+}, 60000);
 
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(fakeFetch());

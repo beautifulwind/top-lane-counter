@@ -2747,3 +2747,9 @@ RLS 원칙:
 - **GA**: page_title·page_location은 `document.title`이나 canonical을 읽지 않고 경로로 직접 만들므로(6-139) 값이 바뀌지 않는다.
 - **테스트**: `seo142.test.jsx` 8개, `tone.test.js`의 「카운터」 예외 목록에 `seo.js` 추가(검색용 기본 설명 문구).
 - **남은 것**: push·배포, Cloudflare Pages에 `topsinbyeongja.com` 연결, Search Console에 sitemap 제출.
+
+### 6-143. 1.5 패치 1단계(낮은 위험 4개 중 3개) (2026-12-03, 웹 코드만, DB·Edge 변경 없음, 커밋만)
+- **1. 청크 로드 실패 → 1회 자동 새로고침**: 원인 확인 결과 장치는 이미 있었다(2026-11-08, `App.jsx` `lazyPage`: 실패 시 `sessionStorage` `tlc:chunk-reloaded`로 한 번만 `reload()`, 또 실패하면 ErrorBoundary 오류 화면, 성공하면 표시 지움). 다만 **테스트가 없었다**. 동작은 바꾸지 않고 `lazyPage`를 `src/lib/lazyPage.jsx`로 옮겨(App.jsx는 가져다 쓴다) `chunkReload143.test.jsx` 4개로 고정했다: 첫 실패 → 표시 + 새로고침 1번, 이미 새로고침했으면 오류 화면(루프 없음), 성공하면 표시 지움, 저장소를 못 쓰면 새로고침 없이 오류 화면. 앱(Capacitor)은 화면 파일이 앱에 들어 있어 이 실패가 거의 없고, 있어도 같은 코드(`sessionStorage`·`location.reload`)가 웹뷰에서 그대로 돈다. 남은 한계: 새로고침 뒤에도 같은 조각이 없으면(서버가 아직 옛 파일) 오류 화면의 [새로고침]으로 사용자가 다시 시도한다.
+- **2. memberAdmin.test.jsx 불안정**: 원인 = 운영자 화면(AdminHome·AdminMembers·AdminMember)이 lazy 조각이라 **첫 사용 때 불러오고 변환하는 시간이 테스트 안의 `findBy…` 기본 한도 1초를 넘는** 경우(전체 테스트·병렬 실행 때 가끔, 실패할 때마다 다른 테스트가 1.0~1.3초에 실패). `beforeAll`에서 세 화면을 미리 불러 시간 한도가 화면 그리기에만 쓰이게 했다. 8개 동시 실행 × 2번 = 16번 모두 통과(수정 전 약 1/7 실패). 한도 숫자는 올리지 않았다.
+- **4. ⋮ 버튼 16px**: `.more-menu .more-btn { font-size: 16px }`(22px → 16px). 누르는 칸 `--tap-min`(44px)은 그대로. `.more-btn`은 아이템 고르기 [더보기](`BuildFields`, `btn btn-small more-btn`)도 쓰고 있어서 `.more-menu` 안으로 좁혀 [더보기]는 바뀌지 않게 했다(`moreBtnSize143.test.js`).
+- **3. 장인 신청 취소 화면 닉네임 겹침**: 코드만으로는 어느 화면의 어떤 닉네임이 겹치는지 특정하지 못해 **고치지 않고 보류**(확인 요청 중).
