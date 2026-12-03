@@ -2735,3 +2735,15 @@ RLS 원칙:
 
 ### 6-141. 애드센스 소유권 확인 메타 태그 (2026-12-03, 웹 코드만, DB·Edge 변경 없음, 커밋만)
 - `index.html`의 description 바로 아래에 `<meta name="google-adsense-account" content="ca-pub-5980165987555852" />` 한 줄만 추가했다(운영자가 직접 넣은 줄, 들여쓰기만 4칸으로 맞춤). 광고 스크립트(`adsbygoogle.js`)는 넣지 않는다 — 광고 노출은 이 항목 범위 밖. `adsenseMeta.test.js`가 이 줄의 존재와 `adsbygoogle` 부재를 확인한다. 빌드 결과 `dist/index.html`에도 그대로 들어감을 확인했다.
+
+### 6-142. 검색 노출 — robots.txt·sitemap.xml·화면별 제목/설명·canonical (2026-12-03, 웹 코드만, DB·Edge·앱 변경 없음, 커밋만)
+- 새 대표 도메인 `https://topsinbyeongja.com`. 기존 `top-lane-counter.pages.dev`도 그대로 열려 있고 리디렉션은 걸지 않는다(그래서 canonical로 대표 주소를 알린다). 광고 스크립트는 넣지 않는다.
+- **도메인 한 곳**: `src/lib/seo.js`의 `SITE_ORIGIN`. `public/robots.txt`·`sitemap.xml`은 정적 파일이라 같은 값을 적고, `seo142.test.jsx`가 일치를 검사한다. GA 쪽 `ANALYTICS_SITE_ORIGIN`(analytics.js)은 건드리지 않았다.
+- **robots.txt**: 공개 화면 허용, `/admin`·`/me`·`/login`·`/welcome`·`/notifications`·`/following`·`/lists`·`/inquiries`·`/matchup/new` 막음, 끝에 `Sitemap:` 한 줄.
+- **sitemap.xml**: 홈 + `/champion/이름` 173개 = 174개. 회원(`/u/…`)·상대법·빌드 상세는 제외. `npm run sitemap`(`scripts/make-sitemap.mjs`, Data Dragon ko_KR 목록)으로 만들어 커밋한다 — 새 챔피언이 나오면 한 번 다시 돌린다(빌드 때 네트워크에 의존하지 않게 저장소 파일 방식).
+- **정적 파일 응답**: `_redirects`가 없고 Cloudflare Pages는 `dist`에 있는 파일을 SPA 대체보다 먼저 응답하므로 두 파일은 그대로 나간다(`dist/`에 들어감을 확인, 배포 후 실제 주소로 한 번 더 확인할 것).
+- **제목·설명**: 챔피언 화면(`/champion/이름`)만 탭 제목 「가렌 상대법·빌드 - 탑신병자」, 설명 「가렌 상대법·라인전 공략·추천 빌드를 한곳에 모았습니다. …」. 홈과 나머지 화면은 기존 제목·기본 설명(index.html과 같은 문구, 일치 테스트). 상대법 상세 등 다른 화면의 제목은 그대로.
+- **canonical**: `useSeoMeta`(Layout의 `usePageTitle`에서 호출)가 `link rel=canonical`을 `SITE_ORIGIN + 경로`(쿼리·해시·끝의 `/` 없음)로, description 메타를 화면별로 맞춘다. 앱에서도 같은 코드가 돌지만 head 메타만 바뀌어 동작에는 영향이 없다.
+- **GA**: page_title·page_location은 `document.title`이나 canonical을 읽지 않고 경로로 직접 만들므로(6-139) 값이 바뀌지 않는다.
+- **테스트**: `seo142.test.jsx` 8개, `tone.test.js`의 「카운터」 예외 목록에 `seo.js` 추가(검색용 기본 설명 문구).
+- **남은 것**: push·배포, Cloudflare Pages에 `topsinbyeongja.com` 연결, Search Console에 sitemap 제출.

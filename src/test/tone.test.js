@@ -30,10 +30,10 @@ test('화면 코드에 "~해요"체 말끝이 없다', () => {
 });
 
 // 용어 정리 (2026-11): 화면에 보이는 "카운터"는 "상대법"으로 바꿨다. 아래 파일·줄만 예외다.
-//  - 검색용 이름 "탑 카운터" (legal.js · index.html · manifest.json): 검색 키워드라 그대로 둔다.
+//  - 검색용 이름 "탑 카운터" (legal.js · seo.js · index.html · manifest.json): 검색 키워드라 그대로 둔다.
 //  - 승인 제도 화면(꺼짐): 보이지 않아 바꾸지 않았다. 다시 켤 때 함께 정리한다.
 const KEEP_FILES = new Set([
-  'src/lib/legal.js', 'src/lib/pageTitle.js', 'src/lib/format.js', 'src/lib/buildContent.js',
+  'src/lib/legal.js', 'src/lib/seo.js', 'src/lib/pageTitle.js', 'src/lib/format.js', 'src/lib/buildContent.js',
   'src/components/ModeratorAdmin.jsx', 'src/pages/Resubmit.jsx', 'src/pages/admin/AdminProposal.jsx',
   'src/api/proposals.js',
 ]);

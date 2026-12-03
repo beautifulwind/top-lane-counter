@@ -34,6 +34,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest",
+    "sitemap": "node scripts/make-sitemap.mjs",
     "assets": "capacitor-assets generate --ios --android --iconBackgroundColor '#0a0a0a' --iconBackgroundColorDark '#0a0a0a' --splashBackgroundColor '#0a0a0a' --splashBackgroundColorDark '#0a0a0a'"
   },
   "eslintConfig": {
