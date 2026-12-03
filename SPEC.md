@@ -2732,3 +2732,6 @@ RLS 원칙:
 
 ### 6-140. version.json iOS 1.4.0 (2026-12-03, 값만, DB·Edge·코드 변경 없음, 커밋만)
 - iOS 1.4.0이 App Store에 출시되어 `public/version.json`의 `ios`만 1.3.0 → 1.4.0으로 올렸다. `android`는 1.2.0 그대로(Android 1.4는 아직 미출시). 코드(`appUpdate.js`)는 값만 읽으므로 변경 없음. `appUpdate.test.jsx`의 version.json 검사만 새 값에 맞췄다(iOS 1.4.0 앱은 배너 없음, iOS 1.3 앱은 1.4.0 안내). 웹 배포 후 iOS 1.3 이하 앱에 업데이트 배너가 뜬다.
+
+### 6-141. 애드센스 소유권 확인 메타 태그 (2026-12-03, 웹 코드만, DB·Edge 변경 없음, 커밋만)
+- `index.html`의 description 바로 아래에 `<meta name="google-adsense-account" content="ca-pub-5980165987555852" />` 한 줄만 추가했다(운영자가 직접 넣은 줄, 들여쓰기만 4칸으로 맞춤). 광고 스크립트(`adsbygoogle.js`)는 넣지 않는다 — 광고 노출은 이 항목 범위 밖. `adsenseMeta.test.js`가 이 줄의 존재와 `adsbygoogle` 부재를 확인한다. 빌드 결과 `dist/index.html`에도 그대로 들어감을 확인했다.
