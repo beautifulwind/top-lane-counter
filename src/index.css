@@ -378,7 +378,7 @@ kbd {
 .restriction-band-hint { display: block; margin-top: 4px; color: var(--muted); }
 .is-restricted [data-write] { opacity: .45; }
 .restriction-toast {
-  position: fixed; z-index: 60; left: var(--gutter); right: var(--gutter); bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
+  position: fixed; z-index: 60; left: calc(var(--gutter) + env(safe-area-inset-left, 0px)); right: calc(var(--gutter) + env(safe-area-inset-right, 0px)); bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
   max-width: 560px; margin: 0 auto; padding: var(--pad-box) var(--pad-card);
   border: 1px solid var(--warn-line); border-radius: var(--radius); background: var(--paper); color: var(--text);
   font-size: var(--fs-sm); box-shadow: var(--shadow-pop);
