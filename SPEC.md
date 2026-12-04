@@ -2763,3 +2763,9 @@ RLS 원칙:
 
 ### 6-146. version.json Android 1.4.0 (2026-12-04, 값만, DB·Edge·코드 변경 없음, 커밋만·푸시 안 함)
 - Android 1.4.0 출시를 반영해 `public/version.json`의 `android`만 1.2.0 → 1.4.0으로 올렸다(`{"ios":"1.4.0","android":"1.4.0"}`). 코드(`appUpdate.js`)는 값만 읽으므로 변경 없음. `appUpdate.test.jsx`의 version.json 검사를 새 값에 맞췄다(Android 1.3 앱에는 1.4.0 안내, Android·iOS 1.4.0 앱은 배너 없음). 웹 배포 후 Android 1.3 이하 앱에 업데이트 배너가 뜬다.
+
+### 6-145. 1.5 패치 3단계 — 연락처 이메일 통일 점검 (2026-12-04, 웹 코드·테스트만, DB·Edge 변경 없음, 커밋만·푸시 안 함)
+- **목표**: 이용자에게 보이는 연락처 이메일을 `contact@topsinbyeongja.com`으로 통일.
+- **점검 결과**: 코드 전체(src·index.html·public·supabase/functions)에서 이메일·mailto·문의/연락/신고 안내를 찾았다. **이용자 화면에 보이는 문의 이메일은 `LEGAL.contactEmail`(`legal.js:5`, 옛 주소) 하나뿐이고, 그것을 쓰는 곳은 모두 개인정보처리방침·이용약관 본문**이다(Terms.jsx 231·273행, Privacy.jsx 466·487·520행의 `{email}`). 방침·약관은 광고 개정 때 따로 바꾸기로 해 **건드리지 않았다**. 그 밖의 문의 안내(문의하기 화면·로그인 안내·약관의 [문의하기] 링크 등)는 이메일이 아니라 사이트 안 `/inquiries` 링크라 바꿀 것이 없다. 오픈채팅·인스타 DM 같은 다른 연락 수단은 없다(인스타·유튜브는 장인 링크 종류일 뿐). `InfluencerApply.jsx:191`의 `email`은 신청자의 공식 이메일이라 연락처가 아니다. 운영 쪽(SPEC 883행 SQL의 운영자 계정, web-push의 VAPID 안내 주석, 테스트용 `x@x.com`)은 그대로.
+- **바꾼 것**: 새 상수 `src/lib/contact.js`의 `CONTACT_EMAIL`(= `contact@topsinbyeongja.com`, 이용자 화면용 단일 출처, 지금 쓰는 곳 없음. 대표 도메인은 seo.js 한 곳 규칙(6-142 테스트)이라 `SITE_ORIGIN`에서 만든다)과 테스트 `contact145.test.js` 4개: 상수 값, 소스에 이메일 주소가 legal.js·contact.js 밖에 없음, 옛 주소는 legal.js에만 남음, mailto는 LegalFill에서만. 화면·문구 변경 없음, `tone.test.js` 영향 없음.
+- **나중에 바꿀 위치(광고 개정)**: `src/lib/legal.js:5`의 `contactEmail`을 `CONTACT_EMAIL`로 맞추면 Terms.jsx 273행(+231행), Privacy.jsx 466·487·520행이 한꺼번에 바뀐다. 바꾸면 `contact145.test.js`의 "옛 주소는 legal.js에만" 검사를 새 정책에 맞게 고칠 것.
