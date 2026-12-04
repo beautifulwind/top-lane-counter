@@ -1,7 +1,12 @@
 import { classifyError, trackEvent, useTrackOnce } from '../lib/analytics';
 import { offerPushNudge } from '../lib/pushNudge';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../lib/auth';
+import { WRITE_GATE_ENABLED } from '../lib/features';
+import { clearDraft, fitDraft, readDraft, saveDraft } from '../lib/writeDraft';
+import { authState } from '../lib/writeGate';
+import { isInAppBrowser } from '../lib/inAppBrowser';
 import { sameWikiBuild, wikiBuildProblem, wikiBuildToForm } from '../lib/wikiBuild';
 import WikiBuildFields from './WikiBuildFields';
 import DifficultyField from './Difficulty';
@@ -18,14 +23,27 @@ import { cleanDifficulty, sameDifficulty } from '../lib/difficulty';
  *   빌드 등록·수정 함수의 인자에는 넣지 않고, 화면이 저장 뒤 set_build_difficulty를 따로 부른다. initialDifficulty = 지금 저장된 값(수정).
  *   onSubmit(value, difficulty, { contentChanged, difficultyChanged })
  *   수정 화면(unchangedFrom)에서 내용은 같고 별점만 바뀐 경우도 보낼 수 있다 (contentChanged = false → 화면이 수정 함수를 부르지 않는다)
+ * 6-153 draftScope (새 빌드·새 상대법만): WRITE_GATE_ENABLED가 켜졌을 때 로그인 전에 [등록]을 누르면 내용을 이 기기에 남기고 로그인으로 보낸다.
+ *   로그인을 마치고 같은 화면(gaForm + draftScope)에 오면 채워 두고 안내한다. 자동으로 등록하지 않는다. 등록에 성공하면 지운다.
+ *   스위치가 꺼져 있으면 아무것도 남기거나 채우지 않는다 (이 화면은 로그인한 사람만 연다).
  */
 export default function WikiBuildForm({
   game, initial, author, onSubmit, submitLabel, busyLabel = '등록하는 중…', cancelTo, unchangedFrom = null,
   copyFrom = null, errorExtra = null, before = null, champion = null, withDifficulty = false, initialDifficulty = null, gaForm = 'build', gaChampion,
+  draftScope = null,
 }) {
-  useTrackOnce('build_start', { form: gaForm, champion: gaChampion }); // 6-136: 작성 화면을 열었다는 사실만 (내용은 안 보냄)
-  const [value, setValue] = useState(initial);
-  const [difficulty, setDifficulty] = useState(cleanDifficulty(initialDifficulty));
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const gate = WRITE_GATE_ENABLED && !!draftScope;
+  const signedOut = gate && auth.status === 'signedOut';
+  // 6-153: 로그인 전에 남긴 같은 화면의 내용 (처음 그릴 때 한 번만 읽는다)
+  const [restored, setRestored] = useState(() => (gate && auth.status === 'signedIn' ? readDraft(gaForm, draftScope) : null));
+  useTrackOnce('build_start', { form: gaForm, champion: gaChampion, auth_state: authState(auth) }); // 6-136: 작성 화면을 열었다는 사실만 (내용은 안 보냄), 6-153: 로그인 상태
+  useTrackOnce('draft_restore', { form: gaForm, result: 'restored' }, !!restored);
+  // 남은 값은 빈 양식 모양에 맞춰 채운다 (writeDraft.fitDraft) — 예전 모양으로 남은 값 때문에 화면이 깨지지 않게
+  const [value, setValue] = useState(restored ? fitDraft(initial, restored.value) : initial);
+  const [difficulty, setDifficulty] = useState(cleanDifficulty(restored ? restored.difficulty : initialDifficulty));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -43,10 +61,18 @@ export default function WikiBuildForm({
       setError({ message: problem });
       return;
     }
+    if (signedOut) {
+      // 6-153: 등록은 로그인한 사람만 (DB도 막는다). 쓴 내용을 남기고 로그인으로 — 돌아오면 이 화면이 채워 둔다
+      saveDraft(gaForm, draftScope, { value, difficulty: withDifficulty ? difficulty : null });
+      trackEvent('write_login_prompt', { form: gaForm });
+      navigate('/login', { state: { from: `${location.pathname}${location.search}`, draft: true } });
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       await onSubmit(value, withDifficulty ? difficulty : null, { contentChanged, difficultyChanged });
+      if (gate) clearDraft(); // 6-153: 등록했으면 남긴 내용은 지운다
       trackEvent('build_submit', { form: gaForm, champion: gaChampion });
       if (gaForm.startsWith('new_')) offerPushNudge('build'); // 6-151: 새 빌드·새 상대법을 등록한 직후 (수정은 제외)
     } catch (err) {
@@ -54,6 +80,15 @@ export default function WikiBuildForm({
       setError(err);
       setBusy(false);
     }
+  };
+
+  const discard = () => {
+    clearDraft();
+    setRestored(null);
+    setValue(initial);
+    setDifficulty(cleanDifficulty(initialDifficulty));
+    setError(null);
+    trackEvent('draft_restore', { form: gaForm, result: 'discarded' });
   };
 
   const copy = () => {
@@ -64,6 +99,12 @@ export default function WikiBuildForm({
   return (
     <form className="doc-form wiki-build-form" onSubmit={submit} noValidate>
       {before}
+      {restored && (
+        <div className="notice draft-restored" role="status">
+          <p>로그인 전에 쓰던 내용을 채웠습니다. 확인하고 다시 [{submitLabel}]을 눌러 주세요.</p>
+          <button type="button" className="btn btn-small" onClick={discard}>지우고 새로 쓰기</button>
+        </div>
+      )}
       {copyFrom && (
         <div className="copy-build">
           <button type="button" className="btn" onClick={copy}>지금 빌드 내용 가져오기</button>
@@ -84,10 +125,16 @@ export default function WikiBuildForm({
         </div>
       )}
       <div className="actions">
-        <button type="submit" className="btn btn-primary" data-write disabled={busy}>{busy ? busyLabel : submitLabel}</button>
+        <button type="submit" className="btn btn-primary" data-write disabled={busy}>{busy ? busyLabel : signedOut ? `로그인하고 ${submitLabel}` : submitLabel}</button>
         {cancelTo && <Link to={cancelTo} className="btn">취소</Link>}
       </div>
       <p className="hint">등록·수정하면 바로 모두에게 보입니다.</p>
+      {signedOut && (
+        <p className="hint write-gate-hint" role="note">
+          등록할 때 로그인합니다. 쓴 내용은 이 기기에 남겨 두고, 로그인하면 이 화면에서 이어서 등록할 수 있습니다.
+          {isInAppBrowser() && ' 앱 안 브라우저에서는 구글 로그인이 안 될 수 있으니 카카오·비회원으로 시작해 주세요.'}
+        </p>
+      )}
     </form>
   );
 }

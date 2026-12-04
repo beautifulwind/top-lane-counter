@@ -286,7 +286,7 @@ export function reportPageView({ pathname, known, operator }) {
 export const GA_EVENTS = {
   champion_select: ['champion', 'click_source'],
   matchup_open: ['champion', 'counter', 'click_source'],
-  build_start: ['form', 'champion', 'screen'],
+  build_start: ['form', 'champion', 'screen', 'auth_state'], // 6-153: auth_state = signed_out·guest·member
   build_submit: ['form', 'champion', 'screen'],
   build_submit_fail: ['form', 'reason', 'champion', 'screen'],
   search_use: ['screen', 'query_length', 'result_count'],
@@ -294,7 +294,7 @@ export const GA_EVENTS = {
   pagination: ['screen', 'page_number'],
   follow: ['target_type', 'screen'],
   unfollow: ['target_type', 'screen'],
-  login_start: ['method', 'screen'],
+  login_start: ['method', 'screen', 'in_app'], // 6-153: in_app = 앱 안 브라우저(인스타 등)에서 눌렀나
   login_complete: ['method'],
   sign_up: ['method'], // 6-147: 처음 가입한 로그인에서만 (login_complete와 함께)
   logout: ['screen'],
@@ -309,7 +309,7 @@ export const GA_EVENTS = {
   load_error_view: ['screen'],
   api_error: ['screen', 'error_kind'],
   slow_load: ['screen', 'bucket'],
-  login_wall_view: ['screen'],
+  login_wall_view: ['screen', 'in_app'],
   empty_result_view: ['screen', 'kind'],
   push_open: ['kind', 'channel'],
   build_vote: ['vote', 'screen'],
@@ -322,6 +322,8 @@ export const GA_EVENTS = {
   my_champion_add: ['champion', 'screen'],
   my_champion_remove: ['champion', 'screen'],
   contact_submit: ['kind', 'screen'],
+  write_login_prompt: ['form', 'screen'], // 6-153: 로그인 전에 쓰다가 [등록]을 눌러 로그인으로 보냈다 (스위치가 켜졌을 때만)
+  draft_restore: ['form', 'result', 'screen'], // 6-153: 로그인 뒤 쓰던 내용 — result = restored(채움)·discarded([지우고 새로 쓰기])
 };
 /** champion을 따로 안 주면 지금 화면 경로(/champion/<이름>/…)에서 뽑는 이벤트 */
 const CHAMPION_FROM_PATH = new Set(['build_start', 'build_submit', 'build_submit_fail', 'build_open']);

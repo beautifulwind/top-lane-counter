@@ -9,7 +9,7 @@ import { DIFFICULTY_SAVE_FAILED } from '../lib/difficulty';
 import { buildLabel, emptyWikiBuild } from '../lib/wikiBuild';
 import { matchupTitle } from '../lib/josa';
 import { ErrorBox, Loading } from '../components/Status';
-import { RequireLogin } from '../components/RequireOperator';
+import { RequireLoginToSave } from '../components/RequireOperator';
 import WikiBuildForm from '../components/WikiBuildForm';
 import NotFound from './NotFound';
 
@@ -17,12 +17,13 @@ import NotFound from './NotFound';
  * 새 빌드: /champion/:targetId/counter/:counterId/build/new[?from=빌드 id]
  * 빈 칸에서 시작한다. from(보던 빌드·내 빌드)이 있으면 [지금 빌드 내용 가져오기]로 그 내용을 채울 수 있다.
  * 등록하면 바로 공개되고, 그 빌드를 고른 상대법 화면으로 간다. 비회원도 등록할 수 있다.
+ * 6-153: WRITE_GATE_ENABLED가 켜지면 로그인 전에도 열리고, [빌드 등록]을 누를 때 로그인한다 (쓴 내용은 draftScope로 남겼다가 채운다).
  */
 export default function BuildNew() {
   return (
-    <RequireLogin>
+    <RequireLoginToSave>
       <BuildNewForm />
-    </RequireLogin>
+    </RequireLoginToSave>
   );
 }
 
@@ -32,6 +33,7 @@ function BuildNewForm() {
   const fromId = Number(search.get('from')) || null;
   const auth = useAuth();
   const navigate = useNavigate();
+  const userId = auth.user?.id ?? null; // 6-153: 스위치가 켜지면 로그인 전에도 이 화면이 열린다
   const { data, error, loading, retry } = useAsync(async () => {
     const [champs, matchup, game] = await Promise.all([getChampionMap(), getMatchup(targetId, counterId), getBuildGame()]);
     const builds = matchup ? await getBuilds(matchup.counter.id) : [];
@@ -39,13 +41,13 @@ function BuildNewForm() {
     if (fromId) {
       const i = builds.findIndex((b) => b.id === fromId);
       if (i >= 0) from = { build: builds[i], label: `"${buildLabel(builds[i], i)}"` };
-      else {
-        const mine = await getMyBuild(auth.user.id, fromId);
+      else if (userId) {
+        const mine = await getMyBuild(userId, fromId);
         if (mine && mine.counter_id === matchup?.counter.id) from = { build: mine, label: '내 빌드' };
       }
     }
     return { champs, matchup, game, builds, from };
-  }, [targetId, counterId, fromId, auth.user.id]);
+  }, [targetId, counterId, fromId, userId]);
 
   if (loading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={retry} />;
@@ -73,6 +75,7 @@ function BuildNewForm() {
         copyFrom={data.from}
         withDifficulty
         gaForm="new_build"
+        draftScope={`${target.id}/${counter.id}`}
         submitLabel="빌드 등록"
         cancelTo={data.from?.build.status === 'approved' ? `${path}?build=${data.from.build.id}` : path}
         onSubmit={async (v, difficulty) => {

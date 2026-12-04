@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { WRITE_GATE_ENABLED } from '../lib/features';
 import { getChampionMap } from '../api/ddragon';
 import { COUNTER_PAGE_SIZE, getCountersFor, getCountersPage, pageCounters } from '../api/content';
 import { rankChampions, tokenize } from '../lib/championSearch';
@@ -165,15 +166,15 @@ export default function Champion() {
             <p>
               {josa(target.name, '을/를')} 이기는 챔피언과 공략을 등록해 주세요. 등록하면 바로 공개됩니다.
             </p>
-            {signedIn ? (
+            {signedIn || WRITE_GATE_ENABLED ? ( // 6-153: 스위치가 켜지면 로그인 전에도 바로 쓰기 화면으로 (로그인은 등록할 때)
               <div className="actions">
-                <Link to={`/matchup/new?target=${id}`} className="btn btn-primary" data-write>+ 상대법 등록</Link>
+                <Link to={`/matchup/new?target=${id}`} className="btn btn-primary" data-write data-ga-click="cta_click" data-ga-cta="champion_new_matchup">+ 상대법 등록</Link>
               </div>
             ) : (
               <>
                 <p className="hint">상대법을 등록하려면 로그인해 주세요.</p>
                 <div className="actions">
-                  <Link to="/login" state={{ from: `/matchup/new?target=${id}` }} className="btn btn-primary">로그인하고 상대법 등록</Link>
+                  <Link to="/login" state={{ from: `/matchup/new?target=${id}` }} className="btn btn-primary" data-ga-click="cta_click" data-ga-cta="champion_new_matchup">로그인하고 상대법 등록</Link>
                 </div>
               </>
             )}
@@ -239,7 +240,7 @@ export default function Champion() {
         <Pagination page={page} pages={pages} go={go} />
 
         <div className="actions">
-          {!empty && <Link to={`/matchup/new?target=${id}`} className="btn" data-write>+ 상대법 등록</Link>}
+          {!empty && <Link to={`/matchup/new?target=${id}`} className="btn" data-write data-ga-click="cta_click" data-ga-cta="champion_new_matchup">+ 상대법 등록</Link>}
           {isOperator && <Link to={`/admin/order/${id}`} className="btn btn-op">순서 변경</Link>}
         </div>
       </section>

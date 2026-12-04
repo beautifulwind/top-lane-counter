@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { COMMENT_MAX, beginEdit } from '../api/board';
 import { canEditNow, fmtTime, useNow } from '../lib/editWindow';
@@ -13,6 +13,7 @@ import GuestHint from './GuestHint';
 import { offerPushNudge } from '../lib/pushNudge';
 import SectionHead from './SectionHead';
 import { MessageIcon } from './Icons';
+import { commentReturnPath } from '../lib/writeGate';
 
 /** 부모 댓글이 지워졌거나(숨겨져) 안 보일 때 그 자리에 남기는 문구 (058) */
 export const DELETED_COMMENT = '삭제된 댓글입니다.';
@@ -60,8 +61,20 @@ export default function CommentThread({
   ops, parentId, comments, auth, open, closedHint, live, rules, mediaRules = DEFAULT_MEDIA_RULES, num, onDone, onReload,
   heading = true, idPrefix = 'comment', sectionId = 'comments', label = '댓글',
 }) {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const navigate = useNavigate();
   const now = useNow();
+  // 6-153 (B): 로그인·닉네임 정하기에서 돌아올 주소 = 지금 주소 + 쿼리(보던 빌드 ?build= 등) + focus=이 댓글 칸
+  const returnPath = commentReturnPath(pathname, location.search, sectionId);
+  const focus = new URLSearchParams(location.search).get('focus');
+  useEffect(() => {
+    if (focus !== sectionId) return;
+    document.getElementById(sectionId)?.scrollIntoView?.({ block: 'start' });
+    const q = new URLSearchParams(location.search);
+    q.delete('focus'); // 한 번 옮긴 뒤 주소에서 뺀다 (새로고침·공유 때 다시 옮기지 않게). 화면 안내(state)는 그대로
+    navigate({ pathname, search: q.toString() ? `?${q}` : '', hash: location.hash }, { replace: true, state: location.state });
+  }, [focus, sectionId]); // eslint-disable-line react-hooks/exhaustive-deps
   // 061: 내가 차단한 사람의 댓글·답글은 빼고 그린다 (답글이 남은 부모 자리는 "차단한 사용자의 댓글입니다.")
   const blockedIds = new Set(comments.filter((c) => isBlocked(auth, c.author_id)).map((c) => c.id));
   const shownComments = blockedIds.size > 0 ? comments.filter((c) => !blockedIds.has(c.id)) : comments;
@@ -95,11 +108,11 @@ export default function CommentThread({
         <GuestHint what="댓글을 달" />
       ) : auth.status === 'signedIn' ? (
         <p className="hint">
-          <Link to="/welcome" state={{ from: pathname }}>닉네임을 정하면</Link> 댓글을 달 수 있습니다.
+          <Link to="/welcome" state={{ from: returnPath }}>닉네임을 정하면</Link> 댓글을 달 수 있습니다.
         </p>
       ) : (
         <p className="hint">
-          <Link to="/login" state={{ from: pathname }}>로그인</Link>하면 댓글을 달 수 있습니다.
+          <Link to="/login" state={{ from: returnPath }}>로그인</Link>하면 댓글을 달 수 있습니다.
         </p>
       ))}
     </section>

@@ -220,7 +220,7 @@ export default function Matchup() {
           <>
             <p className="empty">공개된 빌드가 없습니다.</p>
             <div className="actions">
-              <Link to={`${path}/build/new`} className="btn btn-primary" data-write>+ 새 빌드</Link>
+              <Link to={`${path}/build/new`} className="btn btn-primary" data-write data-ga-click="cta_click" data-ga-cta="matchup_new_build">+ 새 빌드</Link>
             </div>
           </>
         ) : (
@@ -409,7 +409,7 @@ function BuildTabs({ builds, selected, onSelect, newTo }) {
           더보기<span className="sr-only"> (빌드 {builds.length}개 전체에서 고르기)</span>
         </button>
       )}
-      <Link to={newTo} className="btn btn-small new-build" data-write>+ 새 빌드</Link>
+      <Link to={newTo} className="btn btn-small new-build" data-write data-ga-click="cta_click" data-ga-cta="matchup_new_build">+ 새 빌드</Link>
       {picking && <BuildPicker builds={builds} selectedId={selected.id} onPick={pick} onClose={close} />}
     </div>
   );

@@ -1,5 +1,7 @@
 // SPEC 6-148: 광고 전후 개선 — 앱 안 브라우저 구글 로그인 안내(처음부터 표시), Turnstile 오류 안내, slow_load 화면 고정, /builds 소개·[빌드 쓰기](cta_click)
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+// 6-153: 로그인 전 쓰기 화면은 스위치(WRITE_GATE_ENABLED)가 꺼진 동작으로 고정해 검사한다 — 켜진 동작은 writeGate153on.test.jsx
+vi.mock('../lib/features', async (importOriginal) => ({ ...(await importOriginal()), WRITE_GATE_ENABLED: false }));
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from '../App';

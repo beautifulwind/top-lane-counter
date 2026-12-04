@@ -12,6 +12,8 @@ import StoreLinks from '../components/StoreLinks';
 import { useTrackOnce } from '../lib/analytics';
 import { ShieldIcon, UserIcon } from '../components/Icons';
 import { IN_APP_GOOGLE_NOTICE, isInAppBrowser } from '../lib/inAppBrowser';
+import { loginReturnHint } from '../lib/writeGate';
+import { WRITE_GATE_ENABLED } from '../lib/features';
 
 export default function Login() {
   const auth = useAuth();
@@ -24,7 +26,8 @@ export default function Login() {
   const [choosing, setChoosing] = useState(null); // 비회원이 고른 구글·카카오 → 선택 창
   const inApp = isInAppBrowser(); // 6-148: 앱 안 브라우저(우리 앱 제외)면 구글 버튼 위에 안내를 처음부터 보여 준다
   const guest = isGuest(auth);
-  useTrackOnce('login_wall_view', { screen: typeof location.state?.from === 'string' ? location.state.from : undefined }, !!location.state?.from && auth.status === 'signedOut'); // 6-136: 로그인이 필요해서 보낸 화면(경로만)
+  useTrackOnce('login_wall_view', { screen: typeof location.state?.from === 'string' ? location.state.from : undefined, in_app: inApp }, !!location.state?.from && auth.status === 'signedOut'); // 6-136: 로그인이 필요해서 보낸 화면(경로만), 6-153: 앱 안 브라우저인지
+  const returnHint = loginReturnHint(location.state?.from, { draft: location.state?.draft === true, gateOn: WRITE_GATE_ENABLED }); // 6-153 (D): 표시만
 
   if (auth.status === 'loading') return <Loading />;
   // 이미 로그인했으면 원래 페이지로 (닉네임이 없으면 Layout이 /welcome으로 보낸다). 비회원은 여기서 구글·카카오를 연결할 수 있다
@@ -59,6 +62,7 @@ export default function Login() {
         ) : (
           <p className="notice login-join">처음이면 자동으로 가입됩니다. 따로 회원가입할 필요 없습니다.</p>
         )}
+        {returnHint && <p className="hint login-return" role="note">{returnHint}</p>}
         {inApp && <p className="notice in-app-notice" role="note">{IN_APP_GOOGLE_NOTICE}</p>}
         <div className="login-buttons">
           {loginProviders().map(([provider, name]) => (
@@ -67,7 +71,7 @@ export default function Login() {
               type="button"
               className={`btn login-btn ${provider}`}
               onClick={() => start(provider)}
-              data-ga-click="login_start" data-ga-method={provider}
+              data-ga-click="login_start" data-ga-method={provider} data-ga-in-app={String(inApp)}
               disabled={busy !== null}
             >
               {provider === 'kakao' && <KakaoSymbol />}
@@ -80,7 +84,7 @@ export default function Login() {
               type="button"
               className="btn login-btn guest"
               onClick={() => setGuestOpen(true)}
-              data-ga-click="login_start" data-ga-method="guest"
+              data-ga-click="login_start" data-ga-method="guest" data-ga-in-app={String(inApp)}
               disabled={busy !== null}
               aria-expanded={guestOpen}
             >

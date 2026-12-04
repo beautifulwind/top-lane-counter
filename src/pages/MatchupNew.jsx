@@ -11,7 +11,7 @@ import { matchupTitle } from '../lib/josa';
 import { DIFFICULTY_SAVE_FAILED } from '../lib/difficulty';
 import { useAsync } from '../lib/useAsync';
 import { ErrorBox, Loading } from '../components/Status';
-import { RequireLogin } from '../components/RequireOperator';
+import { RequireLoginToSave } from '../components/RequireOperator';
 import WikiBuildForm from '../components/WikiBuildForm';
 import SectionHead from '../components/SectionHead';
 import { CrosshairIcon, SearchIcon, SwordsIcon } from '../components/Icons';
@@ -19,14 +19,14 @@ import { CrosshairIcon, SearchIcon, SwordsIcon } from '../components/Icons';
 /**
  * 새 상대법 등록: /matchup/new[?target=상대 챔피언&mine=플레이할 챔피언]
  * 상대 챔피언과 플레이할 챔피언을 둘 다 고르고, 첫 빌드(공략 한 벌)를 쓴다. 등록하면 바로 공개된다 (승인 없음, 038).
- * 비회원도 등록할 수 있다.
+ * 비회원도 등록할 수 있다. 6-153: WRITE_GATE_ENABLED가 켜지면 로그인 전에도 열리고, [상대법 등록]을 누를 때 로그인한다.
  * ?from=내 제안 id: 승인 제도 때 거절된 새 카운터 제안의 [다시 쓰기] — 그 글·빌드를 채워 둔다 (원래 제안은 그대로)
  */
 export default function MatchupNew() {
   return (
-    <RequireLogin>
+    <RequireLoginToSave>
       <MatchupNewForm />
-    </RequireLogin>
+    </RequireLoginToSave>
   );
 }
 
@@ -37,13 +37,14 @@ function MatchupNewForm() {
   const targetId = params.get('target');
   const mineId = params.get('mine');
   const fromId = Number(params.get('from')) || null;
+  const userId = auth.user?.id ?? null; // 6-153: 스위치가 켜지면 로그인 전에도 이 화면이 열린다
   const { data, error, loading, retry } = useAsync(async () => {
     const [list, game, mineProposal] = await Promise.all([
-      freshGameData().then(getChampions), getBuildGame(), fromId ? getMyProposal(auth.user.id, fromId) : null,
+      freshGameData().then(getChampions), getBuildGame(), fromId && userId ? getMyProposal(userId, fromId) : null,
     ]);
     const from = mineProposal?.type === 'new_counter' ? mineProposal : null;
     return { list, game, from, byId: Object.fromEntries(list.map((c) => [c.id, c])) };
-  }, [fromId, auth.user.id]);
+  }, [fromId, userId]);
   // 상대 챔피언을 고르면 이미 있는 상대법을 불러와 플레이할 챔피언 목록에 "(등록됨)"으로 표시
   const existing = useAsync(
     async () => (targetId ? new Set((await getCountersFor(targetId)).map((c) => c.counter_champion)) : new Set()),
@@ -130,6 +131,7 @@ function MatchupNewForm() {
             author={auth.profile}
             withDifficulty
             gaForm="new_matchup"
+            draftScope={`${target.id}/${mine.id}`}
             gaChampion={target.id}
             submitLabel="상대법 등록"
             cancelTo={`/champion/${target.id}`}

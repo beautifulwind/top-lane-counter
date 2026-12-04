@@ -1,6 +1,7 @@
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { Loading } from './Status';
+import { WRITE_GATE_ENABLED } from '../lib/features';
 
 /** 운영자 화면 입구. 화면만 가리는 것이고, 실제 권한은 DB(운영자 전용 함수·RLS)가 막는다. */
 export default function RequireOperator({ children }) {
@@ -40,5 +41,18 @@ export function RequireLogin({ children }) {
   if (auth.status === 'loading') return <Loading />;
   if (auth.status === 'signedOut') return <Navigate to="/login" replace state={{ from: pathname + search }} />;
   if (auth.profile === undefined) return <Loading />;
+  return children;
+}
+
+/**
+ * 6-153 새 빌드·새 상대법 화면 입구. 스위치(WRITE_GATE_ENABLED)가 꺼져 있으면 RequireLogin과 똑같다.
+ * 켜져 있으면 로그인하지 않아도 화면을 보여 준다 — 로그인은 [등록]을 누를 때 요구한다(WikiBuildForm). 등록 권한은 DB가 막는다.
+ * 로그인한 사람은 프로필을 받을 때까지 기다린다(닉네임이 없으면 Layout이 먼저 /welcome으로 보낸다 — 지금과 같다).
+ */
+export function RequireLoginToSave({ children }) {
+  const auth = useAuth();
+  if (!WRITE_GATE_ENABLED) return <RequireLogin>{children}</RequireLogin>;
+  if (auth.status === 'loading') return <Loading />;
+  if (auth.status === 'signedIn' && auth.profile === undefined) return <Loading />;
   return children;
 }

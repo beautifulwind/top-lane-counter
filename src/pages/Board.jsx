@@ -50,7 +50,7 @@ export default function Board() {
       <div className="board-head">
         <h1 className="doc-title page-title"><MessageIcon size={26} className="title-icon" /> 탑신병자 커뮤니티</h1>
         {auth.status === 'signedIn' ? (
-          <Link to="/board/new" className="btn btn-primary" data-write><PencilIcon size={16} /> 글쓰기</Link>
+          <Link to="/board/new" className="btn btn-primary" data-write data-ga-click="cta_click" data-ga-cta="board_write"><PencilIcon size={16} /> 글쓰기</Link>
         ) : (
           <Link to="/login" state={{ from: '/board/new' }} className="btn">로그인하고 글쓰기</Link>
         )}

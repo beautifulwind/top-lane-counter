@@ -1,5 +1,7 @@
 // 카운터가 하나도 없는 챔피언 페이지: 초대 문구 + [+ 상대법 등록] (로그인 전에는 로그인 안내)
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+// 6-153: 로그인 전 쓰기 화면은 스위치(WRITE_GATE_ENABLED)가 꺼진 동작으로 고정해 검사한다 — 켜진 동작은 writeGate153on.test.jsx
+vi.mock('../lib/features', async (importOriginal) => ({ ...(await importOriginal()), WRITE_GATE_ENABLED: false }));
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
