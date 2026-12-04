@@ -11,6 +11,7 @@ import GuestLinkDialog from '../components/GuestLinkDialog';
 import StoreLinks from '../components/StoreLinks';
 import { useTrackOnce } from '../lib/analytics';
 import { ShieldIcon, UserIcon } from '../components/Icons';
+import { IN_APP_GOOGLE_NOTICE, isInAppBrowser } from '../lib/inAppBrowser';
 
 export default function Login() {
   const auth = useAuth();
@@ -21,6 +22,7 @@ export default function Login() {
   const [error, setError] = useState(null);
   const [guestOpen, setGuestOpen] = useState(false); // [비회원으로 시작하기] 안내 칸
   const [choosing, setChoosing] = useState(null); // 비회원이 고른 구글·카카오 → 선택 창
+  const [inAppNotice, setInAppNotice] = useState(false); // 6-148: 앱 안 브라우저에서 구글을 눌렀다
   const guest = isGuest(auth);
   useTrackOnce('login_wall_view', { screen: typeof location.state?.from === 'string' ? location.state.from : undefined }, !!location.state?.from && auth.status === 'signedOut'); // 6-136: 로그인이 필요해서 보낸 화면(경로만)
 
@@ -29,6 +31,7 @@ export default function Login() {
   if (auth.status === 'signedIn' && !guest && busy !== 'guest') return <Navigate to={from} replace />;
 
   const start = async (provider) => {
+    if (provider === 'google' && isInAppBrowser()) setInAppNotice(true); // 6-148: 안내만 더 띄우고 로그인은 그대로 진행한다
     if (guest) {
       setChoosing(provider);
       return;
@@ -85,6 +88,7 @@ export default function Login() {
             </button>
           )}
         </div>
+        {inAppNotice && <p className="notice" role="alert">{IN_APP_GOOGLE_NOTICE}</p>}
         <StoreLinks size="sm" />
         {choosing && <GuestLinkDialog provider={choosing} returnTo={from} onClose={() => setChoosing(null)} />}
         {guestOpen && !guest && (
@@ -141,7 +145,7 @@ function GuestStart({ busy, onStart, onCancel }) {
     <section className="guest-start" aria-label="비회원으로 시작" onKeyDown={(e) => e.key === 'Escape' && !busy && onCancel()}>
       <p className="warn">{guestNotice('web')}</p>
       <p className="hint">비회원은 읽기·탑신병자 커뮤니티 글·문서 댓글·제안을 할 수 있습니다. 탑신병자 커뮤니티 댓글·답글, 문서 댓글의 답글, 추천·비추천·신고는 구글·카카오를 연결한 뒤에 됩니다.</p>
-      <Captcha ref={captcha} onToken={setToken} onError={setCaptchaError} />
+      <Captcha ref={captcha} onToken={(t) => { setToken(t); if (t) setCaptchaError(null); }} onError={setCaptchaError} />
       {captchaError && <p className="form-error" role="alert">{captchaError}</p>}
       <div className="row-actions">
         <button type="button" className="btn btn-primary" onClick={go} disabled={busy || (needCaptcha && !token)}>

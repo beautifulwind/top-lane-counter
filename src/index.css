@@ -1641,6 +1641,8 @@ ul.build-cards > li.build-card.is-influencer { border-left-color: var(--brand); 
 .sort-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--gap-md); }
 .sort-chips .btn { min-height: 44px; }
 .sort-chips .btn.on { border-color: var(--brand); background: var(--soft); color: var(--brand-dark); font-weight: 800; }
+.builds-intro { margin: 0 0 var(--gap-md); }
+.builds-intro .lead { margin: 0 0 var(--gap-sm); }
 /* 빌드 작성자 닉네임 공용 칸 (6-97): 사진·별점 칸은 줄지 않고, 닉네임만 줄을 바꾼다 (380px) */
 .build-author-name { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; vertical-align: middle; }
 .build-author-name > .user-name { min-width: 0; overflow-wrap: anywhere; }

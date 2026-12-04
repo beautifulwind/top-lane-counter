@@ -3,6 +3,9 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let loading = null;
 
+/** 위젯이 오류·시간 초과일 때 보이는 안내 (6-148) */
+export const CAPTCHA_FAILED = '확인에 실패했습니다. 새로고침하거나 잠시 후 다시 시도해 주세요.';
+
 function loadTurnstile() {
   if (window.turnstile) return Promise.resolve(window.turnstile);
   if (!loading) {
@@ -50,8 +53,8 @@ const Captcha = forwardRef(function Captcha({ onToken, onError }, ref) {
         theme: 'dark', // 사이트가 다크 테마 하나라서
         callback: (token) => onToken(token),
         'expired-callback': () => onToken(null),
-        'timeout-callback': () => onToken(null),
-        'error-callback': () => onToken(null),
+        'timeout-callback': () => { onToken(null); onError?.(CAPTCHA_FAILED); }, // 6-148: 버튼만 흐리게 두지 않고 안내
+        'error-callback': () => { onToken(null); onError?.(CAPTCHA_FAILED); },
       });
     }, (e) => alive && onError?.(e.message));
     return () => {

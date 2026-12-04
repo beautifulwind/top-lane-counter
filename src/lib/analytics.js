@@ -316,6 +316,7 @@ export const GA_EVENTS = {
   build_save: ['screen'],
   build_unsave: ['screen'],
   share_click: ['kind', 'screen'],
+  cta_click: ['cta', 'screen'], // 6-148: 안내 버튼(예: /builds의 [빌드 쓰기] → cta=builds_write)
   build_open: ['build_type', 'card_kind', 'champion', 'screen'], // 6-147: build_type = click | direct | tab, card_kind = 카드 종류
   my_champion_add: ['champion', 'screen'],
   my_champion_remove: ['champion', 'screen'],
@@ -555,13 +556,15 @@ function watchSlowLoad() {
   try {
     if (typeof PerformanceObserver === 'undefined' || slowSent) return;
     let lcp = 0;
+    const startScreen = sanitizePath(typeof window === 'undefined' ? '/' : window.location.pathname); // 첫 로딩의 화면
     const po = new PerformanceObserver((list) => { const last = list.getEntries().pop(); if (last) lcp = last.startTime; });
     po.observe({ type: 'largest-contentful-paint', buffered: true });
     const report = () => {
       if (slowSent) return;
       slowSent = true;
       po.disconnect();
-      if (lcp >= 2500) trackEvent('slow_load', { screen: currentPath, bucket: lcp >= 6000 ? 'over_6s' : lcp >= 4000 ? '4_to_6s' : '2_5_to_4s' });
+      // 6-148: screen은 보고 시점이 아니라 로딩이 시작된 화면
+      if (lcp >= 2500) trackEvent('slow_load', { screen: startScreen, bucket: lcp >= 6000 ? 'over_6s' : lcp >= 4000 ? '4_to_6s' : '2_5_to_4s' });
     };
     setTimeout(report, 10000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') report(); }, { once: true });
