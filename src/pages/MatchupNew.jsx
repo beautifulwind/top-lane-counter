@@ -130,6 +130,7 @@ function MatchupNewForm() {
             author={auth.profile}
             withDifficulty
             gaForm="new_matchup"
+            gaChampion={target.id}
             submitLabel="상대법 등록"
             cancelTo={`/champion/${target.id}`}
             onSubmit={async (v, difficulty) => {

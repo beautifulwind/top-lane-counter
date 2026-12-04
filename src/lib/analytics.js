@@ -29,13 +29,14 @@ export const deps = {
   host: () => window.location.hostname,
   origin: () => window.location.origin,
   referrer: () => document.referrer,
+  search: () => window.location.search,
   native: () => isNativeApp(),
   ios: () => isIosApp(),
   storage: () => window.localStorage,
 };
 export const resetDeps = () => Object.assign(deps, {
   prod: () => import.meta.env.PROD, host: () => window.location.hostname, origin: () => window.location.origin,
-  referrer: () => document.referrer, native: () => isNativeApp(), ios: () => isIosApp(), storage: () => window.localStorage,
+  referrer: () => document.referrer, search: () => window.location.search, native: () => isNativeApp(), ios: () => isIosApp(), storage: () => window.localStorage,
 });
 
 const read = (key) => { try { return deps.storage().getItem(key); } catch { return null; } };
@@ -117,6 +118,7 @@ function gtagCall() { window.dataLayer.push(arguments); } // eslint-disable-line
 export function startAnalytics() {
   if (typeof window === 'undefined' || armed || !analyticsAllowedHere() || !isAnalyticsOn()) return false;
   armed = true;
+  captureCampaign(); // 광고 주소로 들어왔으면 그 값을 먼저 붙잡아 둔다 (화면 이동·로그인 복귀 뒤에도 쓰려고)
   try {
     installListeners();
     clearTimeout(fallbackTimer);
@@ -130,14 +132,59 @@ export function startAnalytics() {
   return true;
 }
 
-/** 이 화면의 page_view에 실을 정리된 값: 쿼리·회원 번호 없는 주소, 경로를 제목으로, 출처는 주소 없이 도메인만 (6-139) */
+// ---------------- 광고 유입(UTM) 유지 (SPEC 6-147) ----------------
+// GA는 광고 출처(utm_*)를 page_location의 쿼리에서 읽는다. 쿼리를 통째로 지우면 광고 출처가 GA에 전달되지 않으므로,
+// 광고 네 값(utm_source·medium·campaign·content)만 안전한 문자열일 때 남겨 모든 화면의 page_location에 붙인다.
+// 처음 들어온 광고 정보가 세션 동안 유지된다 (이동·소셜 로그인 복귀·다른 광고 주소로 덮어쓰지 않음). 다른 쿼리는 계속 지운다.
+export const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
+export const UTM_STORAGE_KEY = 'tlc.ga.utm';
+const UTM_KEEP_MS = 30 * 60 * 1000; // 같은 GA 세션 길이. 인스타 앱 안 브라우저에서 로그인이 다른 창으로 열려도 이어지게 localStorage에도 둔다
+let memoryUtm = null;
+const sessionStore = () => { try { return window.sessionStorage; } catch { return null; } };
+function readUtm() {
+  if (memoryUtm) return memoryUtm;
+  try {
+    const fromSession = sessionStore()?.getItem(UTM_STORAGE_KEY);
+    if (fromSession) return (memoryUtm = JSON.parse(fromSession));
+    const local = JSON.parse(read(UTM_STORAGE_KEY) ?? 'null');
+    if (local && Date.now() - local.t < UTM_KEEP_MS) return (memoryUtm = local.v);
+  } catch { /* 무시 */ }
+  return null;
+}
+/** 지금 주소의 utm 네 값을 (처음 한 번만) 저장한다. 모양이 안전하지 않은 값은 버린다 */
+export function captureCampaign() {
+  try {
+    if (readUtm()) return;
+    const q = new URLSearchParams(deps.search());
+    const v = {};
+    for (const k of UTM_KEYS) { const x = q.get(k); if (x && cleanValue(x) !== undefined) v[k] = x; }
+    if (!Object.keys(v).length) return;
+    memoryUtm = v;
+    try { sessionStore()?.setItem(UTM_STORAGE_KEY, JSON.stringify(v)); } catch { /* 무시 */ }
+    write(UTM_STORAGE_KEY, JSON.stringify({ v, t: Date.now() }));
+  } catch { /* 무시 */ }
+}
+const utmQuery = () => {
+  const v = readUtm();
+  return v ? `?${new URLSearchParams(UTM_KEYS.filter((k) => v[k]).map((k) => [k, v[k]])).toString()}` : '';
+};
+
+/** 이 화면의 page_view에 실을 정리된 값: 광고 네 값 말고는 쿼리·회원 번호 없는 주소, 경로를 제목으로, 출처는 주소 없이 도메인만 (6-139) */
 function pageParams(path, referrer) {
   const base = deps.native() ? ANALYTICS_SITE_ORIGIN : deps.origin();
-  return { page_location: `${base}${path}`, page_title: path, ...(referrer ? { page_referrer: referrer } : {}) };
+  return { page_location: `${base}${path}${utmQuery()}`, page_title: path, ...(referrer ? { page_referrer: referrer } : {}) };
 }
-/** 처음 들어온 곳(document.referrer)은 도메인만 남긴다 — 경로·쿼리에 무엇이 있을지 모른다 */
+/** 로그인 창의 도메인: 이곳에서 돌아온 것을 유입 출처로 잡으면 광고 출처를 덮어쓴다 (6-147) */
+const LOGIN_REFERRERS = [/(^|\.)kakao\.com$/, /(^|\.)google\.com$/, /(^|\.)apple\.com$/, /(^|\.)supabase\.co$/];
+/** 처음 들어온 곳(document.referrer)은 도메인만 남긴다 — 경로·쿼리에 무엇이 있을지 모른다. 로그인 창에서 돌아온 것이면 출처 없음 */
 function entryReferrer() {
-  try { const r = deps.referrer(); return r ? `${new URL(r).origin}/` : undefined; } catch { return undefined; }
+  try {
+    const r = deps.referrer();
+    if (!r) return undefined;
+    const u = new URL(r);
+    if (LOGIN_REFERRERS.some((re) => re.test(u.hostname))) return undefined;
+    return `${u.origin}/`;
+  } catch { return undefined; }
 }
 
 /**
@@ -202,6 +249,7 @@ let lastLocation = null;
 /** 한 화면을 보낸다. 멈춤 이유(운영자·/admin·로그인 확인 전)가 있으면 보내지 않고, 풀리면 지금 화면을 다시 보낸다 */
 export function reportPageView({ pathname, known, operator }) {
   const path = sanitizePath(pathname);
+  if (path !== currentPath) openedBuilds = new Set(); // 새 화면 진입: 빌드 열람 중복 기억을 비운다
   currentPath = path;
   if (view && view.path !== path) endView(); // 이전 화면의 떠남(멈춤 상태는 아직 이전 화면 기준)
   if (armed && (!view || view.path !== path)) beginView(path);
@@ -238,9 +286,9 @@ export function reportPageView({ pathname, known, operator }) {
 export const GA_EVENTS = {
   champion_select: ['champion', 'click_source'],
   matchup_open: ['champion', 'counter', 'click_source'],
-  build_start: ['form', 'screen'],
-  build_submit: ['form', 'screen'],
-  build_submit_fail: ['form', 'reason', 'screen'],
+  build_start: ['form', 'champion', 'screen'],
+  build_submit: ['form', 'champion', 'screen'],
+  build_submit_fail: ['form', 'reason', 'champion', 'screen'],
   search_use: ['screen', 'query_length', 'result_count'],
   search_empty: ['screen'],
   pagination: ['screen', 'page_number'],
@@ -248,6 +296,7 @@ export const GA_EVENTS = {
   unfollow: ['target_type', 'screen'],
   login_start: ['method', 'screen'],
   login_complete: ['method'],
+  sign_up: ['method'], // 6-147: 처음 가입한 로그인에서만 (login_complete와 함께)
   logout: ['screen'],
   tab_change: ['screen', 'tab'],
   filter_change: ['screen', 'filter'],
@@ -267,11 +316,13 @@ export const GA_EVENTS = {
   build_save: ['screen'],
   build_unsave: ['screen'],
   share_click: ['kind', 'screen'],
-  build_open: ['build_type', 'screen'],
+  build_open: ['build_type', 'card_kind', 'champion', 'screen'], // 6-147: build_type = click | direct | tab, card_kind = 카드 종류
   my_champion_add: ['champion', 'screen'],
   my_champion_remove: ['champion', 'screen'],
   contact_submit: ['kind', 'screen'],
 };
+/** champion을 따로 안 주면 지금 화면 경로(/champion/<이름>/…)에서 뽑는 이벤트 */
+const CHAMPION_FROM_PATH = new Set(['build_start', 'build_submit', 'build_submit_fail', 'build_open']);
 const SAFE_STRING = /^[A-Za-z0-9_.:/~%-]{1,100}$/;
 
 function cleanValue(v) {
@@ -303,7 +354,8 @@ export function trackEvent(name, params = {}) {
     if (!queue && !canSend()) return false;
     const out = {};
     for (const key of allowed) {
-      const raw = key === 'screen' && params.screen === undefined ? currentPath : params[key];
+      let raw = key === 'screen' && params.screen === undefined ? currentPath : params[key];
+      if (key === 'champion' && raw === undefined && CHAMPION_FROM_PATH.has(name)) raw = /^\/champion\/([^/]+)/.exec(currentPath)?.[1]; // 6-147: 빌드 이벤트의 챔피언은 화면 경로에서
       if (raw === undefined || raw === null) continue;
       const v = key === 'screen' || key === 'view_path' ? cleanValue(typeof raw === 'string' ? sanitizePath(raw) : raw) : cleanValue(raw);
       if (v !== undefined) out[key] = v;
@@ -315,6 +367,29 @@ export function trackEvent(name, params = {}) {
   } catch {
     return false;
   }
+}
+
+// ---- 빌드 열람(build_open) 중복 방지 (6-147) ----
+// 같은 화면 진입 안에서 같은 빌드는 한 번만 센다. 화면 경로가 바뀌면(=새 진입) 다시 센다. 다른 빌드는 모두 센다.
+// 빌드 id는 중복 판단에만 쓰고 GA로 보내지 않는다.
+let openedBuilds = new Set();
+let clickedNext = null; // 카드 클릭으로 센 빌드가 여는 화면(경로#id) — 도착 후 direct로 또 세지 않게
+/**
+ * 빌드 한 건을 열었다. type: 'click'(카드 클릭) | 'direct'(주소로 바로 진입) | 'tab'(빌드 탭 전환).
+ * seen: 중복을 기억하는 곳 (기본은 지금 화면 진입). 센 것이 아니면(중복·건너뜀) false
+ */
+export function trackBuildOpen(buildId, type, extra = {}, seen = openedBuilds) {
+  const id = String(buildId ?? '');
+  if (!id || seen.has(id)) return false;
+  seen.add(id);
+  if (type === 'direct' && clickedNext === `${currentPath}#${id}`) { clickedNext = null; return false; } // 클릭으로 이미 셌다
+  return trackEvent('build_open', { build_type: type, ...extra });
+}
+
+/** 상대법 화면 진입 때 주소에 ?build=가 있으면 direct로 한 번 (마운트 한 번만) */
+export function TrackBuildDirect({ id, seen, champion }) {
+  useEffect(() => { trackBuildOpen(id, 'direct', { champion }, seen); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 /** 누른 알림이 가는 화면으로 알림 종류를 짐작한다 (알림 내용은 보지 않는다) */
@@ -423,7 +498,7 @@ function onDocClick(e) {
       const params = {};
       for (const [k, v] of Object.entries(tagged.dataset)) if (k.startsWith('ga') && k !== 'gaClick') params[snake(k)] = /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
       const name = tagged.dataset.gaClick;
-      if (name === 'login_start' && params.method && canSend()) { try { window.sessionStorage.setItem(LOGIN_FLAG, String(params.method)); } catch { /* 무시 */ } }
+      if (name === 'login_start' && params.method && isAnalyticsOn()) rememberLoginMethod(String(params.method)); // 6-147: 보낼 수 있는 상태인지와 무관하게 적어 둔다
       trackEvent(name, params);
       return;
     }
@@ -440,9 +515,11 @@ function onDocClick(e) {
     const m = MATCHUP.exec(url.pathname);
     if (m) {
       trackEvent('matchup_open', { champion: m[1], counter: m[2], click_source: currentPath });
-      if (url.searchParams.has('build')) { // 빌드 상세로 가는 링크: 카드 종류만 (빌드 id·작성자는 안 보냄)
-        const type = a.closest('.build-card.is-influencer') ? 'influencer' : a.closest('.build-card') ? 'member' : a.closest('.counter-row') ? 'counter_list' : 'other';
-        trackEvent('build_open', { build_type: type });
+      const buildId = url.searchParams.get('build');
+      if (buildId) { // 빌드 상세로 가는 링크: 클릭한 카드 종류만 (빌드 id·작성자는 안 보냄)
+        const kind = a.closest('.build-card.is-influencer') ? 'influencer' : a.closest('.build-card') ? 'member' : a.closest('.counter-row') ? 'counter_list' : 'other';
+        trackBuildOpen(buildId, 'click', { card_kind: kind, champion: m[1] });
+        clickedNext = `${sanitizePath(url.pathname)}#${buildId}`;
       }
       return;
     }
@@ -452,6 +529,27 @@ function onDocClick(e) {
 }
 
 const LOGIN_FLAG = 'tlc.ga.loginMethod';
+const LOGIN_FLAG_KEEP_MS = 10 * 60 * 1000;
+let loginCompleteSent = false; // 이 화면 로딩에서 login_complete를 보냈다
+let loginChecked = false; // 로그인 상태를 처음 확인했다
+/**
+ * 로그인 시작을 누른 방식을 적어 둔다 (방식 이름만). 구글·카카오에 다녀오면 화면이 새로 열리고, 인스타그램 앱 안 브라우저처럼
+ * 로그인이 다른 창으로 열리면 sessionStorage가 비므로 localStorage(10분)에도 둔다 (6-147).
+ */
+function rememberLoginMethod(method) {
+  try { window.sessionStorage.setItem(LOGIN_FLAG, method); } catch { /* 무시 */ }
+  write(LOGIN_FLAG, JSON.stringify({ method, t: Date.now() }));
+}
+function takeLoginMethod() {
+  let method = null;
+  try { method = window.sessionStorage.getItem(LOGIN_FLAG); window.sessionStorage.removeItem(LOGIN_FLAG); } catch { /* 무시 */ }
+  const raw = read(LOGIN_FLAG);
+  write(LOGIN_FLAG, null);
+  if (!method && raw) { try { const o = JSON.parse(raw); if (Date.now() - o.t < LOGIN_FLAG_KEEP_MS) method = o.method; } catch { /* 무시 */ } }
+  return method;
+}
+const SOCIAL = new Set(['google', 'kakao', 'apple']);
+const SIGN_UP_WINDOW_MS = 2 * 60 * 1000; // 계정이 이만큼 안에 만들어졌으면 처음 가입
 let slowSent = false;
 function watchSlowLoad() {
   try {
@@ -490,16 +588,25 @@ export function Analytics() {
   useEffect(() => {
     reportPageView({ pathname, known, operator });
   }, [pathname, known, operator, on]);
-  // 로그인 시작을 눌렀던 기기에서 로그인이 끝나 돌아오면 한 번 (방식만, 회원 정보 없음)
+  // 로그인이 끝나 돌아오면 한 번 (방식만, 회원 정보 없음) + 처음 가입이면 sign_up도 (6-147)
+  // 알리는 길 둘: ① 로그인 시작 때 적어 둔 방식(다른 창으로 돌아와도 localStorage) ② 구글·카카오·Apple에서 막 돌아옴(auth.cameBack) — 이때 방식은 세션의 로그인 제공자 이름
   useEffect(() => {
-    if (auth.status !== 'signedIn' || !known) return;
+    if (auth.status !== 'signedIn' || !known || loginCompleteSent) return;
     try {
-      const method = window.sessionStorage.getItem(LOGIN_FLAG);
+      let method = takeLoginMethod();
+      const firstCheck = !loginChecked; // 막 돌아온 첫 확인에서만 (이후 화면 이동에서 다시 세지 않게)
+      loginChecked = true;
+      if (!method && firstCheck && auth.cameBack && !pathname.startsWith('/me')) { // /me…는 계정 연결·업그레이드 복귀라 로그인이 아니다
+        const provider = auth.user?.app_metadata?.provider;
+        method = SOCIAL.has(provider) ? provider : null;
+      }
       if (!method) return;
-      window.sessionStorage.removeItem(LOGIN_FLAG);
+      loginCompleteSent = true;
       trackEvent('login_complete', { method });
+      const created = Date.parse(auth.user?.created_at ?? '');
+      if (method !== 'guest' && Number.isFinite(created) && Date.now() - created < SIGN_UP_WINDOW_MS) trackEvent('sign_up', { method });
     } catch { /* 무시 */ }
-  }, [auth.status, known, on]);
+  }, [auth.status, auth.cameBack, auth.user, known, on, pathname]);
   return null;
 }
 
@@ -515,8 +622,13 @@ export function resetAnalyticsForTest() {
   memoryOff = false;
   view = null;
   pending = [];
+  openedBuilds = new Set();
+  clickedNext = null;
+  loginCompleteSent = false;
+  loginChecked = false;
   currentPath = '/';
   slowSent = false;
+  memoryUtm = null;
   if (typeof document !== 'undefined') { document.removeEventListener('click', onDocClick, true); document.removeEventListener('visibilitychange', onVisibility); }
   if (typeof window !== 'undefined') { window.removeEventListener('pagehide', endView); window.removeEventListener('scroll', onScroll); }
   listening = false;

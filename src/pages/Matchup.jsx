@@ -6,6 +6,7 @@ import { getBuilds, hideBuild } from '../api/builds';
 import { DOC_COMMENT_OPS, getDocComments, getEditRules } from '../api/board';
 import CommentThread from '../components/CommentThread';
 import { useAsync } from '../lib/useAsync';
+import { TrackBuildDirect, trackBuildOpen } from '../lib/analytics';
 import { canModerate, isBlocked, useAuth } from '../lib/auth';
 import { blockMenuItem } from '../lib/blocks';
 import { ErrorBox, Loading } from '../components/Status';
@@ -53,6 +54,7 @@ export default function Matchup() {
   const navigate = useNavigate();
   const location = useLocation();
   const [search, setSearch] = useSearchParams();
+  const seenBuilds = useRef(new Set()); // 6-147: 이 화면 진입에서 이미 센 빌드 열람 (build_open 중복 방지)
   const [hiding, setHiding] = useState(null); // 'matchup' | 빌드 id
   const [reporting, setReporting] = useState(null); // 오류 신고 칸: 'matchup' | 빌드 id (043)
   const [notice, setNotice] = useState(location.state?.done ?? null);
@@ -130,6 +132,7 @@ export default function Matchup() {
   const index = Math.max(0, builds.findIndex((b) => b.id === wanted));
   const selected = builds[index] ?? null;
   const select = (id) => {
+    if (id !== selected?.id) trackBuildOpen(id, 'tab', { champion: targetId }, seenBuilds.current); // 6-147: 빌드 탭 전환
     setSearch((prev) => {
       const next = new URLSearchParams(prev);
       next.set('build', String(id));
@@ -224,6 +227,7 @@ export default function Matchup() {
         )}
       </section>
 
+      {wanted && selected && !location.state?.done && <TrackBuildDirect id={selected.id} seen={seenBuilds.current} champion={targetId} />}{/* 6-147: 주소로 바로 진입 (내가 방금 등록해 온 경우는 제외) */}
       {selected && (
         <BuildPanel
           key={selected.id}

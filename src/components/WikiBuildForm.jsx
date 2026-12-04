@@ -20,9 +20,9 @@ import { cleanDifficulty, sameDifficulty } from '../lib/difficulty';
  */
 export default function WikiBuildForm({
   game, initial, author, onSubmit, submitLabel, busyLabel = '등록하는 중…', cancelTo, unchangedFrom = null,
-  copyFrom = null, errorExtra = null, before = null, champion = null, withDifficulty = false, initialDifficulty = null, gaForm = 'build',
+  copyFrom = null, errorExtra = null, before = null, champion = null, withDifficulty = false, initialDifficulty = null, gaForm = 'build', gaChampion,
 }) {
-  useTrackOnce('build_start', { form: gaForm }); // 6-136: 작성 화면을 열었다는 사실만 (내용은 안 보냄)
+  useTrackOnce('build_start', { form: gaForm, champion: gaChampion }); // 6-136: 작성 화면을 열었다는 사실만 (내용은 안 보냄)
   const [value, setValue] = useState(initial);
   const [difficulty, setDifficulty] = useState(cleanDifficulty(initialDifficulty));
   const [busy, setBusy] = useState(false);
@@ -38,7 +38,7 @@ export default function WikiBuildForm({
     const problem = (contentChanged ? wikiBuildProblem(value, game, champion) : null)
       ?? (!contentChanged && !difficultyChanged ? '바뀐 내용이 없습니다.' : null);
     if (problem) {
-      trackEvent('build_submit_fail', { form: gaForm, reason: 'validation' });
+      trackEvent('build_submit_fail', { form: gaForm, reason: 'validation', champion: gaChampion });
       setError({ message: problem });
       return;
     }
@@ -46,9 +46,9 @@ export default function WikiBuildForm({
     setError(null);
     try {
       await onSubmit(value, withDifficulty ? difficulty : null, { contentChanged, difficultyChanged });
-      trackEvent('build_submit', { form: gaForm });
+      trackEvent('build_submit', { form: gaForm, champion: gaChampion });
     } catch (err) {
-      trackEvent('build_submit_fail', { form: gaForm, reason: classifyError(err) }); // 6-136: 이유 분류만
+      trackEvent('build_submit_fail', { form: gaForm, reason: classifyError(err), champion: gaChampion }); // 6-136: 이유 분류만
       setError(err);
       setBusy(false);
     }

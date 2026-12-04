@@ -62,7 +62,7 @@ test('끄면·운영자 모드·/admin·개발 환경에서는 새 이벤트도 
   expect(sent().filter((e) => NEW.includes(e.name))).toHaveLength(1);
 });
 
-test('빌드 상세 링크: build_open은 카드 종류만 (빌드 id·작성자 없음), matchup_open도 함께', () => {
+test('빌드 상세 링크: build_open은 click과 카드 종류(card_kind)·챔피언만 (빌드 id·작성자 없음), matchup_open도 함께', () => {
   ready();
   document.body.insertAdjacentHTML('beforeend', `<ul id="t">
     <li class="build-card is-influencer"><a id="a" href="/champion/Garen/counter/Aatrox?build=77">장인</a></li>
@@ -71,7 +71,9 @@ test('빌드 상세 링크: build_open은 카드 종류만 (빌드 id·작성자
     <li><a id="d" href="/champion/Garen/counter/Aatrox">빌드 없음</a></li></ul>`);
   document.querySelectorAll('#t a').forEach((a) => a.addEventListener('click', (e) => e.preventDefault()));
   ['a', 'b', 'c', 'd'].forEach((id) => fireEvent.click(document.getElementById(id)));
-  expect(sent('build_open').map((e) => e.build_type)).toEqual(['influencer', 'member', 'counter_list']);
+  expect(sent('build_open').map((e) => e.card_kind)).toEqual(['influencer', 'member', 'counter_list']); // 6-147: 카드 종류는 card_kind로
+  expect(sent('build_open').map((e) => e.build_type)).toEqual(['click', 'click', 'click']);
+  expect(sent('build_open')[0].champion).toBe('Garen');
   expect(sent('matchup_open')).toHaveLength(4);
   expect(JSON.stringify(sent('build_open'))).not.toMatch(/77|78|79/);
   document.getElementById('t').remove();
