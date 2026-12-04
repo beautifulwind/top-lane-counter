@@ -89,6 +89,15 @@ self.addEventListener('push', (event) => {
   ]));
 });
 
+/** 6-149: 알림으로 새 창을 열 때 붙이는 표시 (사이트가 읽고 바로 지운 뒤 push_open을 한 번 보낸다. utm이 아니라 광고 출처와 무관) */
+const PUSH_MARK = 'tlc_push=web';
+function withPushMark(path) {
+  const hash = path.indexOf('#');
+  const base = hash >= 0 ? path.slice(0, hash) : path;
+  const tail = hash >= 0 ? path.slice(hash) : '';
+  return `${base}${base.includes('?') ? '&' : '?'}${PUSH_MARK}${tail}`;
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const path = pushPath(event.notification.data && event.notification.data.url);
@@ -100,7 +109,7 @@ self.addEventListener('notificationclick', (event) => {
         open.postMessage({ type: 'OPEN_PATH', path });
         return open.focus();
       }
-      return self.clients.openWindow(path);
+      return self.clients.openWindow(withPushMark(path)); // 6-149: 새 창은 표시를 붙여 연다 (열린 화면은 위 OPEN_PATH로 이미 센다)
     }),
   );
 });

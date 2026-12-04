@@ -149,7 +149,25 @@ describe('웹 푸시 (037)', () => {
     const fresh = load([]);
     fresh.handlers.notificationclick({ notification: { close: () => {}, data: { url: '/me/builds/2' } }, waitUntil: (p) => { done = p; } });
     await done;
-    expect(fresh.self.clients.openWindow).toHaveBeenCalledWith('/me/builds/2');
+    expect(fresh.self.clients.openWindow).toHaveBeenCalledWith('/me/builds/2?tlc_push=web'); // 6-149: 새 창에는 표시를 붙인다
+  });
+  it('6-149: 새 창 주소의 표시는 기존 쿼리 뒤에 &로, 해시 앞에 붙고, 열린 화면에 보내는 주소에는 붙지 않는다', async () => {
+    let done;
+    for (const [url, want] of [
+      ['/champion/Garen/counter/Aatrox?build=7', '/champion/Garen/counter/Aatrox?build=7&tlc_push=web'],
+      ['/board/12#c-3', '/board/12?tlc_push=web#c-3'],
+      ['https://evil.test/x', '/notifications?tlc_push=web'],
+    ]) {
+      const fresh = load([]);
+      fresh.handlers.notificationclick({ notification: { close: () => {}, data: { url } }, waitUntil: (p) => { done = p; } });
+      await done;
+      expect(fresh.self.clients.openWindow).toHaveBeenCalledWith(want);
+    }
+    const win = { url: 'https://site.test/', postMessage: vi.fn(), focus: vi.fn(async () => {}) };
+    const opened = load([win]);
+    opened.handlers.notificationclick({ notification: { close: () => {}, data: { url: '/board/12' } }, waitUntil: (p) => { done = p; } });
+    await done;
+    expect(win.postMessage).toHaveBeenCalledWith({ type: 'OPEN_PATH', path: '/board/12' });
   });
   it('알림을 눌러도 캐시 규칙은 그대로 (/assets·/icons만 저장)', () => {
     const { handlers } = load();

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { CHUNK_RELOAD_KEY } from './reloadGuard';
 import { announceNotificationsChanged } from '../api/notifications';
+import { pushKindFromPath, trackEvent } from './analytics';
 
 // 서비스 워커 등록과 새 버전 알림 (SPEC 2장 PWA). 개발 서버에서는 등록하지 않는다 (프로덕션 빌드에서만).
 // 새 버전이 설치되어 기다리는 중이면 화면에 "새 버전이 있습니다. [새로고침]" → applyUpdate()
@@ -45,6 +46,43 @@ export function registerServiceWorker() {
 }
 
 const OPEN_PATH = 'tlc:open-path';
+
+// ---------------- 웹 푸시 유입 (6-149) ----------------
+// 서비스 워커가 알림으로 새 창을 열 때 주소에 tlc_push=web을 붙인다. 시작할 때 읽고 바로 지운 뒤 push_open을 한 번 보낸다.
+// utm_* 와는 다른 이름이라 광고 유입 정보(analytics.js의 첫 광고 정보)를 덮어쓰지 않는다. page_location에는 원래 utm만 남는다.
+export const PUSH_MARK_KEY = 'tlc_push';
+
+/** 주소 문자열(경로+쿼리+해시)에서 표시만 뺀다. 다른 쿼리·해시는 그대로 */
+export function stripPushMark(path) {
+  const s = String(path ?? '');
+  const hashAt = s.indexOf('#');
+  const head = hashAt >= 0 ? s.slice(0, hashAt) : s;
+  const hash = hashAt >= 0 ? s.slice(hashAt) : '';
+  const qAt = head.indexOf('?');
+  if (qAt < 0) return s;
+  const q = new URLSearchParams(head.slice(qAt + 1));
+  if (!q.has(PUSH_MARK_KEY)) return s;
+  q.delete(PUSH_MARK_KEY);
+  const rest = q.toString();
+  return `${head.slice(0, qAt)}${rest ? `?${rest}` : ''}${hash}`;
+}
+
+/**
+ * 앱 시작 때 한 번(index.jsx, startAnalytics 다음·화면 그리기 전): 주소에 표시가 있으면 지우고(history.replaceState) push_open을 보낸다.
+ * 지운 뒤라 새로고침·뒤로 가기로는 다시 보내지 않는다. 보냈으면(=표시가 있었으면) true
+ */
+export function consumePushMark() {
+  try {
+    const { pathname, search, hash } = window.location;
+    if (!new URLSearchParams(search).has(PUSH_MARK_KEY)) return false;
+    const clean = stripPushMark(`${pathname}${search}${hash}`);
+    window.history.replaceState(window.history.state, '', clean);
+    trackEvent('push_open', { kind: pushKindFromPath(pathname), channel: 'web_push' }); // 종류·경로 짐작만, 회원 정보 없음
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** 서비스 워커 메시지 처리 (테스트에서도 부른다) */
 export function handleWorkerMessage(data) {

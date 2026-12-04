@@ -16,7 +16,7 @@ import { needsNickname, needsNicknameFor, useAuth } from '../lib/auth';
 import { noticeText, startFresh } from '../api/auth';
 import { usePageTitle } from '../lib/pageTitle';
 import { SITE_NAME, SITE_TAGLINE } from '../lib/legal';
-import { onOpenPath } from '../lib/sw';
+import { onOpenPath, stripPushMark } from '../lib/sw';
 import { onPushOpen } from '../lib/nativePush';
 
 export const RIOT_NOTICE =
@@ -31,7 +31,7 @@ export default function Layout() {
   const restricted = !!useRestriction(auth.user?.id).restriction; // 068: 쓰기 버튼(data-write)을 흐리게
   // 잠금 화면 알림을 눌러 돌아오면 그 주소로 (037)
   useEffect(() => {
-    const stop = onOpenPath((path) => { trackEvent('push_open', { kind: pushKindFromPath(path), channel: 'web_push' }); navigate(path); }); // 6-136: 알림 내용은 안 보냄
+    const stop = onOpenPath((raw) => { const path = stripPushMark(raw); trackEvent('push_open', { kind: pushKindFromPath(path), channel: 'web_push' }); navigate(path); }); // 6-149: 표시가 섞여 와도 지우고 이동 // 6-136: 알림 내용은 안 보냄
     return stop;
   }, [navigate]);
   // 앱(P-3): 휴대폰 알림을 누르면 서버가 data.url에 담은 주소로 (앱이 꺼져 있다가 켜졌어도)
