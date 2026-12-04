@@ -10,6 +10,7 @@ import { BLOCKED_COMMENT, blockMenuItem } from '../lib/blocks';
 import { DEFAULT_MEDIA_RULES, finishMedia } from '../api/media';
 import { MediaGallery, MediaPicker, mediaToItems, sameMedia } from './Media';
 import GuestHint from './GuestHint';
+import { offerPushNudge } from '../lib/pushNudge';
 import SectionHead from './SectionHead';
 import { MessageIcon } from './Icons';
 
@@ -347,6 +348,7 @@ function CommentForm({ ops, parentId, replyTo = null, auth, mediaRules, onDone, 
       else await ops.create(parentId, body, replyId);
       setBody('');
       setMedia([]);
+      offerPushNudge('comment'); // 6-151: 댓글·답글을 단 직후
       onDone();
     } catch (err) {
       setError(err.message);

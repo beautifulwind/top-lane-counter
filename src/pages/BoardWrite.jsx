@@ -11,6 +11,7 @@ import { CharCount } from '../components/BoardParts';
 import GuestHint from '../components/GuestHint';
 import { MediaGallery, MediaPicker, mediaToItems, sameMedia, useMediaRules } from '../components/Media';
 import { PencilIcon } from '../components/Icons';
+import { offerPushNudge } from '../lib/pushNudge';
 
 /**
  * 글쓰기 (/board/new) · 고치기 (/board/:id/edit). 로그인 + 닉네임 필요 (닉네임은 Layout이 먼저 보낸다)
@@ -87,6 +88,7 @@ function PostForm({ post = null, deadline = null }) {
         const newId = notice ? await createNotice(title, body, paths, notify) : await createPost(title, body, paths);
         const done = !notice ? '글을 올렸습니다.'
           : notify ? '공지를 올렸습니다. 가입자에게 알림을 차례로 보냅니다.' : '공지를 올렸습니다. 알림은 보내지 않았습니다.';
+        if (!notice) offerPushNudge('post'); // 6-151: 글을 올린 직후
         navigate(`/board/${newId}`, { replace: true, state: { done } });
       }
     } catch (err) {

@@ -385,6 +385,15 @@ kbd {
 }
 .restriction-toast p { margin: 0; overflow-wrap: anywhere; }
 .restriction-toast strong { color: var(--warn); }
+.push-nudge {
+  position: fixed; z-index: 55; left: calc(var(--gutter) + env(safe-area-inset-left, 0px)); right: calc(var(--gutter) + env(safe-area-inset-right, 0px)); bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
+  max-width: 560px; margin: 0 auto; padding: var(--pad-box) var(--pad-card);
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--text);
+  font-size: var(--fs-sm); box-shadow: var(--shadow-pop);
+}
+.push-nudge-text { margin: 0 0 var(--gap-sm); overflow-wrap: anywhere; }
+.push-nudge .row-actions { margin: 0; }
+.push-nudge .hint { display: block; margin: var(--gap-sm) 0 0; }
 .restrict-form .restrict-days { border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 var(--gap-sm); padding: var(--gap-sm) var(--gap-md); min-width: 0; display: flex; flex-direction: column; gap: var(--gap-sm); }
 .restrict-form .restrict-days legend { font-weight: 600; font-size: var(--fs-sm); padding: 0 4px; }
 .restrict-form .restrict-days .row-actions { flex-wrap: wrap; }

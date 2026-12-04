@@ -1,4 +1,5 @@
 import { classifyError, trackEvent, useTrackOnce } from '../lib/analytics';
+import { offerPushNudge } from '../lib/pushNudge';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { sameWikiBuild, wikiBuildProblem, wikiBuildToForm } from '../lib/wikiBuild';
@@ -47,6 +48,7 @@ export default function WikiBuildForm({
     try {
       await onSubmit(value, withDifficulty ? difficulty : null, { contentChanged, difficultyChanged });
       trackEvent('build_submit', { form: gaForm, champion: gaChampion });
+      if (gaForm.startsWith('new_')) offerPushNudge('build'); // 6-151: 새 빌드·새 상대법을 등록한 직후 (수정은 제외)
     } catch (err) {
       trackEvent('build_submit_fail', { form: gaForm, reason: classifyError(err), champion: gaChampion }); // 6-136: 이유 분류만
       setError(err);

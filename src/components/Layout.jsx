@@ -9,6 +9,7 @@ import AnalyticsSetting from './AnalyticsSetting';
 import { pushKindFromPath, trackEvent } from '../lib/analytics';
 import UpdateBanner from './UpdateBanner';
 import AppUpdateBanner from './AppUpdateBanner';
+import PushNudge from './PushNudge';
 import RestrictionBanner from './RestrictionBanner';
 import WarningBanner from './WarningBanner';
 import { useRestriction } from '../lib/restriction';
@@ -137,6 +138,7 @@ export default function Layout() {
         <p>{RIOT_NOTICE}</p>
       </footer>
       <UpdateBanner />
+      <PushNudge /> {/* 6-151: 행동 성공 직후 웹 푸시 구독 권유 (조건에 맞을 때만) */}
     </div>
   );
 }

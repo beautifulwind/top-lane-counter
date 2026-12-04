@@ -2808,3 +2808,12 @@ RLS 원칙:
 - **앱 안 숨김**: 이미 처리돼 있었다 — Capacitor 앱(iOS·Android)에서는 스토어 칩을 그리지 않고(로그인 창 sm은 아무것도 없음, 푸터는 작은 [인스타그램] 글자 링크만), 6-78. 테스트로 확인.
 - **클릭 측정**: 새 이벤트 없이 기존 `outbound_click`(허용 목록)의 `target`으로 구분 — 위임 클릭 감시가 `classifyHost`로 `play.google.com`→`google_play`, `apps.apple.com`→`app_store`, `instagram.com`→`instagram`을 이미 보낸다(코드 변경 없음). 앱에는 칩이 없어 측정도 없다.
 - **테스트**: `storeLinks.test.jsx`에 Play 링크 주소·새 탭 속성(md·sm)·「준비 중」 없음·배너 주소 일치, 세 칩 클릭의 `outbound_click` target 3종(새 이벤트 `store_click` 없음) 추가. 앱 숨김 테스트는 기존 것 유지.
+
+### 6-151. 웹 푸시 구독 권유 — 행동 직후 카드 (2026-12-04, 웹 코드·테스트만, 서비스 워커·sw-build-id·Edge Function·DB 변경 없음, 커밋만·푸시 안 함)
+- **조사**: 웹 푸시를 켤 수 있는 곳은 `/me/settings`의 「휴대폰 알림」 구역(`PushSettings.jsx`의 [이 기기에서 알림 켜기]) 하나뿐이고, 어디에도 권유가 없어 구독이 1건이었다. 브라우저 권한 창은 그 버튼을 눌러 `enableDevicePush`가 `Notification.requestPermission()`을 부를 때만 뜬다(자동으로 뜨는 곳 없음). 환경 판정은 `currentPushSupport()`: `ok`(크롬 등·홈 화면 추가한 iOS PWA), `ios-browser`·`ios-old`·`unsupported`(앱 안 브라우저 대부분)·`denied`·`dev`, Capacitor 앱은 `app`(네이티브 푸시).
+- **카드**: `PushNudge`(Layout에 한 번) — 장인 팔로우(`FollowButton`, 회원 팔로우 제외)·새 빌드/새 상대법 등록(`WikiBuildForm` `gaForm`이 `new_`로 시작, 수정 제외)·새 글(`BoardWrite`, 공지·고치기 제외)·댓글/답글(`CommentThread`)이 **성공한 직후**에만 `offerPushNudge(trigger)`로 알린다(`follow`·`build`·`post`·`comment`). 화면 이동 뒤에도 유지되는 아래쪽 카드(안전 영역 사용). [알림 켜기]를 눌러야 권한 창이 뜬다.
+- **조건**(`nudgeAllowed`): 로그인·닉네임 있음, 운영자 계정 아님, `ok` 환경(Capacitor 앱·iOS 사파리 탭·차단·개발 서버 제외), 앱 안 브라우저 아님, 14일 숨김 중 아님, 이번 세션에 아직 안 보임, 이 기기가 아직 구독 안 함(`getDevicePush`, 확인 실패 시 권하지 않음). **비회원(게스트)도 행동 직후에는 볼 수 있다**(요청으로 「게스트 아님」 조건을 뺐다). 첫 방문에는 행동이 없어 보이지 않는다.
+- **숨김**: [나중에]·권한 거부·허용 창 닫음 → 이 기기 `localStorage`(`tlc.pushNudge`)에 14일 숨김. 허용하면 구독되어 더는 안 뜬다. 한 세션에 한 번.
+- **문구**(합니다체, `pushNudge.js`): follow 「팔로우한 장인이 새 빌드를 올리면 휴대폰 알림으로 알려 드립니다.」, build 「다른 사람이 내 빌드를 고치면 …」(067), post 「내 글에 댓글이나 답글이 달리면 …」(074), comment 「내 댓글에 답글이 달리면 …」. 버튼 [알림 켜기]·[나중에], 보조 「[나중에]를 누르면 14일 동안 다시 묻지 않습니다.」, 결과 안내(켬·차단·허용 창 닫음).
+- **측정**: 허용 목록에 `push_prompt`(`['step', 'trigger', 'screen']`) 하나. step = view·start·granted·denied·dismissed·later·error, trigger = follow·build·post·comment. 회원 정보 없음. **GA에서 할 일**: 맞춤 측정기준(이벤트 범위) `step`·`trigger` 등록(`screen`은 있음), 필요하면 `push_prompt`의 `step=granted`를 주요 이벤트로.
+- **테스트**: `pushNudge151.test.jsx` 14개 — 판정 표(게스트 허용·각 불허 조건), 허용 목록, 행동 전엔 카드·권한 창 없음, [알림 켜기] 흐름과 세션 1회, 게스트 표시, [나중에] 14일, 거부·닫음, 안 보이는 경우 전부, 장인 팔로우 통합, 성공 지점·서비스 워커 무변경 확인.
