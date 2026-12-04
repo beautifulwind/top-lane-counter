@@ -1,4 +1,4 @@
-// SPEC 6-148: 광고 전후 개선 — 앱 안 브라우저 구글 로그인 안내, Turnstile 오류 안내, slow_load 화면 고정, /builds 소개·[빌드 쓰기](cta_click)
+// SPEC 6-148: 광고 전후 개선 — 앱 안 브라우저 구글 로그인 안내(처음부터 표시), Turnstile 오류 안내, slow_load 화면 고정, /builds 소개·[빌드 쓰기](cta_click)
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -10,6 +10,7 @@ import { GA_EVENTS, deps, reportPageView, resetAnalyticsForTest, startAnalytics 
 import { fakeFetch } from './fakeDdragon';
 import { fakeState } from './fakeSupabase';
 import * as authApi from '../api/auth';
+import * as nativeLib from '../lib/native';
 
 const UA = {
   instagram: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 330.0.0.0',
@@ -49,29 +50,38 @@ test('앱 안 브라우저 감지: 인스타·페북·카톡·네이버·라인�
   for (const k of ['safari', 'chrome', 'samsung', 'androidWebView']) expect(isInAppBrowser(UA[k], false)).toBe(false);
   for (const k of Object.keys(UA)) expect(isInAppBrowser(UA[k], true)).toBe(false); // com.topsinbyeongja.app
   expect(isInAppBrowser(undefined, false)).toBe(false);
-  expect(IN_APP_GOOGLE_NOTICE).toMatch(/합니다|않습니다/);
+  expect(IN_APP_GOOGLE_NOTICE).toBe('구글 로그인은 앱 안 브라우저에서는 안 될 수 있습니다. 카카오·비회원으로 시작하거나 기본 브라우저로 열어 주세요.');
 });
 
-test('로그인: 앱 안 브라우저에서 [구글로 시작하기]를 누르면 안내가 뜨고, 구글 로그인은 그대로 시작한다', async () => {
+test('로그인: 앱 안 브라우저면 화면을 열 때부터 구글 버튼 위에 안내가 보이고, 구글 버튼은 막히지 않고 로그인을 시작한다', async () => {
   setUa(UA.instagram);
   const signIn = vi.spyOn(authApi, 'signIn').mockResolvedValue(undefined);
   start('/login');
-  expect(screen.queryByText(IN_APP_GOOGLE_NOTICE)).toBeNull(); // 누르기 전에는 없음
-  fireEvent.click(await screen.findByRole('button', { name: '구글로 시작하기' }));
-  expect(await screen.findByText(IN_APP_GOOGLE_NOTICE)).toBeDefined();
+  const google = await screen.findByRole('button', { name: '구글로 시작하기' });
+  const note = screen.getByRole('note');
+  expect(note).toHaveTextContent(IN_APP_GOOGLE_NOTICE); // 누르기 전부터
+  expect(note.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // 버튼 위
+  expect(google.disabled).toBe(false);
+  fireEvent.click(google);
   expect(signIn).toHaveBeenCalledWith('google', '/');
+  expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0); // 클릭 뒤 따로 뜨는 안내 상자는 없다
+  expect(screen.getAllByText(IN_APP_GOOGLE_NOTICE)).toHaveLength(1);
 });
 
-test('로그인: 일반 브라우저·카카오 버튼에서는 안내가 뜨지 않는다', async () => {
+test('로그인: 일반 브라우저에서는 안내가 없다', async () => {
   setUa(UA.safari);
   const signIn = vi.spyOn(authApi, 'signIn').mockResolvedValue(undefined);
   start('/login');
   fireEvent.click(await screen.findByRole('button', { name: '구글로 시작하기' }));
   expect(signIn).toHaveBeenCalledWith('google', '/');
   expect(screen.queryByText(IN_APP_GOOGLE_NOTICE)).toBeNull();
-  cleanup(); uaSpy.mockReturnValue(UA.instagram);
+});
+
+test('로그인: 앱 안 브라우저 UA여도 Capacitor 앱에서는 안내가 없다', async () => {
+  setUa(UA.instagram);
+  vi.spyOn(nativeLib, 'isNativeApp').mockReturnValue(true);
   start('/login');
-  fireEvent.click(await screen.findByRole('button', { name: /카카오로 시작하기/ }));
+  await screen.findByRole('button', { name: '구글로 시작하기' });
   expect(screen.queryByText(IN_APP_GOOGLE_NOTICE)).toBeNull();
 });
 

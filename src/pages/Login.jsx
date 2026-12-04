@@ -22,7 +22,7 @@ export default function Login() {
   const [error, setError] = useState(null);
   const [guestOpen, setGuestOpen] = useState(false); // [비회원으로 시작하기] 안내 칸
   const [choosing, setChoosing] = useState(null); // 비회원이 고른 구글·카카오 → 선택 창
-  const [inAppNotice, setInAppNotice] = useState(false); // 6-148: 앱 안 브라우저에서 구글을 눌렀다
+  const inApp = isInAppBrowser(); // 6-148: 앱 안 브라우저(우리 앱 제외)면 구글 버튼 위에 안내를 처음부터 보여 준다
   const guest = isGuest(auth);
   useTrackOnce('login_wall_view', { screen: typeof location.state?.from === 'string' ? location.state.from : undefined }, !!location.state?.from && auth.status === 'signedOut'); // 6-136: 로그인이 필요해서 보낸 화면(경로만)
 
@@ -31,7 +31,6 @@ export default function Login() {
   if (auth.status === 'signedIn' && !guest && busy !== 'guest') return <Navigate to={from} replace />;
 
   const start = async (provider) => {
-    if (provider === 'google' && isInAppBrowser()) setInAppNotice(true); // 6-148: 안내만 더 띄우고 로그인은 그대로 진행한다
     if (guest) {
       setChoosing(provider);
       return;
@@ -60,6 +59,7 @@ export default function Login() {
         ) : (
           <p className="notice login-join">처음이면 자동으로 가입됩니다. 따로 회원가입할 필요 없습니다.</p>
         )}
+        {inApp && <p className="notice in-app-notice" role="note">{IN_APP_GOOGLE_NOTICE}</p>}
         <div className="login-buttons">
           {loginProviders().map(([provider, name]) => (
             <button
@@ -88,7 +88,6 @@ export default function Login() {
             </button>
           )}
         </div>
-        {inAppNotice && <p className="notice" role="alert">{IN_APP_GOOGLE_NOTICE}</p>}
         <StoreLinks size="sm" />
         {choosing && <GuestLinkDialog provider={choosing} returnTo={from} onClose={() => setChoosing(null)} />}
         {guestOpen && !guest && (
