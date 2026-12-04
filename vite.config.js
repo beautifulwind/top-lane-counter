@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CHAMPION_PATH, MATCHUP_PATH } from './src/lib/mainPagePaths.js';
 
 // 빌드 때 public/sw.js의 __BUILD_ID__ 를 이번 빌드 번호로 바꾼다 → 배포마다 sw.js 내용이 달라져 브라우저가 새 버전을 알아챈다
 function swBuildId() {
@@ -16,6 +17,44 @@ function swBuildId() {
       const code = readFileSync(file, 'utf8');
       if (!code.includes('__BUILD_ID__')) throw new Error('sw.js에 __BUILD_ID__ 자리가 없습니다');
       writeFileSync(file, code.replaceAll('__BUILD_ID__', Date.now().toString(36)));
+    },
+  };
+}
+
+// 6-152: /champion/… 으로 바로 들어오면(광고 랜딩) 그 화면 조각(챔피언·상대법)과 그 조각만 쓰는 파일을 앱 파일과 동시에 받게 한다.
+// 빌드 결과에서 조각 파일 이름을 찾아 index.html <head>에 작은 스크립트로 넣는다 — 주소가 맞을 때만 modulepreload를 붙인다.
+// 앱 파일이 다 받아진 뒤에야 조각을 받기 시작하는 지연(폭포)이 없어 지연 로딩 전과 같은 시점에 화면 코드가 준비된다.
+export function mainPagePreload() {
+  let base = '/';
+  const PAGES = [['Matchup', MATCHUP_PATH], ['Champion', CHAMPION_PATH]];
+  return {
+    name: 'main-page-preload',
+    apply: 'build',
+    configResolved(config) { base = config.base; },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle, chunk: entry }) {
+        if (!bundle || !entry) return html;
+        const closure = (start) => {
+          const seen = new Set();
+          const walk = (name) => {
+            if (seen.has(name) || !bundle[name]) return;
+            seen.add(name);
+            bundle[name].imports.forEach(walk);
+          };
+          walk(start);
+          return seen;
+        };
+        const already = closure(entry.fileName); // index.html이 이미 받는 파일
+        const routes = PAGES.map(([page, path]) => {
+          const chunk = Object.values(bundle).find((c) => c.type === 'chunk' && c.facadeModuleId?.endsWith(`/src/pages/${page}.jsx`));
+          if (!chunk) throw new Error(`main-page-preload: ${page} 화면 조각을 찾지 못했습니다 (App.jsx lazyPage 확인)`);
+          const files = [...closure(chunk.fileName)].filter((f) => !already.has(f)).map((f) => base + f);
+          return [path.source, files];
+        });
+        const script = `(function(){var p=location.pathname,r=${JSON.stringify(routes)};for(var i=0;i<r.length;i++)if(new RegExp(r[i][0]).test(p)){r[i][1].forEach(function(h){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href=h;document.head.appendChild(l)});break}})()`;
+        return html.replace('</title>', `</title>\n    <script>${script}</script>`);
+      },
     },
   };
 }
@@ -38,11 +77,24 @@ export function dropWoffFallback() {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), swBuildId()],
+  plugins: [react(), swBuildId(), mainPagePreload()],
   css: { postcss: { plugins: [dropWoffFallback()] } },
   build: {
     // 작은 글꼴 조각도 CSS 안에 글자 데이터(data:)로 넣지 않고 파일로 둔다 → 그 글자를 쓸 때만 받는다. 다른 파일은 Vite 기본값 (SPEC 6-124)
     assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
+    // 6-152: 라이브러리를 앱 코드와 다른 파일로 묶는다 (Vite 8의 manualChunks = codeSplitting.groups).
+    // 앱 코드만 바뀐 배포에서는 이 파일 이름이 그대로라 재방문자는 브라우저에 저장된 것을 다시 쓴다 (라이브러리를 올릴 때만 바뀜).
+    // vendor-react는 다른 어떤 파일도 가져오지 않고, vendor-supabase는 React와 상관없다 → 두 파일 사이 순환·초기화 순서 문제가 없다 (src/test/bundle152.test.js).
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|@remix-run[\\/]router)[\\/]/, priority: 20 },
+            { name: 'vendor-supabase', test: /[\\/]node_modules[\\/](@supabase[\\/]|tslib[\\/]|iceberg-js[\\/])/, priority: 10 },
+          ],
+        },
+      },
+    },
   },
   server: {
     port: 3000,

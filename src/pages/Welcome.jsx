@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth';
 import { ErrorBox, Loading } from '../components/Status';
 import { safePath } from './Login';
 import { isGuest } from '../lib/auth';
-import { DeleteAccount } from '../components/AccountSettings';
+import DeleteAccount from '../components/DeleteAccount';
 import { APPLE_ONLY_TEXT, isAppleOnly, userProviders } from '../lib/appleAuth';
 
 /** 첫 로그인 시 닉네임 설정 */

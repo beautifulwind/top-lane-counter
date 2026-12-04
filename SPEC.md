@@ -2817,3 +2817,37 @@ RLS 원칙:
 - **문구**(합니다체, `pushNudge.js`): follow 「팔로우한 장인이 새 빌드를 올리면 휴대폰 알림으로 알려 드립니다.」, build 「다른 사람이 내 빌드를 고치면 …」(067), post 「내 글에 댓글이나 답글이 달리면 …」(074), comment 「내 댓글에 답글이 달리면 …」. 버튼 [알림 켜기]·[나중에], 보조 「[나중에]를 누르면 14일 동안 다시 묻지 않습니다.」, 결과 안내(켬·차단·허용 창 닫음).
 - **측정**: 허용 목록에 `push_prompt`(`['step', 'trigger', 'screen']`) 하나. step = view·start·granted·denied·dismissed·later·error, trigger = follow·build·post·comment. 회원 정보 없음. **GA에서 할 일**: 맞춤 측정기준(이벤트 범위) `step`·`trigger` 등록(`screen`은 있음), 필요하면 `push_prompt`의 `step=granted`를 주요 이벤트로.
 - **테스트**: `pushNudge151.test.jsx` 14개 — 판정 표(게스트 허용·각 불허 조건), 허용 목록, 행동 전엔 카드·권한 창 없음, [알림 켜기] 흐름과 세션 1회, 게스트 표시, [나중에] 14일, 거부·닫음, 안 보이는 경우 전부, 장인 팔로우 통합, 성공 지점·서비스 워커 무변경 확인.
+
+### 6-152. 첫 로딩 줄이기 — 잘못 딸려 온 모듈 떼기·라이브러리 묶음 분리·챔피언/상대법 화면 지연 로딩 (2026-12-04, 웹 코드·빌드 설정·테스트만, 서비스 워커·sw-build-id·DB·Edge 변경 없음, 커밋만·푸시 안 함, 앱은 다시 빌드해야 반영)
+- **조사 결과**: 예전 `analytics-*.js`는 분석 코드가 아니라 React·Supabase·라우터와 앱 공용 코드가 섞인 덩어리였다(압축 후 125.6KB). 앱 코드가 섞여 있어 배포할 때마다 파일 이름이 바뀌었고, 재방문자도 매번 다시 받았다. `index.html`이 처음 받는 JS는 27개 파일, 압축 후 213.3KB였다. 이 안에 상대법·챔피언 화면 전체, 계정 설정(Welcome → `AccountSettings`), 승인 제도 API(`api/proposals`)도 들어 있었다.
+- **1. 잘못 딸려 온 모듈 떼기**: `DeleteAccount`를 `components/DeleteAccount.jsx`로 옮겼다. 이제 `Welcome`은 이 파일만 가져오고, `AccountSettings`도 같은 파일을 쓴다. `Matchup`·`Champion`의 운영자용 `hideCounter`는 [숨기기 확정]을 누를 때 `import('../api/proposals')`로 불러온다.
+- **2. 라이브러리 묶음**: `vite.config.js`의 `build.rolldownOptions.output.codeSplitting.groups`에 두 묶음을 정했다(Vite 8에서 `manualChunks`에 해당하는 설정).
+  - `vendor-react`: react·react-dom·scheduler·react-router(-dom)·@remix-run/router
+  - `vendor-supabase`: @supabase/*·tslib·iceberg-js
+  - 두 파일은 앱 코드를 가져오지 않는다. vendor-react는 rolldown 런타임만, vendor-supabase는 아무것도 가져오지 않는다. 빌드 결과의 정적 import에 순환이 0개인 것을 확인했다. Capacitor 플러그인은 묶지 않는다.
+  - 앱 코드만 바뀐 배포에서는 vendor 파일 이름이 그대로다(가짜 주소 빌드와 실제 빌드에서 해시가 같다).
+- **3. 챔피언·상대법 화면 지연 로딩**: `App.jsx`에서 `lazyPage(loadChampion)`·`lazyPage(loadMatchup)`로 불러온다(`lib/mainPages.js`). 조각 파일을 받지 못하면 기존 lazyPage의 자동 새로고침이 처리한다.
+  - **바로 들어올 때(광고 랜딩)**: 빌드 플러그인 `main-page-preload`가 빌드 결과에서 Matchup·Champion 조각과 그 조각만 쓰는 파일 목록을 찾는다. 이 목록을 작은 스크립트로 `index.html` `<head>`에 넣고, 주소가 맞을 때만 `modulepreload`를 붙여 앱 파일과 동시에 받게 한다. 조각을 못 찾으면 빌드를 멈춘다.
+  - 앱 시작 때 `preloadMainPages()`(index.jsx)도 같은 조각 불러오기를 바로 시작한다. 다른 주소로 들어오면 load 이벤트 뒤 한가할 때(`requestIdleCallback`, 없으면 1초 뒤) 두 화면을 미리 받는다.
+  - 주소 모양은 `lib/mainPagePaths.js` 한 곳에서 정한다. 대상은 `/champion/:id`, `/champion/:t/counter/:c`이고, 작성·수정 주소는 대상이 아니다.
+- **크기(압축 후, 같은 가짜 Supabase 주소 빌드)**:
+
+  | | 전 | 후 |
+  |---|---|---|
+  | 처음 받는 JS(홈·/builds·/login 공통) | 27개, 213.3KB | 13개, 176.1KB (-37.2KB, -17%) |
+  | 상대법 직접 진입(처음 + 미리 받기) | 213.3KB | 209.9KB (176.1 + 33.8) |
+  | 챔피언 직접 진입 | 213.3KB | 182.6KB (176.1 + 6.5) |
+  | 라이브러리 | analytics 덩어리 125.6KB(앱 코드 섞임) | vendor-react 51.4KB + vendor-supabase 53.3KB(앱 코드 없음), 앱 공용 analytics 21.1KB |
+
+- **LCP(Playwright Chromium, 모바일 화면, 지연 150ms·1.6Mbps·CPU 4배 느림, 5회 중앙값)**:
+
+  | 화면 | 전 | 후 |
+  |---|---|---|
+  | 홈 | 4603ms | 3979ms |
+  | 상대법 직접 진입 | 4556ms | 4438ms |
+  | /builds | 4580ms | 3967ms |
+  | /login | 4559ms | 3930ms |
+
+  - Supabase·Data Dragon은 가짜 응답으로 바로 돌려준 조건이다. 그래서 JS 차이만 반영되며, 실제 폰 숫자와는 다르다.
+- **브라우저 확인(Playwright, 빌드 결과)**: 홈, 상대법, 챔피언, /builds, /login, /me(비로그인 → /login, 가짜 로그인 세션 → 마이페이지)에서 pageerror·콘솔 오류가 없었다. 홈 → 챔피언 → 상대법 화면 이동도 정상이었다.
+- **테스트**: `bundle152.test.jsx`를 추가했다(import 경로, 묶음 규칙, 서비스 워커·sw-build-id 유지, lazyPage, 주소 모양, 바로 진입·한가할 때 미리 받기, index.html 미리 받기 스크립트 동작·조각 누락 시 빌드 실패). 기존 테스트는 고치지 않았고 그대로 통과한다.

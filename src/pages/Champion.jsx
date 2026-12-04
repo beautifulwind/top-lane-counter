@@ -6,7 +6,6 @@ import { rankChampions, tokenize } from '../lib/championSearch';
 import { useAsync } from '../lib/useAsync';
 import { ErrorBox, Loading } from '../components/Status';
 import { useAuth } from '../lib/auth';
-import { hideCounter } from '../api/proposals';
 import NoteForm from '../components/NoteForm';
 import EnemyCard from '../components/EnemyCard';
 import SectionHead from '../components/SectionHead';
@@ -222,6 +221,8 @@ export default function Champion() {
                       busyLabel="숨기는 중…"
                       onCancel={() => setHiding(null)}
                       onSubmit={async (reason) => {
+                        // 6-152: 운영자만 쓰는 승인 제도 API는 누를 때 불러온다 (챔피언 화면 첫 로딩에서 뺀다)
+                        const { hideCounter } = await import('../api/proposals');
                         await hideCounter(c.id, reason);
                         setHiding(null);
                         setDone(`숨겼습니다: ${title}`);

@@ -15,7 +15,6 @@ import NoteForm from '../components/NoteForm';
 import MoreMenu from '../components/MoreMenu';
 import ContributorsDialog from '../components/ContributorsDialog';
 import WikiReportBox from '../components/WikiReport';
-import { hideCounter } from '../api/proposals';
 import { LevelList, SummaryBox } from '../components/DocView';
 import SectionHead from '../components/SectionHead';
 import { AlertIcon, LayersIcon, ThumbIcon, TrendingUpIcon } from '../components/Icons';
@@ -207,6 +206,8 @@ export default function Matchup() {
           busyLabel="숨기는 중…"
           onCancel={() => setHiding(null)}
           onSubmit={async (reason) => {
+            // 6-152: 운영자만 쓰는 승인 제도 API는 누를 때 불러온다 (상대법 화면 첫 로딩에서 뺀다)
+            const { hideCounter } = await import('../api/proposals');
             await hideCounter(data.matchup.counter.id, reason);
             navigate(`/champion/${targetId}`, { state: { done: `숨겼습니다: ${title}` } });
           }}

@@ -10,7 +10,9 @@ import { startNativeLogin } from './api/auth';
 import { startNativePush } from './lib/nativePush';
 import { startAnalytics } from './lib/analytics';
 import { consumePushMark } from './lib/sw';
+import { preloadMainPages } from './lib/mainPages';
 
+preloadMainPages(); // 6-152: /champion/… 으로 바로 들어오면 그 화면 조각을 바로, 아니면 첫 화면 뒤 한가할 때 챔피언·상대법 화면을 미리 받는다
 blockStrayFileDrops(); // 사진을 첨부 칸 밖에 떨어뜨려도 새 탭으로 열리지 않게
 startWebOnlyFeatures(); // 웹에서만: [앱 설치] 설치 창 잡기 + 서비스 워커(오프라인 안내·새 버전 알림). 앱(Capacitor)에서는 끔
 startBackButton(); // 앱에서만: 안드로이드 뒤로가기 = 열린 창 닫기 → 이전 화면 → 첫 화면이면 종료

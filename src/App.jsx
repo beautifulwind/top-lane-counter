@@ -3,8 +3,6 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams, u
 import Layout from './components/Layout';
 import ErrorBoundary from './components/ErrorBoundary';
 import Home from './pages/Home';
-import Champion from './pages/Champion';
-import Matchup from './pages/Matchup';
 import { APPROVAL_ENABLED, APPROVAL_OFF_NOTICE } from './lib/features';
 import NotFound from './pages/NotFound';
 import Login from './pages/Login';
@@ -14,7 +12,11 @@ import { Analytics } from './lib/analytics';
 import { RequireLogin } from './components/RequireOperator';
 import { lazyPage } from './lib/lazyPage';
 import { loadTitleInfo } from './lib/titles';
+import { loadChampion, loadMatchup } from './lib/mainPages';
 
+// 6-152: 챔피언·상대법 화면도 처음 쓸 때 불러온다. 바로 들어오면 시작하자마자, 아니면 한가할 때 미리 받는다 (lib/mainPages.js, vite.config.js)
+const Champion = lazyPage(loadChampion);
+const Matchup = lazyPage(loadMatchup);
 const Me = lazyPage(() => import('./pages/Me'));
 const MySettings = lazyPage(() => import('./pages/MySettings'));
 const Board = lazyPage(() => import('./pages/Board'));
