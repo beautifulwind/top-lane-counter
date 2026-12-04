@@ -1488,13 +1488,11 @@ a.inf-link:hover .user-nick, a.inf-link:focus-visible .user-nick { text-decorati
 .store-pill:hover { background: var(--store-pill-hover); }
 .store-pill:focus-visible { outline: 2px solid var(--brand-ring); outline-offset: 2px; }
 .store-pill-icon { width: 36px; padding: 0; }
-.store-links-soon { margin: 4px 0 0 !important; font-size: var(--fs-xs); color: var(--muted); }
 .store-links-sm { margin: 12px 0 0; width: 100%; max-width: 360px; }
 .store-links-sm .store-links-row { justify-content: center; gap: 6px; }
 .store-links-sm .store-pill { min-height: 30px; padding: 0 10px; font-size: var(--fs-xs); font-weight: 500; }
 .store-links-sm .store-pill svg { width: 15px; height: 15px; }
 .store-links-sm .store-pill-icon { width: 30px; padding: 0; }
-.store-links-sm .store-links-soon { text-align: center; }
 
 /* 첫 화면 "등록된 빌드 수" 알약 배지 — 제목 오른쪽 옆, 못 들어가면 제목 아래 줄 (SPEC 6-78) */
 .home-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 6px; }

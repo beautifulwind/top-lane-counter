@@ -2801,3 +2801,10 @@ RLS 원칙:
 - **앱(Capacitor) 푸시**: 바꾸지 않았다. `pushNotificationActionPerformed` → `onPushOpen` → Layout이 `push_open`(`channel=app_push`)을 보내는 구조(꺼져 있다가 켜져도 첫 구독 때 넘김)라 코드상 찍힌다. 0건인 이유는 앱 푸시 발송 설정(072 Apple·Firebase·Codemagic)과 앱 재빌드 상태 확인이 필요하다.
 - **테스트**: `sw.test.js`(새 창 주소에 표시, 쿼리·해시 위치, 다른 사이트 주소는 알림 화면+표시, 열린 탭 경로는 표시 없음, 캐시 규칙 그대로), `pushOpen149.test.jsx` 6개(표시 제거·다른 쿼리 유지, 로그인 확인 뒤 push_open 한 번·새로고침 재전송 없음, 표시 없으면 아무것도 안 함·회원 주소는 other, 운영자 미전송, 광고 utm 유지·page_location에 utm만, 열린 탭 OPEN_PATH 경로).
 - **GA에서 할 일**: 맞춤 측정기준(이벤트 범위)에 `kind`·`channel` 등록(없으면), 필요하면 `push_open`을 주요 이벤트로.
+
+### 6-150. Google Play 칩 실제 설치 페이지 연결 (2026-12-04, 웹 코드·테스트만, DB·Edge·앱 변경 없음, 커밋만·푸시 안 함)
+- **위치 점검**: 칩 묶음은 `src/components/StoreLinks.jsx` 한 곳에 정의되고, 로그인 창(`Login.jsx`, size="sm")과 푸터(`Layout.jsx`, `/login` 제외)에서 쓴다. 스토어 주소는 `src/lib/storeLinks.js`(`PLAY_STORE_URL`·`APP_STORE_URL`·`INSTAGRAM_URL`)에서만 정하고, 앱 업데이트 배너(`storeUrlFor`)도 같은 주소를 쓴다. 홈·설정 등 다른 화면에는 같은 칩이나 스토어 링크가 없다.
+- **바꾼 것**: `PLAY_STORE_URL`이 비어 있어 [Google Play]가 「준비 중입니다」 버튼이었다 → `https://play.google.com/store/apps/details?id=com.topsinbyeongja.app`로 채워 새 탭 링크(`target="_blank"`, `rel="noopener noreferrer"`)로. 「준비 중」 상태·글·CSS는 지웠다. 예전에 배너용으로 따로 있던 `PLAY_STORE_FALLBACK_URL`은 같은 주소라 합쳤다(`storeUrlFor('android')` = `PLAY_STORE_URL`). App Store 칩은 이미 `https://apps.apple.com/kr/app/id6835358085`로 연결돼 있었다(변경 없음).
+- **앱 안 숨김**: 이미 처리돼 있었다 — Capacitor 앱(iOS·Android)에서는 스토어 칩을 그리지 않고(로그인 창 sm은 아무것도 없음, 푸터는 작은 [인스타그램] 글자 링크만), 6-78. 테스트로 확인.
+- **클릭 측정**: 새 이벤트 없이 기존 `outbound_click`(허용 목록)의 `target`으로 구분 — 위임 클릭 감시가 `classifyHost`로 `play.google.com`→`google_play`, `apps.apple.com`→`app_store`, `instagram.com`→`instagram`을 이미 보낸다(코드 변경 없음). 앱에는 칩이 없어 측정도 없다.
+- **테스트**: `storeLinks.test.jsx`에 Play 링크 주소·새 탭 속성(md·sm)·「준비 중」 없음·배너 주소 일치, 세 칩 클릭의 `outbound_click` target 3종(새 이벤트 `store_click` 없음) 추가. 앱 숨김 테스트는 기존 것 유지.

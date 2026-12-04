@@ -1,42 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
 import { isNativeApp } from '../lib/native';
 import { APP_STORE_URL, INSTAGRAM_URL, PLAY_STORE_URL } from '../lib/storeLinks';
 
-const SOON = '준비 중입니다';
-
 /**
  * [Google Play] [App Store] [인스타그램] 알약 버튼 묶음 (SPEC 6-70).
- * 웹 브라우저에서는 알약 3개. iOS·Android 앱 안에서는 스토어 배지를 그리지 않고(Apple 심사 2.3.10: 다른 플랫폼 로고),
+ * 웹 브라우저에서는 알약 3개(모두 새 탭 링크, 클릭은 기존 outbound_click의 target으로 센다: google_play·app_store·instagram, 6-150). iOS·Android 앱 안에서는 스토어 배지를 그리지 않고(Apple 심사 2.3.10: 다른 플랫폼 로고),
  * 작은 단색 [인스타그램] 글자 링크만 보인다 (6-78). 앱의 size="sm"(로그인 창)은 예전처럼 아무것도 그리지 않는다.
  * size="sm"은 로그인 창용 작은 변형.
  */
 export default function StoreLinks({ size = 'md' }) {
-  const [soon, setSoon] = useState(false);
-  const timer = useRef(null);
-  useEffect(() => {
-    return () => clearTimeout(timer.current);
-  }, []);
-
   if (isNativeApp()) return size === 'sm' ? null : <InstagramTextLink />;
-
-  const showSoon = () => {
-    setSoon(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setSoon(false), 2500);
-  };
 
   return (
     <div className={`store-links store-links-${size}`}>
       <div className="store-links-row">
-        {PLAY_STORE_URL ? (
-          <a className="store-pill" href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" aria-label="Google Play에서 앱 받기">
-            <PlayIcon /> <span>Google Play</span>
-          </a>
-        ) : (
-          <button type="button" className="store-pill" onClick={showSoon} aria-label="Google Play (준비 중)">
-            <PlayIcon /> <span>Google Play</span>
-          </button>
-        )}
+        <a className="store-pill" href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" aria-label="Google Play에서 앱 받기">
+          <PlayIcon /> <span>Google Play</span>
+        </a>
         <a className="store-pill" href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" aria-label="App Store에서 앱 받기">
           <AppleIcon /> <span>App Store</span>
         </a>
@@ -44,7 +23,6 @@ export default function StoreLinks({ size = 'md' }) {
           <InstagramIcon />
         </a>
       </div>
-      {soon && <p className="store-links-soon" role="status">{SOON}</p>}
     </div>
   );
 }

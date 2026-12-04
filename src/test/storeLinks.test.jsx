@@ -8,11 +8,27 @@ vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => cap.nat
 const { default: StoreLinks } = await import('../components/StoreLinks');
 const { AppRoutes } = await import('../App');
 const { fakeFetch } = await import('./fakeDdragon');
-const { APP_STORE_URL, INSTAGRAM_URL } = await import('../lib/storeLinks');
+const analytics = await import('../lib/analytics');
+const { APP_STORE_URL, INSTAGRAM_URL, PLAY_STORE_URL, storeUrlFor } = await import('../lib/storeLinks');
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); cap.native = false; });
 
 describe('스토어 이동 버튼 (SPEC 6-70)', () => {
+  test('클릭 측정(6-150): 새 이벤트 없이 기존 outbound_click의 target만 구분 — google_play·app_store·instagram, 앱에서는 칩이 없어 측정도 없다', () => {
+    analytics.resetAnalyticsForTest();
+    analytics.deps.prod = () => true; analytics.deps.host = () => 'topsinbyeongja.com'; analytics.deps.origin = () => 'https://topsinbyeongja.com';
+    analytics.startAnalytics();
+    analytics.reportPageView({ pathname: '/', known: true, operator: false });
+    render(<StoreLinks />);
+    document.querySelectorAll('a.store-pill').forEach((a) => a.addEventListener('click', (e) => e.preventDefault()));
+    for (const name of [/Google Play/, /App Store/, /인스타그램/]) fireEvent.click(screen.getByRole('link', { name }));
+    const events = window.dataLayer.map((a) => [...a]).filter((e) => e[0] === 'event');
+    expect(events.map((e) => e[1])).toEqual(['outbound_click', 'outbound_click', 'outbound_click']);
+    expect(events.map((e) => e[2].target)).toEqual(['google_play', 'app_store', 'instagram']);
+    expect(Object.keys(analytics.GA_EVENTS)).not.toContain('store_click');
+    analytics.resetAnalyticsForTest();
+  });
+
   test('웹: 세 버튼이 보이고 App Store·인스타그램은 새 탭 링크', () => {
     render(<StoreLinks />);
     const apple = screen.getByRole('link', { name: /App Store/ });
@@ -25,10 +41,20 @@ describe('스토어 이동 버튼 (SPEC 6-70)', () => {
     expect(ig.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
-  test('Google Play는 주소가 비어 있으면 이동 없이 "준비 중입니다"', () => {
-    render(<StoreLinks size="sm" />);
-    fireEvent.click(screen.getByRole('button', { name: /Google Play/ }));
-    expect(screen.getByRole('status').textContent).toBe('준비 중입니다');
+  test('Google Play: 실제 설치 페이지로 가는 새 탭 링크 (6-150) — 로그인 창(sm)에서도 같다', () => {
+    expect(PLAY_STORE_URL).toBe('https://play.google.com/store/apps/details?id=com.topsinbyeongja.app');
+    for (const size of ['md', 'sm']) {
+      const { unmount } = render(<StoreLinks size={size} />);
+      const play = screen.getByRole('link', { name: /Google Play/ });
+      expect(play.getAttribute('href')).toBe(PLAY_STORE_URL);
+      expect(play.getAttribute('target')).toBe('_blank');
+      expect(play.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(screen.queryByRole('button', { name: /Google Play/ })).toBeNull();
+      expect(screen.queryByRole('status')).toBeNull(); // 「준비 중입니다」는 없다
+      unmount();
+    }
+    expect(storeUrlFor('android')).toBe(PLAY_STORE_URL); // 업데이트 배너와 같은 주소
+    expect(storeUrlFor('ios')).toBe(APP_STORE_URL);
   });
 
   test('네이티브 앱(iOS·Android): 스토어 배지는 없고 작은 단색 [인스타그램] 링크만 (6-78)', () => {
