@@ -125,17 +125,17 @@ test('저장이 안 되는 기기: 이번 실행 동안만 숨기고 오류는 �
   expect(isSnoozed('1.3.0')).toBe(true);
 });
 
-test('version.json: iOS 1.4.0·Android 1.2.0 — Android 앱 1.3·1.4.0과 iOS 1.4.0 앱에서는 배너가 뜨지 않고, _headers에 CORS·no-cache가 있다 (6-105)', async () => {
+test('version.json: iOS 1.4.0·Android 1.4.0 — 1.4.0 앱(iOS·Android)에서는 배너가 뜨지 않고, Android 1.3 이하 앱에는 안내가 뜨며, _headers에 CORS·no-cache가 있다 (6-105)', async () => {
   const v = JSON.parse(readFileSync('public/version.json', 'utf8'));
-  expect(v).toEqual({ ios: '1.4.0', android: '1.2.0' }); // 출시 뒤에만, 출시된 플랫폼만 올린다
-  expect(compareVersions(v.android, '1.3')).toBe(-1);
+  expect(v).toEqual({ ios: '1.4.0', android: '1.4.0' }); // 출시 뒤에만, 출시된 플랫폼만 올린다
+  expect(compareVersions(v.android, '1.4.0')).toBe(0); // 6-146: Android 1.4.0 출시
+  expect(compareVersions(v.android, '1.3')).toBe(1); // Android 1.3 앱에는 안내가 뜬다
   expect(compareVersions(v.ios, '1.4.0')).toBe(0); // 6-140: iOS 1.4.0 출시
   expect(compareVersions(v.ios, '1.3')).toBe(1); // iOS 1.3 앱에는 안내가 뜬다
-  expect(compareVersions('1.3', '1.2.0')).toBe(1);
   cap.installed = '1.3';
   fetchMock.mockResolvedValueOnce(json(v));
-  expect(await checkAppUpdate()).toBeNull();
-  // 6-138: 저장소의 앱 버전은 1.4.0 (version.json은 출시 뒤에 올린다). Android 1.4.0 앱은 지금 version.json(android 1.2.0)으로는 배너가 뜨지 않는다
+  expect((await checkAppUpdate())?.latest).toBe('1.4.0');
+  // Android 1.4.0 앱은 같은 버전이라 배너 없음
   cap.installed = '1.4.0';
   fetchMock.mockResolvedValueOnce(json(v));
   expect(await checkAppUpdate()).toBeNull();

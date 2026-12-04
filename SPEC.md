@@ -2760,3 +2760,6 @@ RLS 원칙:
 - **점검 결과(웹 CSS)**: 상단 바(sticky, `padding-top`+높이), 메뉴 패널, 검색 패널, 모달·미디어 뷰어, 하단 새 버전 안내, 푸터, 시트는 이미 `env(safe-area-inset-*)`를 쓴다. 빠진 곳은 하나: `.restriction-toast`(제한 알림 토스트)의 좌우가 가로 화면에서 좌우 인셋(3버튼 내비게이션·컷아웃)을 무시했다 → 좌우에 `env(safe-area-inset-left/right, 0px)`를 더했다. 세로 화면·웹 PWA·iOS 세로는 인셋이 0이라 그대로(가로 화면의 노치·막대 옆만 안쪽으로).
 - **테스트**: `edgeToEdge144.test.js` — targetSdk·compileSdk ≥ 35, SystemBars 설정, viewport-fit=cover, 화면에 붙은 fixed/sticky 요소 중 위·아래·좌우 가장자리에 붙는 것들이 인셋을 쓰는지 규칙 단위로 검사.
 - **남은 것**: 실기기(Android 15 이상) 확인은 앱을 다시 빌드한 뒤. Play의 권고 문구는 일반 안내라 위 점검에서 문제가 나오지 않았다.
+
+### 6-146. version.json Android 1.4.0 (2026-12-04, 값만, DB·Edge·코드 변경 없음, 커밋만·푸시 안 함)
+- Android 1.4.0 출시를 반영해 `public/version.json`의 `android`만 1.2.0 → 1.4.0으로 올렸다(`{"ios":"1.4.0","android":"1.4.0"}`). 코드(`appUpdate.js`)는 값만 읽으므로 변경 없음. `appUpdate.test.jsx`의 version.json 검사를 새 값에 맞췄다(Android 1.3 앱에는 1.4.0 안내, Android·iOS 1.4.0 앱은 배너 없음). 웹 배포 후 Android 1.3 이하 앱에 업데이트 배너가 뜬다.
