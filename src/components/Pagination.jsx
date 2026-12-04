@@ -54,8 +54,9 @@ function useCompact() {
  * 쪽 나누기 상태 (SPEC 6-87): 쪽 번호는 주소 ?page=에 남아(1쪽이면 주소에 없음) 상대법에 갔다 뒤로 와도 같은 쪽이다.
  * go(n): 쪽을 바꾸면 목록 맨 위로 스크롤하고 새 쪽의 첫 줄로 초점(스크린리더). 주소 기록은 쌓지 않는다(replace).
  * 쓰는 곳: const pg = usePaging(visible.length); visible.slice(pg.start, pg.end) + <ul ref={pg.listRef}> + <Pagination {...pg} />
+ * busy(6-154, 서버가 쪽을 나눠 주는 /builds): 새 쪽을 받는 동안은 스크롤·초점 옮기기를 미뤘다가, 받은 뒤 새 쪽 첫 줄로 옮긴다.
  */
-export function usePaging(total, size = BUILD_PAGE_SIZE) {
+export function usePaging(total, size = BUILD_PAGE_SIZE, { busy = false } = {}) {
   const [params, setParams] = useSearchParams();
   const pages = Math.max(1, Math.ceil(total / size));
   const page = clampPage(params.get('page'), pages);
@@ -63,7 +64,7 @@ export function usePaging(total, size = BUILD_PAGE_SIZE) {
   const moved = useRef(false);
 
   useEffect(() => {
-    if (!moved.current) return;
+    if (!moved.current || busy) return;
     moved.current = false;
     const list = listRef.current;
     list?.scrollIntoView?.({ block: 'start' });

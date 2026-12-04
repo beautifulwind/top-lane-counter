@@ -236,6 +236,10 @@ export function resetFake() {
   fakeState.counterPageCalls = []; // champion_counters_page 인자들
   fakeState.counterPageMissing = false;
   fakeState.counterPageError = null;
+  fakeState.allBuildsCalls = []; // all_builds_page 인자들 (+ 부른 사람 me)
+  fakeState.allBuildsMissing = false; // 085 전 DB (PGRST202)
+  fakeState.allBuildsError = null;
+  fakeState.allBuildsDelay = null;
   fakeState.queryLog = [];
   fakeState.contributors = {};
   fakeState.editorCounts = {};
@@ -702,6 +706,45 @@ async function rpc(name, args) {
           return {
             id: c.id, counter_champion: c.counter_champion, rank, summary: top?.summary || doc?.summary || '',
             top_build_id: top?.id ?? null, top_influencer: !!top && inf(top),
+          };
+        }),
+      }),
+      error: null,
+    };
+  }
+  if (name === 'all_builds_page') {
+    // 085: 공개 빌드(빌드·상대법 approved)를 추천순(장인 → 추천 → 최신 → id) 또는 최신순(최신 → id)으로 쪽 나누기.
+    // 차단한 사람 빌드는 빼고 hidden에 센다. 너무 큰 쪽은 마지막 쪽. author는 장인일 때만, author_id는 없음.
+    // /builds가 알아서 부르는 것이라 rpcCalls·queryLog에는 넣지 않고 allBuildsCalls에 남긴다.
+    // fakeState.allBuildsMissing = 085 전 DB, allBuildsError = 그 밖의 실패
+    const me = fakeState.session?.user?.id ?? null;
+    (fakeState.allBuildsCalls ??= []).push({ ...structuredClone(args), me });
+    if (fakeState.allBuildsDelay) await fakeState.allBuildsDelay; // 느린 응답 흉내 (받는 동안 화면)
+    if (fakeState.allBuildsMissing) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.all_builds_page(p_page, p_size, p_sort) in the schema cache' } };
+    if (fakeState.allBuildsError) return { data: null, error: { code: 'P0001', message: fakeState.allBuildsError } };
+    if (fakeState.error) return { data: null, error: { message: fakeState.error } };
+    const blocked = new Set(TABLES.user_blocks.filter((k) => k.blocker_id === me).map((k) => k.blocked_id));
+    const au = (b) => (Array.isArray(b.author) ? b.author[0] : b.author) ?? null;
+    const counterOf = (b) => (Array.isArray(b.counter) ? b.counter[0] : b.counter) ?? TABLES.counters.find((c) => c.id === b.counter_id);
+    const pub = TABLES.builds.filter((b) => b.status === 'approved' && counterOf(b)?.status === 'approved');
+    const shown = pub.filter((b) => !(b.author_id && blocked.has(b.author_id)));
+    const rec = args.p_sort !== 'recent';
+    const t = (b) => Date.parse(b.created_at) || 0;
+    shown.sort((a, b) => (rec ? Number(!!au(b)?.influencer) - Number(!!au(a)?.influencer) || (b.up_count ?? 0) - (a.up_count ?? 0) : 0)
+      || t(b) - t(a) || b.id - a.id);
+    const size = Math.min(Math.max(args.p_size ?? 20, 1), 100);
+    const pages = Math.max(1, Math.ceil(shown.length / size));
+    const pg = Math.min(Math.max(args.p_page ?? 1, 1), pages);
+    return {
+      data: structuredClone({
+        total: pub.length, hidden: pub.length - shown.length, page: pg, pages, size,
+        items: shown.slice((pg - 1) * size, pg * size).map((b) => {
+          const a = au(b);
+          const c = counterOf(b);
+          return {
+            id: b.id, name: b.name ?? null, seq: b.seq ?? null, max_skill: b.max_skill ?? null, up: b.up_count ?? 0, difficulty: b.difficulty ?? null,
+            created_at: b.created_at, target: c.target_champion, mine: c.counter_champion,
+            author: a?.influencer ? { influencer: a.influencer, nickname: a.nickname ?? null, photo_path: a.photo_path ?? null } : null,
           };
         }),
       }),

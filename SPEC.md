@@ -2903,3 +2903,38 @@ RLS 원칙:
   - `writeGate153on.test.jsx`(켜짐 고정): 로그인 전 열림·버튼·안내, 덜 쓰면 이유만, 저장 → 로그인(안내·이벤트, 서버 호출 없음) → 로그인 뒤 복원 → 등록 → 지움, [지우고 새로 쓰기], 비회원 복원, 닉네임 없는 회원은 `/welcome` 먼저, 다른 화면에는 안 채움, 새 상대법, 챔피언 빈 화면 링크, 게시판·빌드 고치기는 벽 유지, 예전 모양 값.
   - 기존 `adPrep148`·`builds`·`championEmpty`·`proposals`는 로그인 벽을 검사하는 부분이 있어 스위치를 꺼짐으로 고정했다. `auth`·`wikiBuilds`는 영향이 없었다.
   - 전체 테스트, `npm run build`. Playwright로 꺼짐·켜짐 빌드를 각각 확인했다(로그인 벽·안내·앱 안 브라우저·게시판 벽·챔피언 빈 화면 링크, 켜짐에서 가짜 로그인 세션으로 복원과 지우기, 콘솔 오류 없음).
+
+### 6-154. 전체 빌드 목록(/builds) 서버 쪽 나누기 — 읽기 함수 085 all_builds_page + 1분 재사용 (2026-12-04, 085 파일만·운영 DB 미실행, 커밋만·푸시 안 함, 웹만·앱은 다시 빌드해야 반영)
+- **배경**: /builds는 공개 빌드를 1000줄씩 **전부** 받아 화면에서 정렬·차단 숨김·20개씩 나누기를 했다. 빌드가 늘수록 첫 화면이 느려지고, 일반 회원의 author_id·닉네임까지 내려갔다.
+- **DB (085, 새 읽기 함수 1개만, 표·정책·인덱스·RLS 변경 없음)**: `all_builds_page(p_sort text default 'recommended', p_page integer default 1, p_size integer default 20) → jsonb`
+  - `{ total, hidden, page, pages, size, items: [{ id, name, seq, max_skill, up, difficulty, created_at, target, mine, author }] }`
+  - 공개 조건은 지금 쿼리(publicBuilds)와 같다: 빌드·상대법 모두 approved. 운영자·감독관·작성자 본인도 같은 목록이다.
+  - 추천순 = compareAllBuilds(장인 → 추천 → 최신 → id), `recent` = compareRecentBuilds(최신 → id), 그 밖의 값은 추천순.
+  - 차단(061): 부른 사람이 차단한 사람의 빌드는 items에서 빼고 hidden에 센다. total은 차단 포함 전체(배지와 같은 수), pages는 보이는 수 기준.
+  - 쪽: 0·null → 1, 너무 크면 마지막 쪽(그 번호를 page로), 크기 1~100.
+  - author는 작성자가 지금 장인일 때만 `{ influencer, nickname, photo_path }`, 아니면 null. author_id는 돌려주지 않는다(나가는 정보가 줄어든다).
+  - security definer + search_path '', anon·authenticated 실행, public 회수. 쓰기 함수 107/32/75 그대로, 읽기 함수 73 → 74.
+  - 되돌리기는 파일 맨 위 주석(`drop function` 하나). 확인: `scripts/check_all_builds_page_before.sql`·`_after.sql`(after: 존재, 비로그인 total = 기존 쿼리 개수, 차단 제외, 모든 쪽 순서 = 화면 규칙, 공개 범위·작성자 정보, 함수·정책·인덱스 지문, EXPLAIN ANALYZE).
+  - 로컬 검사 `supabase/tests/all_builds_page_test.sql`(25개). 다른 SQL 검사 10개 파일의 읽기 함수 수 기대값을 +1 했다.
+- **웹**
+  - `api/allBuilds.getAllBuildsPage({ sort, page, userId, blockKey, hide })`: 함수로 한 쪽만 받는다. **PGRST202(085 전 DB)면** 예전 `getAllPublicBuilds`로 같은 모양을 만든다(이번 실행 동안 기억, 다시 묻지 않음). 다른 실패는 예전처럼 오류·[다시 시도].
+  - **1분 재사용**: (사람·차단 목록·정렬·쪽)마다 1분. 예전 방식이면 전부 받은 목록을 1분 재사용(쪽을 오가도 다시 받지 않음). 실패는 기억하지 않는다.
+    빌드 쓰기 함수(`api/builds.js` rpc: 등록·수정·숨김 등)와 상대법 승인·숨김(`api/proposals.js` rpc) 직후 `invalidateAllBuilds()`. 추천(vote_build)은 지우지 않으므로 추천 수는 길어야 1분 늦게 보인다.
+  - `pages/AllBuilds.jsx`: 로그인 확인이 끝난 뒤 묻는다(비로그인으로 먼저 묻지 않음). 새 쪽·정렬을 받는 동안 보던 쪽을 그대로 두고 `aria-busy`. 서버가 쪽을 맞추면 주소 `?page=`도 고친다(고친 주소로 다시 묻지 않음). 챔피언 지도도 예전처럼 함께 준비된 뒤 그린다.
+    문장(차단 안내·빈 목록 두 가지)·`aria-label 공개된 빌드 N개`·정렬 칩·[빌드 쓰기]·쪽 번호는 그대로다.
+  - `usePaging(total, size, { busy })`: 받는 동안 스크롤·초점 옮기기를 미뤘다가 새 쪽 첫 줄로.
+  - 배지 숫자는 받은 total로 맞춘다(예전과 같은 수).
+- **카드 모양(장인이 아닌 작성자)**: BuildRow·BuildTitle은 `isInfluencerBuild`(author.influencer)일 때만 닉네임·사진·뱃지·주황 카드를 그린다. 일반 회원·탈퇴 작성자는 예전에도 닉네임이 카드에 없었으므로 author null이어도 **같은 HTML**이다(테스트로 비교). 다른 점 없음.
+- **지킨 것**: 로그인·비회원·닉네임·Turnstile, 서비스 워커·sw-build-id·lazyPage, GA 이벤트(build_open click의 card_kind는 카드 class로 정해져 그대로, pagination·filter_change·cta_click·empty_result_view·api_error)·UTM, RLS, 합니다체, C-1(vendor·lazyPage: 첫 로딩 JS 그대로), C-2(WRITE_GATE_ENABLED 무관).
+- **테스트**: `buildsPage154.test.jsx`(15개: 쪽 크기·캐시 상수, 한 쪽만 묻기, 모든 쪽 순서 = 예전 방식(추천·최신, 서버·예전 두 방식), PGRST202 대체, 다른 실패는 오류, 1분 재사용·만료·빌드 숨김 시 지움, 캐시 키, 너무 큰 쪽 → 주소 고침, 정렬 칩·받는 동안 목록 유지, 로그인 사람으로 한 번, 차단, 카드 HTML 비교, 응답에 일반 회원 닉네임 없음, 빈 목록, GA). `allBuilds`·`buildPatch097`은 새 쪽·정렬이 비동기라 기다리는 줄만 고쳤다. fakeSupabase에 all_builds_page 흉내(없음·실패·느림).
+- **측정**(Playwright, 폰 화면·CPU 4배 느리게, 응답마다 150ms + gzip 크기/1.6Mbps 지연, 가짜 공개 빌드 N개, 3번 중앙값)
+
+  | N | 목록 요청 (전 → 뒤) | 받는 양 gzip (전 → 뒤) | 첫 카드 표시 (전 → 뒤) | 2쪽 넘김 (전 → 뒤) |
+  |---|---|---|---|---|
+  | 100 | 1 → 1 | 2.2KB → 0.7KB | 1161 → 1170ms | 230 → 366ms |
+  | 1,000 | 2 → 1 | 17.7KB → 0.7KB | 1439 → 1050ms | 300 → 421ms |
+  | 5,000 | 6 → 1 | 88.6KB → 0.7KB | 2565 → 1063ms | 269 → 408ms |
+  | 1,000, 085 전 DB(대체) | 3(함수 1 + 예전 2) | 17.8KB | 1505ms | 169ms(1분 재사용) |
+
+  - LCP는 제목 글자라 전후 비슷하다(486~590ms). 첫 로딩 JS 12개 176.2KB(6-152와 같음).
+  - 2쪽 넘김은 서버에 다시 묻느라 0.1초쯤 늦어졌다. 대신 받는 동안 보던 쪽이 그대로 보인다. 한 번 본 쪽은 1분 동안 바로 나온다.

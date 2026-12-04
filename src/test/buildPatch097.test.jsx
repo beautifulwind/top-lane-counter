@@ -129,11 +129,11 @@ test('/builds 정렬 칩: 기본 = 추천순(칩 눌림, 주소에 없음) → �
   expect(ids()).toEqual([203, 202, 201, 204]); // 장인 → 추천 → 최신 (기존 기본 그대로)
   fireEvent.click(chip('최신순'));
   await waitFor(() => expect(where).toBe('/builds?sort=recent'));
-  expect(ids()).toEqual([204, 203, 202, 201]);
+  await waitFor(() => expect(ids()).toEqual([204, 203, 202, 201])); // 6-154: 서버에서 그 정렬로 받아 온 뒤
   expect(chip('최신순')).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(chip('추천순'));
   await waitFor(() => expect(where).toBe('/builds'));
-  expect(ids()).toEqual([203, 202, 201, 204]);
+  await waitFor(() => expect(ids()).toEqual([203, 202, 201, 204]));
 });
 
 test('/builds 정렬 칩: 잘못된 ?sort= 값은 추천순, 칩을 바꾸면 1쪽으로(page 삭제)', async () => {
@@ -146,7 +146,7 @@ test('/builds 정렬 칩: 잘못된 ?sort= 값은 추천순, 칩을 바꾸면 1�
   await waitFor(() => expect(rows()).toHaveLength(5));
   fireEvent.click(chip('최신순'));
   await waitFor(() => expect(where).toBe('/builds?sort=recent'));
-  expect(rows()).toHaveLength(20);
+  await waitFor(() => expect(rows()).toHaveLength(20)); // 6-154: 서버에서 1쪽을 받아 온 뒤
   // 쪽 번호는 최신순 상태를 유지한 채 넘어간다
   fireEvent.click(within(screen.getByRole('navigation', { name: '쪽 이동' })).getByRole('button', { name: '2쪽' }));
   await waitFor(() => expect(where).toBe('/builds?sort=recent&page=2'));

@@ -72,7 +72,7 @@ create function pg_temp.state(u uuid, m text) returns jsonb language plpgsql as 
 begin perform pg_temp.as_user(u); return public.member_follow_state(m); end $$;
 
 -- ===== 1. 모양·권한·함수 수 =====
-select t.ok('함수 수: 쓰기 105 → 107 / 첫 줄 검사 31 → 32 / 허용 목록 74 → 75 · 읽기 70 → 72(+ 084 member_pages_open = 73) (' || pg_temp.counts() || ')', pg_temp.counts() = '107/32/75/73');
+select t.ok('함수 수: 쓰기 105 → 107 / 첫 줄 검사 31 → 32 / 허용 목록 74 → 75 · 읽기 70 → 72(+ 084 member_pages_open · 085 all_builds_page = 74) (' || pg_temp.counts() || ')', pg_temp.counts() = '107/32/75/74');
 select t.ok('권한: follow_member·unfollow_member·my_follows_page = 로그인만 / member_follow_state = 비로그인·로그인 / public 회수',
   has_function_privilege('authenticated', 'public.follow_member(uuid)', 'execute') and not has_function_privilege('anon', 'public.follow_member(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.unfollow_member(uuid)', 'execute') and not has_function_privilege('anon', 'public.unfollow_member(uuid)', 'execute')
@@ -405,8 +405,8 @@ alter table public.notifications add constraint notifications_kind_check check (
   'build_edited',
   'warning_received'));
 commit;
-select t.ok('되돌리기: 쓰기 105/31/74 · 읽기 70 · push_group 074 본문(2be75ed9…) · 표·트리거·허용 목록 줄 없음 (' || pg_temp.counts() || ')',
-  pg_temp.counts() = '105/31/74/70'
+select t.ok('되돌리기: 쓰기 105/31/74 · 읽기 71(085 포함) · push_group 074 본문(2be75ed9…) · 표·트리거·허용 목록 줄 없음 (' || pg_temp.counts() || ')',
+  pg_temp.counts() = '105/31/74/71'
   and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.push_group(text)'::regprocedure) = '2be75ed999aa158e20557beda4db0814'
   and to_regclass('public.member_follows') is null and to_regclass('public.member_page_notices') is null
   and not exists (select 1 from pg_trigger where tgname in ('member_follows_to_influencer', 'counters_member_page_notice', 'builds_member_page_notice', 'user_blocks_unfollow_member'))

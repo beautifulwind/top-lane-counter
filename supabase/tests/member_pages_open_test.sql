@@ -119,8 +119,8 @@ select t.ok('내부 member_page_open은 여전히 비로그인·로그인 실행
 select t.ok('열림 판단은 member_page_open을 부름 (조건을 새로 쓰지 않음 - 본문에 profiles·builds가 없음)',
   (select prosrc ~ 'public\.member_page_open\(' and prosrc !~ 'public\.(profiles|builds|counters)\b' and prosrc !~ 'member_page_min_builds'
      from pg_proc where oid = 'public.member_pages_open(text[])'::regprocedure));
-select t.ok('068 쓰기 함수 검사 대상이 아니고 허용 목록에도 없음 · 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75 그대로 · 읽기 72 → 73 (' || pg_temp.counts() || ')',
-  pg_temp.counts() = '107/32/75/73' and not exists (select 1 from public.restriction_exemptions where name like 'member_pages_open%'));
+select t.ok('068 쓰기 함수 검사 대상이 아니고 허용 목록에도 없음 · 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75 그대로 · 읽기 72 → 73(085 all_builds_page 포함 74) (' || pg_temp.counts() || ')',
+  pg_temp.counts() = '107/32/75/74' and not exists (select 1 from public.restriction_exemptions where name like 'member_pages_open%'));
 
 -- ===== 2. member_page(075)와 같은 결과 =====
 select pg_temp.open(array[:'R', :'S', :'X', :'I', :'GU', :'NN', :'OP', :'W', :'M', :'V']) as o1 \gset
@@ -222,5 +222,5 @@ select t.ok('다른 public 함수 지문 그대로 (member_page·member_page_ope
 begin;
 drop function if exists public.member_pages_open(text[]);
 commit;
-select t.ok('되돌리면 함수 없음 · 107/32/75/72 · 다른 함수 지문 그대로 (' || pg_temp.counts() || ')',
-  to_regprocedure('public.member_pages_open(text[])') is null and pg_temp.counts() = '107/32/75/72' and pg_temp.fn_fp() = :'fn0');
+select t.ok('되돌리면 함수 없음 · 107/32/75/73(085 포함) · 다른 함수 지문 그대로 (' || pg_temp.counts() || ')',
+  to_regprocedure('public.member_pages_open(text[])') is null and pg_temp.counts() = '107/32/75/73' and pg_temp.fn_fp() = :'fn0');

@@ -7,6 +7,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { resetCountUp } from '../components/BuildCountBadge';
 import { getPublicBuildCount, invalidateBuildCount } from '../api/buildCount';
+import { invalidateAllBuilds } from '../api/allBuilds';
 import { compareAllBuilds } from '../lib/wikiBuild';
 import { pageItems } from '../components/Pagination';
 import { fakeFetch } from './fakeDdragon';
@@ -126,11 +127,12 @@ test('20개씩 쪽 번호 — 쪽은 주소(?page=)에 남아 상대법에 갔�
   expect(within(pager()).getByRole('button', { name: '이전 쪽' })).toBeDisabled();
   fireEvent.click(within(pager()).getByRole('button', { name: '2쪽' }));
   await waitFor(() => expect(where()).toBe('/builds?page=2'));
+  // 6-154: 새 쪽은 서버에서 받아 온다 → 받은 뒤에 바뀌고, 그때 맨 위로·첫 줄로 초점
+  await waitFor(() => expect(rows()[0].querySelector('a').getAttribute('href')).toMatch(/build=320$/)); // 21번째 (추천 많은 순)
   expect(rows()).toHaveLength(20);
-  expect(rows()[0].querySelector('a').getAttribute('href')).toMatch(/build=320$/); // 21번째 (추천 많은 순)
   expect(within(pager()).getByRole('button', { name: '2쪽' })).toHaveAttribute('aria-current', 'page');
+  await waitFor(() => expect(document.activeElement).toBe(rows()[0].querySelector('a'))); // 새 쪽의 첫 줄로 초점
   expect(scroll).toHaveBeenCalled(); // 목록 맨 위로
-  expect(document.activeElement).toBe(rows()[0].querySelector('a')); // 새 쪽의 첫 줄로 초점
   fireEvent.click(rows()[5].querySelector('a'));
   expect(where()).toMatch(/^\/champion\/Darius\/counter\/Garen\?build=/);
   nav(-1);
@@ -138,7 +140,7 @@ test('20개씩 쪽 번호 — 쪽은 주소(?page=)에 남아 상대법에 갔�
   await waitFor(() => expect(rows()[0].querySelector('a').getAttribute('href')).toMatch(/build=320$/)); // 뒤로 와도 같은 쪽
   fireEvent.click(within(pager()).getByRole('button', { name: '다음 쪽' }));
   await waitFor(() => expect(where()).toBe('/builds?page=3'));
-  expect(rows()).toHaveLength(5); // 마지막 쪽 45 - 40
+  await waitFor(() => expect(rows()).toHaveLength(5)); // 마지막 쪽 45 - 40
   expect(within(pager()).getByRole('button', { name: '다음 쪽' })).toBeDisabled();
   fireEvent.click(within(pager()).getByRole('button', { name: '1쪽' }));
   await waitFor(() => expect(where()).toBe('/builds')); // 1쪽이면 주소에 없음
@@ -206,6 +208,7 @@ test('빌드가 없으면 안내, 불러오기 실패면 오류와 다시 시도
   expect(await screen.findByText('아직 공개된 빌드가 없습니다.')).toBeDefined();
   first.unmount();
   fakeState.error = 'boom';
+  invalidateAllBuilds(); // 6-154: 1분 재사용 → 1분이 지난 것처럼
   start('/builds');
   expect(await screen.findByRole('button', { name: /다시/ })).toBeDefined();
 });
