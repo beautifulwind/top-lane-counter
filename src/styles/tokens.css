@@ -100,6 +100,11 @@
   --influencer-soft: #3d1a22;    /* "장인" 태그·"장인 빌드" 바탕 */
   --influencer-line: rgba(255, 79, 109, .8);
 
+  /* 홈 인기 빌드 카드 (SPEC 6-158 시안 A): 카드 바탕·한 줄 결론 회색·「장인」 배지 주황 */
+  --home-card: #141414;
+  --home-card-muted: #9a9a9a;    /* 카드 바탕 위 6.9 */
+  --home-card-accent: #ff9a1f;
+
   /* 카카오 디자인 가이드: 배경 #FEE500, 글자·심볼 검정(85%) — 다크에서도 그대로 */
   --kakao: #FEE500;
   --kakao-hover: #F5DC00;

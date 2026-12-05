@@ -11,7 +11,6 @@ import { invalidateSearchIndex } from './api/searchIndex';
 import { resetAllBuildsForTest } from './api/allBuilds';
 import { invalidatePopularBuilds } from './api/homePopular';
 import { invalidateChampionCounts } from './api/championCounts';
-import { resetPulse } from './components/BuildCountBadge';
 import { resetRestrictionForTest } from './lib/restriction';
 import { resetWarningsForTest } from './lib/warning';
 import { clearProfilePhotoUrls } from './api/profilePhoto';
@@ -20,4 +19,4 @@ import { OPERATOR_NAV_KEY, setOperatorNav } from './lib/operatorNav';
 
 // 테스트는 진짜 Supabase 대신 가짜 데이터를 쓴다
 vi.mock('./api/supabase', () => import('./test/fakeSupabase'));
-afterEach(() => { resetFake(); resetTitleInfo(); invalidateSearchIndex(); resetAllBuildsForTest(); invalidatePopularBuilds(); invalidateChampionCounts(); resetPulse(); resetRestrictionForTest(); resetWarningsForTest(); clearProfilePhotoUrls(); clearMemberPages(); if (typeof window !== 'undefined') { setOperatorNav('admin'); window.localStorage.removeItem(OPERATOR_NAV_KEY); } });
+afterEach(() => { resetFake(); resetTitleInfo(); invalidateSearchIndex(); resetAllBuildsForTest(); invalidatePopularBuilds(); invalidateChampionCounts(); resetRestrictionForTest(); resetWarningsForTest(); clearProfilePhotoUrls(); clearMemberPages(); if (typeof window !== 'undefined') { setOperatorNav('admin'); window.localStorage.removeItem(OPERATOR_NAV_KEY); } });

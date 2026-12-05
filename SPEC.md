@@ -3017,3 +3017,24 @@ RLS 원칙:
 - **지킨 것**: 로그인·비회원·닉네임·Turnstile 흐름, RLS·권한(새 표·함수 없음), 서비스 워커·sw-build-id·lazyPage 청크 실패 복구, 6-152 vendor 분리·미리 받기, 085 `all_builds_page`와 /builds, `WRITE_GATE_ENABLED`(꺼짐)와 6-153 측정, 기존 GA 이벤트·UTM 유지, 합니다체, 6-143 [더 보기] 규칙. 웹·PWA는 배포하면 바로, Capacitor 앱은 네이티브 변경 없이 웹 묶음만 바뀌므로 다시 빌드해야 반영.
 - **운영자가 직접 확인할 것**: ① 운영자가 아닌 계정(웹) — 파동 3번 뒤 멈춤, 6개 입구를 하나씩 눌러 GA 실시간/DebugView에서 cta 값 확인 ② 비회원(시크릿 창) — 같은 확인 + /builds → 빌드 → 로그인 → 복귀 ③ 인스타 앱 안 브라우저 — utm 붙은 주소를 DM으로 열어 파동·/builds·카카오 로그인 뒤 utm 유지 ④ 폰 「동작 줄이기」 켜고 파동 없음 ⑤ PWA, 앱 다시 빌드 뒤 앱.
 - **GA에서 할 일**: 맞춤 측정기준 `cta`(이벤트 범위)가 있는지 확인(6-148, 없으면 등록), `sign_up` 주요 이벤트 표시 확인, 위 유입경로 탐색 저장 + `utm_source=instagram` 세그먼트.
+
+### 6-158. 홈 다듬기 — 알약 파동 계속 반복 + 인기 빌드 카드 시안 A + 중복 버튼 2개 제거 + cta 값 4개 (2026-12-05, 1.5 패치, 웹 코드·테스트만, DB·서버·Edge·서비스 워커·sw-build-id·vite 설정 변경 없음, 커밋만·푸시 안 함, 앱은 다시 빌드해야 반영)
+- **알약 테두리 파동**(`BuildCountBadge` `usePulse`, CSS `.build-count-pulse`)
+  - 6-157의 「3번만」 → 계속 반복: `animation: build-count-pulse 2.6s ease-out .3s infinite both`. 한 번 2.6초 중 앞 60%에 퍼지고 나머지는 쉰다(`@keyframes` 60%·100% 같은 값).
+  - 스크롤·휠·터치·누름·키 입력으로 멈추던 처리(`PULSE_STOP_EVENTS`)와 `animationend`로 칸을 지우던 처리, 「같은 방문에서 한 번만」(`resetPulse`)을 없앴다 → 홈에 다시 와도 파동이 보인다.
+  - `prefers-reduced-motion: reduce`면 계속 없음: JS(처음부터 칸을 그리지 않음) + CSS(`display: none; animation: none`).
+  - `transform`·`opacity`만 움직인다(CLS 없음, 그대로).
+- **인기 빌드 카드 시안 A**(`HomePopularBuilds.jsx`, CSS `.home-pop-*`)
+  - 왼쪽 색 띠(장인 주황·일반 회색) 없음. 카드 = 바탕 `--home-card`(#141414), 테두리 0.5px `--line`, 모서리 12px, 안쪽 12px, 카드 사이 8px. 누르면·마우스를 올리면 바탕 `--raised`.
+  - 원형 챔피언 아이콘 40px 두 개를 12px 겹쳐 하나로(카드 바탕색 2px 테두리로 겹침 구분), 사이의 「vs」 글자 칸 없음.
+  - 제목 「내 챔피언 vs 상대」는 흰색(`--text`) 굵기 500. 장인 빌드면 제목 오른쪽 같은 줄에 「장인」 배지(주황 `--home-card-accent` #ff9a1f 0.5px 테두리 + 주황 글자, `flex: none`). 장인 빌드 이름(BuildTitle)은 넣지 않는다.
+  - 한 줄 결론은 회색(`--home-card-muted` #9a9a9a) 12px 한 줄 말줄임. 오른쪽 끝 ›(Icons `Line` → aria-hidden). 추천 수는 여전히 없음.
+  - 카드 전체가 링크 하나(44px 이상, 실제 64px). li의 `.build-card`·`.is-influencer`는 그대로 둬서 GA 자동 측정(matchup_open·build_open card_kind)이 그대로 — 모양은 `ul.build-cards.home-pop-list`에서 덮어쓴다.
+  - 새 색 3개는 index.css에 색 값을 두지 않는 규칙대로 `styles/tokens.css`에 토큰으로 넣었다.
+  - 받는 동안의 빈 자리 높이 228px → 215px(새 카드 3개 높이, 390px에서 잼).
+  - 390px·320px(헤드리스 Chromium, 긴 이름 「트위스티드 페이트 vs 아우렐리온 솔」 + 장인 배지 + 긴 결론으로 확인): 제목은 두 줄로 감싸고 배지와 겹치지 않음, 배지·›는 카드 안, 결론은 한 줄 …, 가로 넘침 없음.
+- **중복 버튼 제거**: 인기 섹션 제목 오른쪽 「전체 보기 ›」(`home_popular_all`)와 목록 끝 「빌드 N개 모두 보기 →」(`home_popular_more`)를 없앴다 — 둘 다 /builds라 맨 위 「전체 빌드 둘러보기 ›」·알약과 중복. 관련 스타일(`.home-pop-all`·`.home-pop-more`)·`total` 값 전달도 정리.
+- **GA**: 허용 목록(analytics.js) 그대로, 홈 `cta_click`의 `cta` 값은 4개 — `home_pill`, `home_title`, `home_popular_card`, `home_grid_champion`.
+- **크기(같은 .env로 변경 전 HEAD 빌드와 비교)**: 처음 받는 JS 12개 177.25KB → 177.01KB(gz, −0.24KB), CSS 18.99KB → 19.16KB(gz, +0.17KB).
+- **의도한 변경으로 고친 테스트**: `home157.test.jsx`만 — 파동 3번(→ infinite·2.4초 이상·transform/opacity만), 입력·스크롤에 멈춤(→ 멈추지 않음), 같은 방문 한 번(→ 다시 와도 보임), 「전체 보기」·「모두 보기」 링크와 CSS·GA 2개(→ 없음, cta 4개), 장인 배지 「장인 빌드」·빌드 이름(→ 「장인」 같은 줄, 이름 없음), 카드 모양 CSS 검사 추가. `setupTests.js`에서 없어진 `resetPulse` 호출 제거.
+- 전체 138개 파일 1526개 통과, `npm run build` 통과. 인기 카드 matchup_open·build_open(card_kind)·격자 champion_select 테스트는 그대로 통과.

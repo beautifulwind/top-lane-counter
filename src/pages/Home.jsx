@@ -83,7 +83,7 @@ export default function Home() {
   const shown = folded ? filtered.slice(0, limit) : filtered; // 접힌 줄은 그리지 않아 키보드 초점·스크린리더에서도 빠진다
 
   const sections = {
-    popular: <HomePopularBuilds key="popular" total={buildCount} />,
+    popular: <HomePopularBuilds key="popular" />,
     champions: (champions || !error) ? (
       <section className="section" key="champions">
         <SectionHead icon={CrosshairIcon} count={gridReady && !(tokens.length >= 2 && filtered.length === 0) ? filtered.length : undefined}>상대 챔피언</SectionHead>
