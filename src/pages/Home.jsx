@@ -2,15 +2,37 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getChampions } from '../api/ddragon';
 import { getPublicBuildCount } from '../api/buildCount';
+import { getChampionCounterCounts, sortByCounterCount } from '../api/championCounts';
 import { champMatch, tokenize } from '../lib/championSearch';
+import { trackEvent } from '../lib/analytics';
 import BuildCountBadge from '../components/BuildCountBadge';
 import BuildSearch from '../components/BuildSearch';
 import HomeInfluencers from '../components/HomeInfluencers';
-import { CHAMP_VISIBLE_ROWS, gridColumnCount } from '../lib/homeLayout';
+import HomePopularBuilds from '../components/HomePopularBuilds';
+import { CHAMP_ORDER_WAIT_MS, CHAMP_VISIBLE_ROWS, HOME_SECTIONS, gridColumnCount } from '../lib/homeLayout';
 import { useAsync } from '../lib/useAsync';
 import { ErrorBox, Loading } from '../components/Status';
 import SectionHead from '../components/SectionHead';
-import { CrosshairIcon } from '../components/Icons';
+import { ChevronIcon, CrosshairIcon } from '../components/Icons';
+
+export const HOME_TITLE = '전체 빌드 둘러보기';
+export const HOME_LEAD = '라인에서 만난 상대를 고르면, 그 챔피언을 이기는 상대법과 공략을 볼 수 있습니다.';
+
+/**
+ * 격자 순서용 상대법 수 (6-157): CHAMP_ORDER_WAIT_MS 안에 오면 그 수, 아니면(느림·실패) null = 가나다순.
+ * ready가 된 뒤에는 늦게 온 값으로 다시 섞지 않는다(보던 격자가 갑자기 바뀌지 않게). 첫 화면을 막지 않는다(격자는 인기 빌드 아래).
+ */
+function useCounterCounts() {
+  const [state, setState] = useState({ ready: false, counts: null });
+  useEffect(() => {
+    let done = false;
+    const finish = (counts) => { if (!done) { done = true; setState({ ready: true, counts }); } };
+    const timer = setTimeout(() => finish(null), CHAMP_ORDER_WAIT_MS);
+    getChampionCounterCounts().then(finish, () => finish(null));
+    return () => { done = true; clearTimeout(timer); };
+  }, []);
+  return state;
+}
 
 export default function Home() {
   const { data: champions, error, loading, retry } = useAsync(getChampions, []);
@@ -23,18 +45,24 @@ export default function Home() {
     return () => { live = false; };
   }, []);
 
+  const order = useCounterCounts();
+
   const tokens = useMemo(() => tokenize(query), [query]);
   // 격자: 모든 단어가 맞는 챔피언 (이름·초성·영문·별명, 6-61). 단어가 둘 이상이면 후보 목록이 주인공이라 격자는 숨긴다
+  // 6-157: 검색하지 않을 때는 상대법 많은 순 → 같으면 가나다. 검색 중에는 예전 그대로(가나다 순서에서 맞는 것만)
   const filtered = useMemo(
-    () => (champions ?? []).filter((c) => tokens.length === 0 || champMatch(tokens, c) > 0),
-    [champions, tokens],
+    () => (tokens.length === 0
+      ? sortByCounterCount(champions ?? [], order.counts)
+      : (champions ?? []).filter((c) => champMatch(tokens, c) > 0)),
+    [champions, tokens, order.counts],
   );
 
   // 격자 4줄 제한 (1-B2): 한 줄 칸 수는 화면 폭에 따라 달라서(CSS auto-fill) 그려진 격자에서 읽고, 폭이 바뀌면 다시 읽는다. 못 읽으면 5칸으로 본다.
   const [expanded, setExpanded] = useState(false);
   const [cols, setCols] = useState(0);
   const gridRef = useRef(null);
-  const showGrid = !!champions && filtered.length > 0;
+  const gridReady = !!champions && order.ready;
+  const showGrid = gridReady && filtered.length > 0;
   useLayoutEffect(() => {
     const el = gridRef.current;
     if (!el) return undefined;
@@ -54,47 +82,57 @@ export default function Home() {
   const folded = canFold && !expanded;
   const shown = folded ? filtered.slice(0, limit) : filtered; // 접힌 줄은 그리지 않아 키보드 초점·스크린리더에서도 빠진다
 
+  const sections = {
+    popular: <HomePopularBuilds key="popular" total={buildCount} />,
+    champions: (champions || !error) ? (
+      <section className="section" key="champions">
+        <SectionHead icon={CrosshairIcon} count={gridReady && !(tokens.length >= 2 && filtered.length === 0) ? filtered.length : undefined}>상대 챔피언</SectionHead>
+        <p className="lead home-champ-lead">{HOME_LEAD}</p>
+        <BuildSearch champions={champions ?? []} value={query} onChange={setQuery} />
+        {gridReady && !(tokens.length >= 2 && filtered.length === 0) && (filtered.length === 0 ? (
+          <p className="status">‘{query}’에 맞는 챔피언이 없습니다.</p>
+        ) : (
+          <>
+            <ul className="champ-grid" id="champ-grid" ref={gridRef}>
+              {shown.map((c) => (
+                <li key={c.id}>
+                  <Link to={`/champion/${c.id}`} className="champ-cell" onClick={() => trackEvent('cta_click', { cta: 'home_grid_champion' })}>
+                    <img src={c.icon} alt="" loading="lazy" width="56" height="56" />
+                    <span>{c.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {canFold && (
+              <div className="champ-more">
+                <button type="button" className="btn btn-small" aria-expanded={expanded} aria-controls="champ-grid" onClick={() => setExpanded((v) => !v)}>
+                  {expanded ? '접기' : '모두 보기'}
+                </button>
+              </div>
+            )}
+          </>
+        ))}
+        {(loading || (champions && !order.ready)) && <Loading />}
+        {error && <ErrorBox error={error} onRetry={retry} />}
+      </section>
+    ) : (
+      <div key="champions">{error && <ErrorBox error={error} onRetry={retry} />}</div>
+    ),
+    influencers: <HomeInfluencers key="influencers" />,
+  };
+
+  // 6-157: 제목 줄 전체(알약 빼고)가 /builds 링크 — 제목 링크를 줄 전체로 늘리고(.home-title-link::after), 알약은 그 위에 따로 있는 링크
   return (
     <>
       <div className="home-title-row">
-        <h1 className="doc-title">챔피언 선택</h1>
-        {buildCount > 0 && <BuildCountBadge count={buildCount} />}
+        <h1 className="doc-title home-title">
+          <Link to="/builds" className="home-title-link" data-ga-click="cta_click" data-ga-cta="home_title">
+            {HOME_TITLE}<ChevronIcon size={22} className="home-title-go" />
+          </Link>
+        </h1>
+        {buildCount > 0 && <BuildCountBadge count={buildCount} gaCta="home_pill" />}
       </div>
-      <p className="lead">라인에서 만난 상대를 고르면, 그 챔피언을 이기는 상대법과 공략을 볼 수 있습니다.</p>
-
-      <HomeInfluencers />
-
-      {(champions || !error) && (
-        <section className="section">
-          <SectionHead icon={CrosshairIcon} count={champions && !(tokens.length >= 2 && filtered.length === 0) ? filtered.length : undefined}>상대 챔피언</SectionHead>
-          <BuildSearch champions={champions ?? []} value={query} onChange={setQuery} />
-          {champions && !(tokens.length >= 2 && filtered.length === 0) && (filtered.length === 0 ? (
-            <p className="status">‘{query}’에 맞는 챔피언이 없습니다.</p>
-          ) : (
-            <>
-              <ul className="champ-grid" id="champ-grid" ref={gridRef}>
-                {shown.map((c) => (
-                  <li key={c.id}>
-                    <Link to={`/champion/${c.id}`} className="champ-cell">
-                      <img src={c.icon} alt="" loading="lazy" width="56" height="56" />
-                      <span>{c.name}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {canFold && (
-                <div className="champ-more">
-                  <button type="button" className="btn btn-small" aria-expanded={expanded} aria-controls="champ-grid" onClick={() => setExpanded((v) => !v)}>
-                    {expanded ? '접기' : '모두 보기'}
-                  </button>
-                </div>
-              )}
-            </>
-          ))}
-        </section>
-      )}
-      {loading && <Loading />}
-      {error && <ErrorBox error={error} onRetry={retry} />}
+      {HOME_SECTIONS.map((k) => sections[k])}
     </>
   );
 }

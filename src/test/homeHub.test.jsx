@@ -42,7 +42,7 @@ const follow = (n, whom) => { for (let i = 0; i < n; i++) TABLES.influencer_foll
 const cells = () => document.querySelectorAll('.champ-grid li');
 const LIMIT = COLS * CHAMP_VISIBLE_ROWS;
 
-test('장인 줄(칩 없음, 항상 팔로워 많은 순): 20명을 받아 사진 없는 장인은 뒤로 보낸 뒤 앞 8명만, 인원수 칩 없음(6-111), 「전체」는 목록 밖에 따로, 「상대 챔피언」보다 위', async () => {
+test('장인 줄(칩 없음, 항상 팔로워 많은 순): 20명을 받아 사진 없는 장인은 뒤로 보낸 뒤 앞 8명만, 인원수 칩 없음(6-111), 「전체」는 목록 밖에 따로, 「상대 챔피언」보다 아래(6-157)', async () => {
   // 서버 순서(팔로워 많은 순): 장인01 … 장인10. 사진은 장인09·장인10만 → 앞으로
   for (let i = 1; i <= 10; i++) { inf(`i-${i}`, `장인${String(i).padStart(2, '0')}`, i >= 9 ? { photo_path: `u/i${i}.jpg` } : {}); follow(20 - i, `i-${i}`); }
   start();
@@ -63,8 +63,9 @@ test('장인 줄(칩 없음, 항상 팔로워 많은 순): 20명을 받아 사�
   expect(all.textContent).toBe('전체');
   expect(screen.queryByRole('button', { name: '최신순' })).toBeNull(); // 메인 줄에는 정렬 칩이 없다
   const enemy = await screen.findByRole('heading', { name: /상대 챔피언/ });
-  expect(section.compareDocumentPosition(enemy.closest('section')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByRole('heading', { level: 1, name: '챔피언 선택' }).compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // 6-157: 장인 줄은 「상대 챔피언」 아래(맨 아래)로 옮겼다 (HOME_SECTIONS)
+  expect(enemy.closest('section').compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: '전체 빌드 둘러보기' }).compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test('장인 원을 누르면 그 장인 페이지로, 「전체」를 누르면 /influencers로', async () => {

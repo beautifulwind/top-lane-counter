@@ -2966,3 +2966,54 @@ RLS 원칙:
   - 되돌리기 블록·실행 전 확인은 086 파일과 글자까지 같게 만들었다. 기존 SQL 검사의 함수 수·지문 기대값은 바뀌지 않는다(새 함수 없음, 바꾼 5개 함수를 고정한 기대값 없음).
 - **지킨 것**: 로그인·비회원·닉네임·Turnstile 흐름, RLS·권한, 서비스 워커, GA 이벤트·UTM, `WRITE_GATE_ENABLED`(그대로 꺼짐), `all_builds_page`(085), 방침·약관 화면과 문구 고정 테스트(legal-2026-11-25 골든, `tone.test.js`). 웹·앱 코드 변경이 없어 앱 재빌드가 필요 없다(F 개정판 문구는 앱 재빌드가 필요).
 - **운영자가 할 일**: `check_legal_vs_db.sql` [가]·[나]·[다] → `check_withdraw_notice_names_before.sql` → 086 → `_after.sql` [가] → 다음 날 `_after.sql` [나]와 `check_legal_vs_db.sql` [가] 12번 0 확인. GA 데이터 보관 기간·Supabase 지역·인증 로그 보관 기간 확인.
+
+### 6-157. 홈 재배치 — 「전체 빌드 둘러보기」 + 인기 빌드 3개 + 상대법 많은 순 격자 + 장인 줄 맨 아래 (2026-12-05, 1.5 패치, 웹 코드·테스트만, DB·Edge·서비스 워커·sw-build-id·vite 설정 변경 없음, 커밋만·푸시 안 함, 앱은 다시 빌드해야 반영)
+- **목표**: 광고(인스타)로 들어온 사람이 첫 화면에서 실제 빌드를 보고 /builds로 이어지게 해서 가입(sign_up) 전환을 올린다. 로그인으로 막는 기능(잠금)은 하지 않는다 — 눈팅은 막지 않는다.
+- **화면 순서(위→아래)**: 헤더(그대로) → 제목 줄 → 인기 빌드 → 상대 챔피언 → 장인. 제목 줄 아래 순서는 `lib/homeLayout.js`의 `HOME_SECTIONS = ['popular', 'champions', 'influencers']` 한 곳에서 정한다(배열 순서만 바꾸면 위치가 바뀜).
+- **제목 줄**
+  - h1 「챔피언 선택」 → 「전체 빌드 둘러보기 ›」(`HOME_TITLE`). h1 안의 링크가 /builds이고, `::after`로 제목 줄 전체(알약 빼고)를 누를 수 있게 늘렸다(누르는 높이 44px 이상). 알약은 그 위(z-index)에 따로 있는 링크라 링크 안의 링크가 없다.
+  - 「지금까지 N개의 빌드 ›」 알약은 6-81부터 이미 /builds 링크였다(모양·숫자 올라가기·스크린리더 문장 그대로).
+  - 아래 탭 이름(`navItems.js` 「챔피언 선택」)과 탭 제목(「탑신병자 - 롤 탑 카운터」)·검색 설명은 그대로.
+  - 소개 문장 「라인에서 만난 상대를 고르면…」은 「상대 챔피언」 제목 아래로 옮겼다(`HOME_LEAD`).
+- **알약 테두리 파동**(`BuildCountBadge` `usePulse`, CSS `.build-count-pulse`)
+  - 알약 테두리 자리에서 바깥으로 퍼지며 사라진다. `transform`·`opacity`만 움직여 배치가 바뀌지 않는다(CLS 없음). `animation: build-count-pulse 1.4s ease-out .3s 3 both` — 3번만, 끝나면(`animationend`) 칸을 지운다.
+  - 사용자가 스크롤(8px 이상 — 화면이 스스로 맨 위로 맞추는 작은 움직임은 무시)·휠·터치·누름·키 입력을 하면 바로 멈춘다(passive, capture).
+  - 페이지를 새로 연 뒤 첫 홈에서만(같은 방문에서 홈에 다시 와도 다시 하지 않음 — 숫자 올라가기와 같은 기준).
+  - `prefers-reduced-motion: reduce`면 처음부터 없다(JS) + CSS에서도 숨긴다.
+  - 6-78의 점 깜빡임(무한 반복)은 멈췄다(점은 그대로 보임). 이제 알약에 계속 반복하는 움직임이 없다.
+- **현재 가장 인기 있는 빌드**(`components/HomePopularBuilds.jsx`, `api/homePopular.js`)
+  - 공개 빌드(배지·/builds와 같은 `publicBuilds` 조건 — 빌드·상대법 approved) 중 추천(up_count) 많은 순 → 최신 → id 큰 순으로 10개를 받아, 내가 차단한 사람 빌드(061)를 빼고 앞 3개(`HOME_POPULAR_COUNT`).
+  - /builds 「추천순」(085)과 달리 장인 빌드를 따로 앞세우지 않는다 → 085를 쓰지 않고 표를 직접 읽는다(085·/builds 그대로).
+  - 카드 = /builds와 같은 왼쪽 강조선 카드(`.build-card`, 장인 빌드 주황): 챔피언 아이콘 2개 + 「내 챔피언 vs 상대」 + 장인 빌드면 「장인 빌드」 배지·이름 + 한 줄 결론(`builds.summary`, 038 — 상대법 화면의 「한 줄 결론」과 같은 값, 한 줄 넘으면 …). **추천 수는 보이지 않는다.** 누르면 `/champion/<상대>/counter/<내 챔피언>?build=<id>`.
+  - 한 줄 결론은 새로 만들 필요가 없었다: 038부터 있는 칸(100자 이하, 쓸 때 필수). 2026-12-05 운영 공개 빌드 100개 모두 채워져 있음(가장 긴 것 51자).
+  - 제목 오른쪽 「전체 보기 ›」, 목록 끝 「빌드 N개 모두 보기 →」(N = 알약과 같은 공개 빌드 수, 모르면 숫자 없이) → /builds. 누르는 칸 44px 이상.
+  - 받는 동안은 같은 높이 빈 자리, 실패하거나 보여 줄 빌드가 없으면 섹션을 조용히 숨긴다. 10분 재사용, 빌드 쓰기 함수(`api/builds.js` rpc)·상대법 승인·숨김(`api/proposals.js` rpc) 직후 지운다.
+- **상대 챔피언 격자 순서**(`api/championCounts.js`)
+  - 검색하지 않을 때: 그 챔피언 화면의 공개 상대법 수(`counters.target_champion`, approved) 많은 순 → 같으면 가나다(ko). 0개 챔피언은 가나다순으로 뒤.
+  - 수는 공개 상대법의 `target_champion` 칸 하나만 받아(1000줄씩 이어 받기) 화면에서 센다(운영 93줄, gzip 약 0.4KB). 비로그인도 이미 읽는 표라 DB·권한 변경 없음. 10분 재사용, 위와 같은 때 지운다.
+  - 격자는 수를 받거나 `CHAMP_ORDER_WAIT_MS`(1.2초)가 지날 때까지만 기다리고(그동안 「불러오는 중」), 늦으면 가나다순으로 그린 뒤 늦게 온 값으로 다시 섞지 않는다. 격자는 인기 빌드 아래라 첫 화면(LCP)을 막지 않는다.
+  - 검색 중(초성 포함)에는 예전 그대로 가나다 순서에서 맞는 챔피언만. 「N개」 알약·검색창·4줄 접기와 「모두 보기」·격자 열 수(`gridColumnCount`)는 그대로.
+  - 상대법이 수천 개가 되면 아래 읽기 함수로 바꾼다(초안만, 파일로 만들거나 실행하지 않음): `home_champion_counts() returns jsonb` = approved 상대법을 `target_champion`별로 센 `{챔피언: 수}`, `security definer`·`search_path ''`, public 실행 회수 후 anon·authenticated 허용(공개 상대법 수만 돌려줌).
+- **장인 줄**: `HomeInfluencers` 그대로, 위치만 맨 아래.
+- **GA(허용 목록·이벤트·변수 그대로, `cta_click`의 `cta`에 새 값만)**: `home_pill`(알약), `home_title`(제목 줄), `home_popular_card`(인기 카드), `home_popular_all`(「전체 보기」), `home_popular_more`(「모두 보기」), `home_grid_champion`(격자 챔피언).
+  - 링크만 있는 네 곳은 `data-ga-click`, 카드·격자 칸은 `onClick`에서 `trackEvent`로 보낸다 — `data-ga-click`을 붙이면 `onDocClick`이 그 자리에서 끝나 기존 자동 측정(matchup_open·build_open(click, card_kind)·champion_select)이 빠지기 때문. 두 곳 모두 기존 이벤트가 함께 나가는 것을 테스트로 확인.
+  - 주소에 `from=` 같은 매개변수는 넣지 않았다: `page_location`은 utm 4개만 남기고 다른 쿼리를 지워 GA에 전달되지 않는다. 흐름은 GA 탐색의 유입경로(cta_click(cta가 home_으로 시작) → page_view /builds → build_open → sign_up, 간접적으로 이어짐, cta로 나눠 보기)로 본다.
+- **크기·요청(가짜 Supabase 응답, 같은 .env로 변경 전 HEAD 빌드와 비교)**
+
+  | | 전 | 후 |
+  |---|---|---|
+  | 처음 받는 JS | 12개, 175.8KB(gz) | 12개, 177.2KB(gz, +1.4KB) |
+  | CSS | 18.7KB(gz) | 19.0KB(gz, +0.3KB) |
+  | 홈 Supabase 요청 | 3개(빌드 수 HEAD, 장인 목록, 칭호 정보) | 5개(+인기 빌드 GET 10줄 ≈ 1.3KB gz, +상대법 수 GET ≈ 0.4KB gz — 운영 DB 읽기로 잰 값) |
+  | 홈 LCP(Playwright 모바일, CPU 4배 느림, 5회 중앙값) | 348ms | 337ms |
+
+  - 처음에는 `InfluencerBuildCard`의 `ChampIcon`을 가져와 장인 카드 부품(외부 링크·닉네임·칭호)과 난이도 모듈 4개 파일이 첫 로딩에 딸려 왔다(+6KB) → 같은 모양의 작은 아이콘을 인기 섹션 안에 두고 난이도 칸을 빼서 파일 수를 그대로 맞췄다.
+  - 가짜 응답(route.fulfill)은 네트워크 느리게 하기를 거치지 않아 LCP는 JS·그리기 차이만 반영한다(실제 폰 숫자와 다름). 6-152의 vendor 묶음·Matchup/Champion 미리 받기는 그대로(빌드 결과 파일 목록 같음).
+- **브라우저 확인(Playwright, 빌드 결과, 390·320px)**: 제목 → 인기 → 상대 챔피언 순서, 파동 시작 1·반복 2·끝 1(= 3번) 뒤 칸 사라짐, 휠 스크롤 즉시 멈춤, 알약 누름 → /builds, 홈에 돌아와도 다시 하지 않음, 제목 줄 빈 곳 누름 → /builds, 움직임 줄이기면 시작 0, 「가렌」·「ㄱㄹ」·「ㅅ」 검색(가나다 순서), 격자 가렌(7)·다리우스(5)·세트(5)·티모(1)… 순, 누르는 칸(제목 44·알약 47·전체 보기 44·모두 보기 44·카드 91px), 320px 가로 넘침 없음. 콘솔 오류는 변경 전 빌드와 같은 가짜 주소 환경 탓(서비스 워커 스크립트, 가짜 404)뿐.
+  - 320px에서 인기 섹션 제목 아이콘이 혼자 윗줄로 떨어져 아이콘과 제목을 한 줄로 묶고, 360px 이하에서 제목 글자를 한 단계 줄였다.
+- **테스트**: `home157.test.jsx` 27개(순서·`HOME_SECTIONS`, 제목·알약 링크와 이동, 누르는 칸 CSS, 파동 3번·animationend·누름/휠/터치/키/스크롤 멈춤·같은 방문 1번·움직임 줄이기, 인기 3개 순서·대기 제외·추천 수 없음·결론·장인 배지·차단 제외·실패/0개 숨김·「전체 보기」/「모두 보기」, 격자 순서·대기 상대법 제외·검색/초성 가나다·지우면 복귀·1.2초 넘으면 가나다, cta 6종 + 기존 matchup_open·build_open·champion_select, 허용 목록 그대로).
+  - 의도한 변경으로 기존 테스트를 고친 곳: 「챔피언 선택」 제목을 찾던 `buildCount`·`rename`·`headerBack`·`seo142`·`homeHub`(장인 줄은 이제 「상대 챔피언」 아래), 홈에 「다리우스」가 두 번 보이게 된 `linking`(findAllByText), 검색 목록 요청 수를 세던 `homeSearch`(홈 전용 두 요청은 세지 않음). `setupTests.js`가 새 캐시 두 개와 파동 기억을 테스트마다 지운다.
+  - 전체 138개 파일 1525개 통과, `npm run build` 통과. `tone`·`moreBtnSize143`·`bundle152`·`writeGate153`(on/off)·`buildsPage154` 그대로 통과.
+- **지킨 것**: 로그인·비회원·닉네임·Turnstile 흐름, RLS·권한(새 표·함수 없음), 서비스 워커·sw-build-id·lazyPage 청크 실패 복구, 6-152 vendor 분리·미리 받기, 085 `all_builds_page`와 /builds, `WRITE_GATE_ENABLED`(꺼짐)와 6-153 측정, 기존 GA 이벤트·UTM 유지, 합니다체, 6-143 [더 보기] 규칙. 웹·PWA는 배포하면 바로, Capacitor 앱은 네이티브 변경 없이 웹 묶음만 바뀌므로 다시 빌드해야 반영.
+- **운영자가 직접 확인할 것**: ① 운영자가 아닌 계정(웹) — 파동 3번 뒤 멈춤, 6개 입구를 하나씩 눌러 GA 실시간/DebugView에서 cta 값 확인 ② 비회원(시크릿 창) — 같은 확인 + /builds → 빌드 → 로그인 → 복귀 ③ 인스타 앱 안 브라우저 — utm 붙은 주소를 DM으로 열어 파동·/builds·카카오 로그인 뒤 utm 유지 ④ 폰 「동작 줄이기」 켜고 파동 없음 ⑤ PWA, 앱 다시 빌드 뒤 앱.
+- **GA에서 할 일**: 맞춤 측정기준 `cta`(이벤트 범위)가 있는지 확인(6-148, 없으면 등록), `sign_up` 주요 이벤트 표시 확인, 위 유입경로 탐색 저장 + `utm_source=instagram` 세그먼트.

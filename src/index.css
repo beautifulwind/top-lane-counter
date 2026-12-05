@@ -99,6 +99,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="r
 /* 매치업 한 줄 요약 (022): 제목 바로 아래, 본문보다 조금 크게 */
 .doc-summary { margin: 6px 0 4px; font-size: var(--fs-md); font-weight: 600; }
 .lead { color: var(--muted); font-size: var(--fs-sm); margin: var(--gap-sm) 0 var(--gap-lg); }
+.home-champ-lead { margin: 0 0 var(--gap-md); } /* 6-157: 홈 소개 문장은 「상대 챔피언」 제목 아래 */
 .doc-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
 .doc-head .doc-title { border-bottom: 0; padding-bottom: 0; }
 .doc-head-icon { border-radius: var(--radius-sm); flex: none; }
@@ -1506,6 +1507,14 @@ a.inf-link:hover .user-nick, a.inf-link:focus-visible .user-nick { text-decorati
 /* 첫 화면 "등록된 빌드 수" 알약 배지 — 제목 오른쪽 옆, 못 들어가면 제목 아래 줄 (SPEC 6-78) */
 .home-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 6px; }
 .home-title-row .doc-title { margin: 0; }
+/* 6-157: 제목 「전체 빌드 둘러보기 ›」 = /builds 링크. ::after로 제목 줄 전체를 누를 수 있게 늘리고(누르는 높이 44px 이상), 알약은 그 위(z-index)에 따로 있는 링크 */
+.home-title-row { position: relative; min-height: 44px; }
+.home-title-link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.home-title-link::after { content: ''; position: absolute; inset: 0; }
+.home-title-link:hover { text-decoration: none; }
+.home-title-link:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; border-radius: var(--radius-xs); }
+.home-title-go { flex: none; color: var(--brand); }
+.home-title-row a.build-count { position: relative; z-index: 1; }
 .build-count { margin: 0; max-width: 100%; }
 /* 6-81: 배지는 전체 빌드 목록(/builds)으로 가는 링크 — 모양은 그대로, 오른쪽 작은 ›, 눌리는 높이 44px 이상, 누름·초점 표시 */
 a.build-count {
@@ -1520,12 +1529,18 @@ a.build-count:focus-visible .build-count-visual { outline: 3px solid var(--text)
 .build-count-go { flex: none; margin-right: -6px; color: var(--brand); }
 .build-count-visual {
   display: inline-flex; align-items: center; gap: 8px; max-width: 100%; box-sizing: border-box;
+  position: relative; /* 6-157: 테두리 파동의 기준 */
   padding: 6px 18px; border: 3px solid var(--brand); border-radius: 999px; background: var(--brand-tint);
   font-size: 15px; line-height: 1.2; color: var(--text); white-space: nowrap;
 }
-.build-count-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); animation: build-count-blink 1.4s ease-in-out infinite; }
+.build-count-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); } /* 6-157: 무한 깜빡임 멈춤 */
+/* 6-157 테두리 파동: 테두리 자리에서 바깥으로 퍼지며 사라진다. transform·opacity만 움직여 배치는 그대로(CLS 없음). 3번만, 끝나면 칸을 지운다(BuildCountBadge) */
+.build-count-pulse {
+  position: absolute; inset: -3px; border: 3px solid var(--brand); border-radius: 999px; pointer-events: none;
+  animation: build-count-pulse 1.4s ease-out .3s 3 both;
+}
+@keyframes build-count-pulse { from { transform: scale(1); opacity: .7; } to { transform: scale(1.12, 1.6); opacity: 0; } }
 .build-count-num { color: var(--brand); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
-@keyframes build-count-blink { 50% { opacity: .25; } }
 /* 폰(약 390px): 제목 옆 한 줄에 들어가도록 여백을 조금 줄인다 */
 @media (max-width: 420px) {
   .build-count-visual { padding: 6px 14px; gap: 6px; }
@@ -1535,7 +1550,29 @@ a.build-count:focus-visible .build-count-visual { outline: 3px solid var(--text)
   .build-count-visual { padding: 4px 12px; gap: 6px; font-size: 13px; }
   .build-count-num { font-size: 20px; }
 }
-@media (prefers-reduced-motion: reduce) { .build-count-dot { animation: none; } a.build-count:active .build-count-visual { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .build-count-pulse { display: none; animation: none; } a.build-count:active .build-count-visual { transform: none; } }
+
+/* 홈 「현재 가장 인기 있는 빌드」 (SPEC 6-157): /builds와 같은 왼쪽 강조선 카드(.build-card). 추천 수 없음, 한 줄 결론은 한 줄(넘치면 …).
+   제목 오른쪽 「전체 보기 ›」·목록 끝 「빌드 N개 모두 보기 →」는 누르는 칸 44px 이상. 받는 동안은 같은 높이 빈 자리 */
+.home-pop-head { justify-content: space-between; flex-wrap: nowrap; }
+.home-pop-head .section-title { min-width: 0; flex-wrap: nowrap; } /* 좁은 폰에서 아이콘만 윗줄로 떨어지지 않게 */
+.home-pop-head .section-title .title-icon { flex: none; }
+@media (max-width: 360px) { .home-pop-head .section-title { font-size: var(--fs-lg); } }
+.home-pop-all, .home-pop-more {
+  display: inline-flex; align-items: center; gap: 2px; min-height: var(--tap-min); flex: none;
+  color: var(--brand-dark); font-size: var(--fs-sm); font-weight: 700; text-decoration: none; white-space: nowrap;
+}
+.home-pop-all { margin-right: -6px; padding: 0 6px; }
+.home-pop-more { width: 100%; justify-content: flex-end; gap: 6px; margin-top: var(--gap-xs); }
+.home-pop-all:hover, .home-pop-more:hover { text-decoration: underline; }
+.home-pop-card { min-height: 44px; }
+.home-pop-summary {
+  display: block; color: var(--muted); font-size: var(--fs-sm); line-height: 1.4;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+}
+.home-pop-card .inf-build-text { flex: 1 1 auto; }
+.home-pop-hold-head { display: block; height: 30px; }
+.home-pop-hold { height: 228px; }
 
 /* 앱 푸터의 작은 단색 인스타그램 링크 (SPEC 6-78) — 글씨는 작게, 눌리는 영역은 44px 이상 */
 .store-links-native { margin-bottom: 0; }

@@ -4,6 +4,8 @@ import { getBuildLinks } from './links';
 import { getSavedInCounter } from './bookmarks';
 import { db } from './supabase';
 import { invalidateSearchIndex } from './searchIndex';
+import { invalidatePopularBuilds } from './homePopular';
+import { invalidateChampionCounts } from './championCounts';
 import { invalidateBuildCount } from './buildCount';
 import { invalidateAllBuilds } from './allBuilds';
 import { freshGameData, getItems, getLatestVersion, getRunes, getSummonerSpells } from './ddragon';
@@ -46,7 +48,7 @@ const READ_ONLY_RPC = new Set(['vote_build', 'build_contributors', 'admin_build_
 async function rpc(name, args, fallback) {
   const { data, error } = await db().rpc(name, args);
   if (error) throw friendly(error, fallback);
-  if (!READ_ONLY_RPC.has(name)) { invalidateSearchIndex(); invalidateBuildCount(); invalidateAllBuilds(); } // 빌드 등록·수정·숨김 등 → 홈 검색 목록·빌드 수·전체 빌드 목록 새로 (6-61, 6-78, 6-154)
+  if (!READ_ONLY_RPC.has(name)) { invalidateSearchIndex(); invalidateBuildCount(); invalidateAllBuilds(); invalidatePopularBuilds(); invalidateChampionCounts(); } // 빌드 등록·수정·숨김 등(새 상대법 포함) → 홈 검색 목록·빌드 수·전체 빌드 목록·홈 인기 빌드·격자 순서 새로 (6-61, 6-78, 6-154, 6-157)
   return data;
 }
 

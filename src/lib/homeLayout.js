@@ -1,4 +1,16 @@
-// 메인 화면(챔피언 선택) 배치 설정 (1.3 패치 1-B2, SPEC 6-94). 한 곳에서만 정한다.
+// 메인 화면 배치 설정 (1.3 패치 1-B2, SPEC 6-94 → 1.5 패치 6-157 「전체 빌드 둘러보기」 홈). 한 곳에서만 정한다.
+
+/**
+ * 제목 줄(「전체 빌드 둘러보기」 + 빌드 수 알약) 아래 섹션 순서 (6-157). 위치를 바꾸려면 이 배열 순서만 바꾼다.
+ * popular = 현재 가장 인기 있는 빌드, champions = 상대 챔피언(검색창 + 격자), influencers = 장인 줄
+ */
+export const HOME_SECTIONS = ['popular', 'champions', 'influencers'];
+
+/** 인기 빌드 섹션에 보이는 카드 수 (추천 많은 순, 내가 차단한 사람 빌드 제외) */
+export const HOME_POPULAR_COUNT = 3;
+
+/** 챔피언 격자를 "상대법 많은 순"으로 그리려고 상대법 수를 기다리는 최대 시간. 넘으면 가나다순으로 그리고 늦게 와도 다시 섞지 않는다 */
+export const CHAMP_ORDER_WAIT_MS = 1200;
 
 /** 메인 장인 줄에 보이는 장인 수 (최근 활동순, 사진 없는 장인은 맨 뒤) */
 export const HOME_INFLUENCER_COUNT = 8;

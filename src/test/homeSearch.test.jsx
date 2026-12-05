@@ -7,6 +7,8 @@ import { createBuild } from '../api/builds';
 import { hideCounter } from '../api/proposals';
 import { emptyWikiBuild } from '../lib/wikiBuild';
 import { INDEX_TTL_MS } from '../api/searchIndex';
+import { POPULAR_SELECT } from '../api/homePopular';
+import { COUNTS_SELECT } from '../api/championCounts';
 import { INDEX_ERROR, NO_RESULT } from '../components/BuildSearch';
 import { fakeFetch } from './fakeDdragon';
 import { TABLES, fakeBuild, fakeLogin, fakeState } from './fakeSupabase';
@@ -26,7 +28,9 @@ const box = () => screen.findByRole('combobox', { name: '챔피언·빌드 검�
 const type = async (text) => { const b = await box(); fireEvent.change(b, { target: { value: text } }); return b; };
 const list = () => screen.findByRole('listbox', { name: '검색 후보' });
 const opt = async (name) => within(await list()).findByRole('option', { name });
-const asked = (table) => fakeState.queryLog.filter((q) => q.table === table).length;
+// 6-157: 홈이 따로 받는 인기 빌드·챔피언별 상대법 수는 검색 목록 요청이 아니므로 세지 않는다
+const homeOnly = (q) => q.select === COUNTS_SELECT || String(q.select ?? '').startsWith(POPULAR_SELECT);
+const asked = (table) => fakeState.queryLog.filter((q) => q.table === table && !homeOnly(q)).length;
 
 const counter = (id, target, mine, extra = {}) => ({ id, target_champion: target, counter_champion: mine, sort_order: id, status: 'approved', matchup_docs: null, ...extra });
 const addCounters = () => TABLES.counters.push(counter(3, 'Garen', 'Teemo'), counter(4, 'Quinn', 'Darius'));

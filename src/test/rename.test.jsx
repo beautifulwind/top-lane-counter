@@ -19,9 +19,9 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const start = (path) => render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>);
 const MATCHUP = '/champion/Darius/counter/Quinn';
 
-test('홈: 제목 "챔피언 선택", 탭 제목 "탑신병자 - 롤 탑 카운터", 상단 바에 사이트 이름·부제', async () => {
+test('홈: 제목 "전체 빌드 둘러보기"(6-157), 탭 제목 "탑신병자 - 롤 탑 카운터", 상단 바에 사이트 이름·부제', async () => {
   start('/');
-  expect(await screen.findByRole('heading', { level: 1, name: '챔피언 선택' })).toBeDefined();
+  expect(await screen.findByRole('heading', { level: 1, name: '전체 빌드 둘러보기' })).toBeDefined();
   expect(screen.getByRole('link', { name: '탑신병자' })).toBeDefined();
   expect(screen.getByText('탑은 라인전이 전부')).toBeDefined();
   await vi.waitFor(() => expect(document.title).toBe('탑신병자 - 롤 탑 카운터'));
@@ -29,7 +29,7 @@ test('홈: 제목 "챔피언 선택", 탭 제목 "탑신병자 - 롤 탑 카운�
 
 test('탑신병자 커뮤니티(예전 이름 노가리방)은 상단 바가 아니라 ☰ 메뉴 안, 마이페이지 다음', async () => {
   start('/');
-  await screen.findByRole('heading', { level: 1, name: '챔피언 선택' });
+  await screen.findByRole('heading', { level: 1, name: '전체 빌드 둘러보기' });
   expect(document.querySelector('.topbar').textContent).not.toContain('탑신병자 커뮤니티');
   cleanup();
   fakeLogin('u-old');

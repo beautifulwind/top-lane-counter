@@ -2,6 +2,8 @@
 // 권한은 DB가 막는다: 제안 넣기는 RLS + 검사 트리거, 승인·거절·순서·되돌리기는 운영자 전용 함수(rpc).
 import { db, restConfig } from './supabase';
 import { invalidateSearchIndex } from './searchIndex';
+import { invalidatePopularBuilds } from './homePopular';
+import { invalidateChampionCounts } from './championCounts';
 import { invalidateAllBuilds } from './allBuilds';
 import { cleanDoc } from '../lib/docContent';
 import { proposalBuildBlock, toProposalBuild } from '../lib/buildContent';
@@ -218,6 +220,7 @@ async function rpc(name, args, fallback) {
   if (error) throw friendly(error, fallback);
   invalidateSearchIndex(); // 승인·숨김·삭제 등으로 공개 상대법이 바뀔 수 있다 → 홈 검색 목록 새로 (6-61)
   invalidateAllBuilds(); // 상대법을 숨기면 그 밑 빌드도 전체 빌드 목록에서 빠진다 (6-154)
+  invalidatePopularBuilds(); invalidateChampionCounts(); // 홈 인기 빌드·격자 순서(상대법 수)도 새로 (6-157)
   return data;
 }
 

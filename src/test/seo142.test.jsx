@@ -72,7 +72,7 @@ test('index.html의 기본 설명과 DEFAULT_DESCRIPTION이 같다', () => {
 
 test('화면: 홈 canonical·기본 설명 → 챔피언 화면 고유 제목·설명·canonical → 쿼리가 붙어도 canonical은 그대로', async () => {
   start('/');
-  await screen.findByRole('heading', { level: 1, name: '챔피언 선택' });
+  await screen.findByRole('heading', { level: 1, name: '전체 빌드 둘러보기' });
   await vi.waitFor(() => expect(canonical()).toBe('https://topsinbyeongja.com/'));
   expect(description()).toBe(DEFAULT_DESCRIPTION);
   cleanup();

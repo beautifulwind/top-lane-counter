@@ -1,0 +1,310 @@
+// SPEC 6-157 (1.5 패치 홈 재배치): 제목 「전체 빌드 둘러보기」(+ 줄 전체 /builds 링크) · 알약 테두리 파동(3번·멈춤·움직임 줄이기) ·
+// 「현재 가장 인기 있는 빌드」 3개(추천 수 숨김·한 줄 결론·장인 배지·차단 제외) · 격자 상대법 많은 순(검색은 그대로) · 장인 줄 맨 아래 · cta_click 6종
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { AppRoutes } from '../App';
+import { HOME_LEAD, HOME_TITLE } from '../pages/Home';
+import { POPULAR_TITLE } from '../components/HomePopularBuilds';
+import { PULSE_STOP_EVENTS, resetCountUp, resetPulse } from '../components/BuildCountBadge';
+import { CHAMP_ORDER_WAIT_MS, HOME_POPULAR_COUNT, HOME_SECTIONS } from '../lib/homeLayout';
+import { POPULAR_FETCH, POPULAR_SELECT } from '../api/homePopular';
+import { COUNTS_SELECT, sortByCounterCount } from '../api/championCounts';
+import { GA_EVENTS, deps, resetAnalyticsForTest, startAnalytics } from '../lib/analytics';
+import { fakeFetch } from './fakeDdragon';
+import { TABLES, fakeBuild, fakeLogin, fakeState } from './fakeSupabase';
+
+const ctl = vi.hoisted(() => ({ countsHang: false }));
+vi.mock('../api/championCounts', async (orig) => {
+  const real = await orig();
+  return { ...real, getChampionCounterCounts: () => (ctl.countsHang ? new Promise(() => {}) : real.getChampionCounterCounts()) };
+});
+
+const css = readFileSync('src/index.css', 'utf8');
+
+beforeEach(() => {
+  ctl.countsHang = false;
+  resetCountUp(); resetPulse();
+  window.matchMedia = undefined;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(fakeFetch());
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  localStorage.clear(); sessionStorage.clear();
+});
+afterEach(() => {
+  cleanup(); vi.restoreAllMocks();
+  resetAnalyticsForTest();
+  document.head.querySelectorAll('script[src*="googletagmanager"]').forEach((s) => s.remove());
+  window.history.replaceState(null, '', '/');
+});
+
+function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname}{l.search}</output>; }
+const start = (path = '/') => render(<MemoryRouter initialEntries={[path]}><AppRoutes /><Where /></MemoryRouter>);
+const where = () => screen.getByTestId('where').textContent;
+const popSection = () => screen.findByRole('region', { name: POPULAR_TITLE });
+const cardsIn = (sec) => [...sec.querySelectorAll('li.build-card')];
+const gridNames = () => [...document.querySelectorAll('.champ-grid .champ-cell span')].map((s) => s.textContent);
+const counter = (id, target, mine, status = 'approved') => TABLES.counters.push({ id, target_champion: target, counter_champion: mine, sort_order: 0, status, matchup_docs: null });
+const inf = (id, nickname) => {
+  TABLES.profiles.push({ id, nickname, role: 'user', level: 3, main_title: null, influencer: 'creator' });
+  TABLES.influencer_follows.push({ follower_id: `fan-${id}`, influencer_id: id, created_at: '2026-11-10T00:00:00Z' });
+};
+const gaEvents = (name) => (window.dataLayer ?? []).map((a) => [...a]).filter((e) => e[0] === 'event' && e[1] === name).map((e) => e[2]);
+const startGa = () => {
+  deps.prod = () => true; deps.host = () => 'topsinbyeongja.com'; deps.origin = () => 'https://topsinbyeongja.com';
+  startAnalytics();
+};
+
+// ---------------- 순서·제목 ----------------
+test('섹션 순서: 제목 줄 → 인기 빌드 → 상대 챔피언 → 장인 (HOME_SECTIONS 한 곳에서 정함), 소개 문장은 「상대 챔피언」 아래', async () => {
+  expect(HOME_SECTIONS).toEqual(['popular', 'champions', 'influencers']);
+  inf('i-1', '페이커');
+  start();
+  const h1 = await screen.findByRole('heading', { level: 1, name: HOME_TITLE });
+  const pop = await screen.findByRole('heading', { level: 2, name: POPULAR_TITLE });
+  const champ = await screen.findByRole('heading', { level: 2, name: /상대 챔피언/ });
+  const infHead = await screen.findByRole('heading', { level: 2, name: /장인/ });
+  const order = [h1, pop, champ, infHead];
+  for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const lead = screen.getByText(HOME_LEAD);
+  expect(champ.closest('section').contains(lead)).toBe(true);
+  expect(screen.queryByRole('heading', { name: '챔피언 선택' })).toBeNull();
+});
+
+test('제목 「전체 빌드 둘러보기」는 /builds 링크(cta=home_title), 알약도 /builds(cta=home_pill), 제목 줄 안에 둘 다', async () => {
+  start();
+  const h1 = await screen.findByRole('heading', { level: 1, name: HOME_TITLE });
+  const title = within(h1).getByRole('link', { name: HOME_TITLE });
+  expect(title.getAttribute('href')).toBe('/builds');
+  expect(title.dataset.gaClick).toBe('cta_click');
+  expect(title.dataset.gaCta).toBe('home_title');
+  await waitFor(() => expect(document.querySelector('a.build-count')).not.toBeNull());
+  const pill = document.querySelector('a.build-count');
+  expect(pill.getAttribute('href')).toBe('/builds');
+  expect(pill.dataset.gaCta).toBe('home_pill');
+  const row = document.querySelector('.home-title-row');
+  expect(row.contains(title) && row.contains(pill)).toBe(true);
+  expect(title.contains(pill)).toBe(false); // 링크 안의 링크 없음
+  fireEvent.click(title);
+  await waitFor(() => expect(where()).toBe('/builds'));
+});
+
+test('알약을 누르면 /builds', async () => {
+  start();
+  await waitFor(() => expect(document.querySelector('a.build-count')).not.toBeNull());
+  fireEvent.click(document.querySelector('a.build-count'));
+  await waitFor(() => expect(where()).toBe('/builds'));
+});
+
+test('CSS: 제목 줄 전체가 눌림(::after로 늘림, 44px 이상), 알약은 그 위, 「전체 보기」·「모두 보기」 칸도 --tap-min', () => {
+  expect(css).toMatch(/\.home-title-row \{ position: relative; min-height: 44px; \}/);
+  expect(css).toMatch(/\.home-title-link \{[^}]*min-height: 44px;/);
+  expect(css).toMatch(/\.home-title-link::after \{ content: ''; position: absolute; inset: 0; \}/);
+  expect(css).toMatch(/\.home-title-row a\.build-count \{ position: relative; z-index: 1; \}/);
+  expect(css).toMatch(/\.home-pop-all, \.home-pop-more \{\s*display: inline-flex; align-items: center; gap: 2px; min-height: var\(--tap-min\);/);
+});
+
+// ---------------- 알약 테두리 파동 ----------------
+test('파동: 처음 연 홈에서 보이고, CSS로 3번만(무한 반복 없음), 끝나면(animationend) 사라진다', async () => {
+  start();
+  await waitFor(() => expect(document.querySelector('.build-count-pulse')).not.toBeNull());
+  expect(css).toMatch(/\.build-count-pulse \{[^}]*animation: build-count-pulse [\d.]+s ease-out [\d.]+s 3 both;/);
+  expect(css).not.toMatch(/build-count-blink/); // 6-78 점 깜빡임(무한)도 멈춤
+  expect(css.match(/\.build-count-[a-z-]+ \{[^}]*infinite/g)).toBeNull();
+  fireEvent.animationEnd(document.querySelector('.build-count-pulse'));
+  expect(document.querySelector('.build-count-pulse')).toBeNull();
+});
+
+test.each(PULSE_STOP_EVENTS.filter((t) => t !== 'scroll'))('파동: 사용자가 %s 하면 바로 멈춘다', async (type) => {
+  start();
+  await waitFor(() => expect(document.querySelector('.build-count-pulse')).not.toBeNull());
+  window.dispatchEvent(new Event(type));
+  await waitFor(() => expect(document.querySelector('.build-count-pulse')).toBeNull());
+});
+
+test('파동: 스크롤하면 멈춘다(8px 미만의 저절로 생긴 움직임은 무시)', async () => {
+  start();
+  await waitFor(() => expect(document.querySelector('.build-count-pulse')).not.toBeNull());
+  Object.defineProperty(window, 'scrollY', { value: 3, configurable: true });
+  window.dispatchEvent(new Event('scroll'));
+  expect(document.querySelector('.build-count-pulse')).not.toBeNull();
+  Object.defineProperty(window, 'scrollY', { value: 200, configurable: true });
+  window.dispatchEvent(new Event('scroll'));
+  await waitFor(() => expect(document.querySelector('.build-count-pulse')).toBeNull());
+  Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+});
+
+test('파동: 같은 방문에서 홈에 다시 와도 다시 하지 않는다', async () => {
+  const first = start();
+  await waitFor(() => expect(document.querySelector('.build-count-pulse')).not.toBeNull());
+  first.unmount();
+  start();
+  await waitFor(() => expect(document.querySelector('a.build-count')).not.toBeNull());
+  expect(document.querySelector('.build-count-pulse')).toBeNull();
+});
+
+test('파동: 움직임 줄이기(prefers-reduced-motion)면 처음부터 없다 + CSS에서도 숨김', async () => {
+  window.matchMedia = (q) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+  start();
+  await waitFor(() => expect(document.querySelector('a.build-count')).not.toBeNull());
+  expect(document.querySelector('.build-count-pulse')).toBeNull();
+  expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.build-count-pulse \{ display: none; animation: none; \}/);
+});
+
+// ---------------- 인기 빌드 ----------------
+test('인기 빌드: 추천 많은 순 3개(대기 빌드 제외), 추천 수는 보이지 않고 한 줄 결론, 누르면 그 상대법의 그 빌드', async () => {
+  start();
+  const sec = await popSection();
+  await waitFor(() => expect(cardsIn(sec)).toHaveLength(HOME_POPULAR_COUNT));
+  const links = cardsIn(sec).map((li) => li.querySelector('a'));
+  expect(links.map((a) => a.getAttribute('href'))).toEqual([102, 103, 101].map((id) => `/champion/Darius/counter/Quinn?build=${id}`));
+  expect(links[0].textContent).toContain('퀸 vs 다리우스');
+  expect(sec.querySelector('.home-pop-summary').textContent).toBe(TABLES.builds[0].summary);
+  expect(sec.querySelector('.vote-count')).toBeNull();
+  expect(sec.textContent).not.toMatch(/추천/);
+  // 서버에 묻는 모양: 공개 빌드 조건 + 추천 순 + 10개
+  const q = fakeState.queryLog.find((x) => x.table === 'builds' && String(x.select).startsWith(POPULAR_SELECT));
+  expect(q).toBeDefined();
+  expect(POPULAR_FETCH).toBe(10);
+  fireEvent.click(links[0]);
+  await waitFor(() => expect(where()).toBe('/champion/Darius/counter/Quinn?build=102'));
+});
+
+test('인기 빌드: 장인 빌드는 장인 배지(주황 강조선), 일반 빌드는 배지 없음', async () => {
+  TABLES.builds.push(fakeBuild(106, { nickname: '장인님', influencer: 'creator' }, { up_count: 50, name: '정석' }));
+  start();
+  const sec = await popSection();
+  await waitFor(() => expect(cardsIn(sec)).toHaveLength(3));
+  const [top, second] = cardsIn(sec);
+  expect(top.classList.contains('is-influencer')).toBe(true);
+  expect(top.querySelector('.inf-build-tag').textContent).toBe('장인 빌드');
+  expect(top.textContent).toContain('정석');
+  expect(second.querySelector('.inf-build-tag')).toBeNull();
+});
+
+test('인기 빌드: 내가 차단한 사람의 빌드는 빼고 다음 빌드로 채운다', async () => {
+  fakeLogin('u-me', { nickname: '나', role: 'member', level: 1, main_title: null });
+  TABLES.user_blocks.push({ blocker_id: 'u-me', blocked_id: 'u-102' });
+  start();
+  const sec = await popSection();
+  // 차단 목록은 로그인 확인 뒤 따로 온다(061) → 오면 다시 거른다 (장인 줄과 같은 방식)
+  await waitFor(() => expect(cardsIn(sec).map((li) => li.querySelector('a').getAttribute('href').split('build=')[1])).toEqual(['103', '101', '105']));
+});
+
+test('인기 빌드: 「전체 보기」(home_popular_all)·「빌드 N개 모두 보기」(home_popular_more, N = 알약 숫자)는 /builds', async () => {
+  start();
+  const sec = await popSection();
+  const all = within(sec).getByRole('link', { name: '전체 보기' });
+  expect(all.getAttribute('href')).toBe('/builds');
+  expect(all.dataset.gaCta).toBe('home_popular_all');
+  const more = await within(sec).findByRole('link', { name: '빌드 4개 모두 보기' });
+  expect(more.getAttribute('href')).toBe('/builds');
+  expect(more.dataset.gaCta).toBe('home_popular_more');
+  expect(cardsIn(sec).at(-1).compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(more);
+  await waitFor(() => expect(where()).toBe('/builds'));
+});
+
+test('인기 빌드: 불러오기 실패·공개 빌드 0개면 섹션을 조용히 숨기고 나머지 홈은 그대로', async () => {
+  TABLES.builds = [];
+  start();
+  await waitFor(() => expect(document.querySelector('.champ-grid')).not.toBeNull());
+  await waitFor(() => expect(document.querySelector('.home-pop')).toBeNull());
+  expect(screen.queryByRole('heading', { name: POPULAR_TITLE })).toBeNull();
+});
+
+// ---------------- 격자 순서 ----------------
+test('격자: 상대법(공개) 많은 순 → 같으면 가나다, 대기 상대법은 세지 않는다. 「N개」·검색창은 그대로', async () => {
+  counter(11, 'Teemo', 'Quinn'); counter(12, 'Teemo', 'Vayne'); counter(13, 'Quinn', 'Darius');
+  counter(14, 'Kennen', 'Quinn', 'pending'); counter(15, 'Kennen', 'Vayne', 'pending');
+  start();
+  await waitFor(() => expect(gridNames()).toHaveLength(6));
+  expect(gridNames()).toEqual(['티모', '다리우스', '퀸', '가렌', '베인', '케넨']);
+  const head = screen.getByRole('heading', { level: 2, name: /상대 챔피언/ });
+  expect(head.closest('.section-head').querySelector('.count-badge').textContent).toBe('6개');
+  expect(fakeState.queryLog.filter((q) => q.table === 'counters' && q.select === COUNTS_SELECT)).toHaveLength(1);
+});
+
+test('검색·초성 검색은 예전 그대로(가나다 순서에서 맞는 것만), 지우면 다시 상대법 많은 순', async () => {
+  counter(13, 'Quinn', 'Darius'); counter(16, 'Quinn', 'Vayne');
+  start();
+  await waitFor(() => expect(gridNames()[0]).toBe('퀸'));
+  const box = screen.getByRole('combobox');
+  fireEvent.change(box, { target: { value: 'ㅋ' } });
+  await waitFor(() => expect(gridNames()).toEqual(['케넨', '퀸']));
+  fireEvent.change(box, { target: { value: 'ㄷㄹ' } });
+  await waitFor(() => expect(gridNames()).toEqual(['다리우스']));
+  fireEvent.change(box, { target: { value: '' } });
+  await waitFor(() => expect(gridNames()).toEqual(['퀸', '다리우스', '가렌', '베인', '케넨', '티모']));
+});
+
+test(`격자: 상대법 수가 ${CHAMP_ORDER_WAIT_MS}ms 안에 안 오면 가나다순으로 그린다(첫 화면을 막지 않음)`, async () => {
+  ctl.countsHang = true;
+  start();
+  await screen.findByRole('heading', { level: 1, name: HOME_TITLE });
+  await waitFor(() => expect(gridNames()).toEqual(['가렌', '다리우스', '베인', '케넨', '퀸', '티모']), { timeout: CHAMP_ORDER_WAIT_MS + 1500 });
+});
+
+test('sortByCounterCount: 수가 없으면 그대로, 원본 배열은 바꾸지 않는다', () => {
+  const list = [{ id: 'B', name: '나' }, { id: 'A', name: '가' }];
+  expect(sortByCounterCount(list, null)).toBe(list);
+  const sorted = sortByCounterCount(list, new Map([['B', 1]]));
+  expect(sorted.map((c) => c.id)).toEqual(['B', 'A']);
+  expect(sortByCounterCount(list, new Map([['Z', 1]])).map((c) => c.id)).toEqual(['A', 'B']);
+  expect(list.map((c) => c.id)).toEqual(['B', 'A']);
+});
+
+// ---------------- GA ----------------
+test('GA: 새 값은 cta_click의 cta 값만 — 허용 목록(이벤트·변수)은 그대로', () => {
+  expect(GA_EVENTS.cta_click).toEqual(['cta', 'screen']);
+  expect(GA_EVENTS.build_open).toEqual(['build_type', 'card_kind', 'champion', 'screen']);
+  expect(GA_EVENTS.sign_up).toEqual(['method']);
+});
+
+test.each([
+  ['home_title', () => within(screen.getByRole('heading', { level: 1 })).getByRole('link')],
+  ['home_pill', () => document.querySelector('a.build-count')],
+])('GA: %s 클릭 → cta_click 한 번(screen=/)', async (cta, el) => {
+  startGa();
+  start();
+  await waitFor(() => expect(document.querySelector('a.build-count')).not.toBeNull());
+  await waitFor(() => expect(window.dataLayer).toBeDefined());
+  fireEvent.click(el());
+  expect(gaEvents('cta_click')).toEqual([{ cta, screen: '/', access_env: 'web' }]);
+});
+
+test('GA: 인기 섹션 「전체 보기」·「모두 보기」', async () => {
+  startGa();
+  start();
+  const sec = await popSection();
+  await waitFor(() => expect(window.dataLayer).toBeDefined());
+  fireEvent.click(within(sec).getByRole('link', { name: '전체 보기' }));
+  expect(gaEvents('cta_click').map((e) => e.cta)).toEqual(['home_popular_all']);
+  cleanup();
+  start();
+  const sec2 = await popSection();
+  fireEvent.click(await within(sec2).findByRole('link', { name: /모두 보기$/ }));
+  expect(gaEvents('cta_click').map((e) => e.cta)).toEqual(['home_popular_all', 'home_popular_more']);
+});
+
+test('GA: 인기 카드 클릭 → cta_click(home_popular_card) + 기존 matchup_open·build_open(click, card_kind)도 그대로', async () => {
+  startGa();
+  start();
+  const sec = await popSection();
+  await waitFor(() => expect(cardsIn(sec)).toHaveLength(3));
+  await waitFor(() => expect(window.dataLayer).toBeDefined());
+  fireEvent.click(cardsIn(sec)[0].querySelector('a'));
+  expect(gaEvents('cta_click')).toEqual([{ cta: 'home_popular_card', screen: '/', access_env: 'web' }]);
+  expect(gaEvents('matchup_open')).toEqual([expect.objectContaining({ champion: 'Darius', counter: 'Quinn' })]);
+  expect(gaEvents('build_open')).toEqual([expect.objectContaining({ build_type: 'click', card_kind: 'member', champion: 'Darius' })]);
+});
+
+test('GA: 격자 챔피언 클릭 → cta_click(home_grid_champion) + 기존 champion_select도 그대로', async () => {
+  startGa();
+  start();
+  await waitFor(() => expect(gridNames().length).toBeGreaterThan(0));
+  await waitFor(() => expect(window.dataLayer).toBeDefined());
+  fireEvent.click(screen.getByRole('link', { name: '가렌' }));
+  expect(gaEvents('cta_click')).toEqual([{ cta: 'home_grid_champion', screen: '/', access_env: 'web' }]);
+  expect(gaEvents('champion_select')).toEqual([expect.objectContaining({ champion: 'Garen' })]);
+});

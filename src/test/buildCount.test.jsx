@@ -40,7 +40,7 @@ test('내가 차단한 사람의 빌드도 센다 (전체 기준)', async () => 
 test('0개면 숨긴다', async () => {
   TABLES.builds = [];
   start();
-  await screen.findByRole('heading', { level: 1, name: '챔피언 선택' });
+  await screen.findByRole('heading', { level: 1, name: '전체 빌드 둘러보기' });
   await waitFor(() => expect(asked()).toBe(1));
   expect(notice()).toBeNull();
 });
@@ -48,7 +48,7 @@ test('0개면 숨긴다', async () => {
 test('불러오기에 실패해도 화면은 그대로, 문구만 없다', async () => {
   fakeState.error = 'boom';
   start();
-  await screen.findByRole('heading', { level: 1, name: '챔피언 선택' });
+  await screen.findByRole('heading', { level: 1, name: '전체 빌드 둘러보기' });
   await waitFor(() => expect(asked()).toBe(1));
   expect(notice()).toBeNull();
   await waitFor(() => expect(document.querySelector('.champ-grid')).not.toBeNull());
@@ -85,11 +85,11 @@ function fakeFrames() {
   return (ms) => { now += ms; const run = queue.splice(0); act(() => run.forEach((cb) => cb(now))); };
 }
 
-test('배지는 "챔피언 선택" 제목과 같은 줄 묶음 안에 있고 아래쪽 문장은 없다', async () => {
+test('배지는 "전체 빌드 둘러보기" 제목(6-157)과 같은 줄 묶음 안에 있고 아래쪽 문장은 없다', async () => {
   start();
   await waitFor(() => expect(notice()).not.toBeNull());
   const row = document.querySelector('.home-title-row');
-  expect(row.querySelector('h1').textContent).toBe('챔피언 선택');
+  expect(row.querySelector('h1').textContent).toBe('전체 빌드 둘러보기');
   expect(row.contains(notice())).toBe(true);
   expect(document.querySelectorAll('.build-count')).toHaveLength(1);
   expect(visible().textContent).toMatch(/^지금까지 [\d,]+개의 빌드$/);

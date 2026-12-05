@@ -53,7 +53,7 @@ test('완전히 새로 가입한 카카오 계정이면 합쳐짐 안내 없이 
 test('예전에 이미 합쳐진 계정으로 평소처럼 로그인하면 안내를 다시 띄우지 않는다', async () => {
   fakeLogin('u-old', {}, { created_at: ago(60 * 48), identities: [identity('google', ago(60 * 48)), identity('kakao', ago(60 * 24))] });
   returnFrom('signIn', 'kakao', '?code=abc', '/');
-  expect(await screen.findByText(/다리우스/)).toBeDefined();
+  expect((await screen.findAllByText(/다리우스/)).length).toBeGreaterThan(0); // 6-157: 홈 인기 빌드 카드에도 「퀸 vs 다리우스」가 있다
   expect(screen.queryByText(/연결했습니다/)).toBeNull();
 });
 

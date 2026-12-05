@@ -29,7 +29,7 @@ test('화면 구분: 홈·로그인·닉네임 정하기와 본문에 ← 링크
 
 test('홈에는 없다', async () => {
   start(['/'], 0);
-  await screen.findByRole('heading', { level: 1, name: '챔피언 선택' });
+  await screen.findByRole('heading', { level: 1, name: '전체 빌드 둘러보기' });
   expect(back()).toBeNull();
 });
 
@@ -56,7 +56,7 @@ test('이동 기록이 없으면(주소로 바로 들어옴) 홈으로', async (
   start(['/privacy'], 0);
   fireEvent.click(await screen.findByRole('button', { name: '뒤로 가기' }));
   expect(where()).toBe('/');
-  await screen.findByRole('heading', { level: 1, name: '챔피언 선택' });
+  await screen.findByRole('heading', { level: 1, name: '전체 빌드 둘러보기' });
   expect(back()).toBeNull();
 });
 
