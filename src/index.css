@@ -1112,6 +1112,17 @@ a.menu-item:hover, .menu-item:hover { text-decoration: none; background: var(--r
 .app-update-actions .btn { min-height: 44px; }
 .update-banner .btn { flex: none; }
 
+/* 옛 주소 이전 안내 띠 (6-163): 맨 위 얇은 띠. 어두운 배경 + 주황 버튼, 380px 이하에서는 버튼이 문구 아래 줄로, 움직임 없음 */
+.old-domain-band {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-sm) var(--gap-md);
+  padding: 8px var(--pad-box); background: var(--paper); border-bottom: 1px solid var(--brand);
+}
+.old-domain-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.old-domain-text small { color: var(--muted, inherit); }
+.old-domain-actions { display: flex; flex: none; align-items: center; gap: var(--gap-sm); margin-left: auto; }
+.old-domain-actions .btn { min-height: 44px; display: inline-flex; align-items: center; }
+.old-domain-close { min-width: 44px; min-height: 44px; background: none; border: 0; color: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+
 /* /admin 폰 폭(360~400px) 점검: 긴 닉네임·메모·주소가 칸을 밀어내지 않고 줄바꿈, 순서 변경 줄은 버튼이 아래 줄로 */
 .proposal-row, .revision, .note-form, .approve-editor { min-width: 0; }
 .proposal-main, .proposal-meta, .reject-reason, .block-reason, .hidden-state, .approve-note, .revision-note p, .log-list, .hint-list,

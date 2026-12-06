@@ -9,6 +9,7 @@ import AnalyticsSetting from './AnalyticsSetting';
 import { pushKindFromPath, trackEvent } from '../lib/analytics';
 import UpdateBanner from './UpdateBanner';
 import AppUpdateBanner from './AppUpdateBanner';
+import OldDomainBanner from './OldDomainBanner';
 import PushNudge from './PushNudge';
 import RestrictionBanner from './RestrictionBanner';
 import WarningBanner from './WarningBanner';
@@ -60,6 +61,7 @@ export default function Layout() {
   }
   return (
     <div className={restricted ? 'app is-restricted' : 'app'}>
+      <OldDomainBanner /> {/* 6-163: 옛 주소에서만, 가장 위 (다른 띠·배너는 그 아래 그대로) */}
       <header className="topbar">
         <nav className="top-nav" aria-label="사이트">
           <BackButton />

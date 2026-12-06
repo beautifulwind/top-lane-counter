@@ -3094,3 +3094,14 @@ RLS 원칙:
 - **앱(Capacitor)**: 워커 분기 없음, preloadError 리스너 없음 → 조각 실패 시 일반 새로고침 1번, 60초 안 재실패는 오류 화면(예전: 세션에 1번).
 - **첫 로딩**(gzip): JS 182,028 → 182,252 B(+224 B, index 조각만), CSS 19,667 B 그대로.
 - **테스트**: 새 `chunkRecovery162.test.jsx`(30개 — 워커 있음/없음, 3초 대신 새로고침, preloadError, 60초 안/뒤, 경로 5가지 × 5분 연속 실패에서 60초당 최대 1번, 동시 실패 1번, 저장소 불가, 직접 import 검사, 앱, 오류 화면 버튼). 고친 기존 테스트: `chunkReload143.test.jsx`(표시 키·값을 시각으로, 성공 시 지우지 않음, 조각 오류 문구), `bundle152.test.jsx` 1번(숨김 버튼 `safeImport` 형태).
+
+### 6-163. 옛 주소 이전 안내 띠 (2026-12-06, 6-156 후보 C 중 안내 띠만, 웹 코드·테스트만, 강제 이동 없음, 서비스 워커·sw-build-id·vite 설정·_headers·version.json·VERSION_URL·ANALYTICS_SITE_ORIGIN·DB·서버·Edge 변경 없음, 앱은 영향 없음)
+- **왜**(6-156): 옛 주소(top-lane-counter.pages.dev)와 새 주소(topsinbyeongja.com)는 서로 다른 출처라 서비스 워커·로그인·푸시 구독이 따로이고, 옛 주소는 새 주소와 같은 사이트를 그대로 내보낸다. 이동·안내가 전혀 없었다.
+- **판별**(`lib/oldDomain.js`): `isOldDomain()` = hostname이 정확히 `top-lane-counter.pages.dev`(대소문자 무시)이고 앱이 아닐 때만 true. 새 주소·localhost·미리보기 하위 주소(`abc.top-lane-counter.pages.dev`)·비슷한 이름·Capacitor 앱은 false. 동기 판단이라 처음 그릴 때부터 정해진다(화면 밀림 없음).
+- **새 주소 URL**: `newDomainUrl()` = 대표 주소(seo.js `SITE_ORIGIN`, 도메인은 한 곳에서만) + pathname + search. search에서 인증 값(code·access_token·refresh_token·state·error·error_description·error_code·provider_token·provider_refresh_token·token_type·expires_in·expires_at·token_hash·type)은 빼고 utm 등은 그대로, hash는 항상 버린다.
+- **띠**(`components/OldDomainBanner.jsx`, Layout 맨 위 — 머리말보다 앞, 다른 띠·배너 순서는 그대로): 「탑신병자가 새 주소로 이전했습니다.」 / 「topsinbyeongja.com에서 계속 이용할 수 있습니다. 이동하면 로그인을 다시 해야 합니다.」 / [새 주소로 이동](일반 링크) + 닫기 ×(aria-label 「닫기」). 어두운 배경(--paper)·주황 버튼, 눌림 44px, 380px 이하에서 버튼이 문구 아래 줄, 애니메이션 없음.
+- **닫기 = 14일 숨김**: localStorage `tlc.oldDomainBanner` = { until }(pushNudge와 같은 방식). 저장소를 못 쓰면 숨김 없이 계속 보인다(닫기는 그 화면만).
+- **GA**: 기존 `cta_click`의 `cta` 값 `old_domain_move`·`old_domain_close` 두 개만 추가. 허용 목록(analytics.js)·운영자 제외 규칙 그대로.
+- **강제 이동 없음**: location.replace·meta refresh·_redirects 없음(테스트로 확인). `/version.json`·`/sw.js`·`appUpdate.js` VERSION_URL·`analytics.js` ANALYTICS_SITE_ORIGIN 그대로 — 출시된 앱(iOS·Android 1.4.0)이 옛 주소의 version.json을 읽는다.
+- **테스트**: 새 `oldDomain163.test.jsx`(14개), 말투 검사(tone.test.js) 통과. 기존 테스트는 고친 것 없음(seo142의 「대표 도메인은 seo.js 한 곳」을 지키려 도메인 글자는 seo.js만 쓴다).
+- **첫 로딩**(gzip): JS 182,252 → 182,718 B(+466), CSS 19,667 → 19,770 B(+103).
