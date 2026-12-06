@@ -2,7 +2,7 @@
 
 /**
  * 제목 줄(「전체 빌드 둘러보기」 + 빌드 수 알약) 아래 섹션 순서 (6-157). 위치를 바꾸려면 이 배열 순서만 바꾼다.
- * popular = 현재 가장 인기 있는 빌드, champions = 상대 챔피언(검색창 + 격자), influencers = 장인 줄
+ * popular = 라인전 100프로 보장 빌드 top3, champions = 상대 챔피언(검색창 + 격자), influencers = 장인 줄
  */
 export const HOME_SECTIONS = ['popular', 'champions', 'influencers'];
 

@@ -2981,7 +2981,7 @@ RLS 원칙:
   - 페이지를 새로 연 뒤 첫 홈에서만(같은 방문에서 홈에 다시 와도 다시 하지 않음 — 숫자 올라가기와 같은 기준).
   - `prefers-reduced-motion: reduce`면 처음부터 없다(JS) + CSS에서도 숨긴다.
   - 6-78의 점 깜빡임(무한 반복)은 멈췄다(점은 그대로 보임). 이제 알약에 계속 반복하는 움직임이 없다.
-- **현재 가장 인기 있는 빌드**(`components/HomePopularBuilds.jsx`, `api/homePopular.js`)
+- **라인전 100프로 보장 빌드 top3**(`components/HomePopularBuilds.jsx`, `api/homePopular.js`)
   - 공개 빌드(배지·/builds와 같은 `publicBuilds` 조건 — 빌드·상대법 approved) 중 추천(up_count) 많은 순 → 최신 → id 큰 순으로 10개를 받아, 내가 차단한 사람 빌드(061)를 빼고 앞 3개(`HOME_POPULAR_COUNT`).
   - /builds 「추천순」(085)과 달리 장인 빌드를 따로 앞세우지 않는다 → 085를 쓰지 않고 표를 직접 읽는다(085·/builds 그대로).
   - 카드 = /builds와 같은 왼쪽 강조선 카드(`.build-card`, 장인 빌드 주황): 챔피언 아이콘 2개 + 「내 챔피언 vs 상대」 + 장인 빌드면 「장인 빌드」 배지·이름 + 한 줄 결론(`builds.summary`, 038 — 상대법 화면의 「한 줄 결론」과 같은 값, 한 줄 넘으면 …). **추천 수는 보이지 않는다.** 누르면 `/champion/<상대>/counter/<내 챔피언>?build=<id>`.
@@ -3055,3 +3055,8 @@ RLS 원칙:
 - **그대로**: 계정·프로필 데이터, 운영자 판별(role·operator_mode), GA(운영자 제외 6-137 그대로, 감독관은 여전히 셈), 홈·다른 화면, 첫 로딩 크기(JS 177.01KB·CSS 19.16KB gz — 운영자 화면은 lazy).
 - **테스트**: 새 `memberFilters159.test.jsx`(6개), DB `member_admin_test.sql`에 087 검사 5개 추가. 기존 테스트는 고치지 않음(가짜 Supabase에 'general' 거르기만 추가). 전체 139개 파일 1532개 통과, `npm run build` 통과.
 - **순서**: before 스크립트 → 087 → after 스크립트 → 웹 배포(웹을 먼저 배포해도 087 전에는 새 기능만 숨겨진다).
+
+### 6-160. 홈 인기 섹션 제목 문구 + 장인 배지를 기존 빨간 배지로 복원 (2026-12-06, 웹 코드·테스트만, DB·서버·Edge·서비스 워커·sw-build-id·vite 설정 변경 없음)
+- 섹션 제목 「현재 가장 인기 있는 빌드」 → 「라인전 100프로 보장 빌드 top3」(`POPULAR_TITLE`, aria-labelledby·테스트·주석·SPEC 같은 문구 모두 변경). trending-up 아이콘 그대로.
+- 6-158의 주황 「장인」 배지(`.home-pop-tag`, `--home-card-accent`)를 없애고, 사이트 다른 곳과 같은 기존 부품 `InfluencerBuildTag`(BuildTitle에서 내보냄, `.inf-build-tag` 「장인 빌드」 분홍·빨강)를 그대로 쓴다. 제목 오른쪽 같은 줄, `flex: none`. 장인 빌드가 아니면 배지 없음.
+- 카드 나머지(색 띠 없음·흰 제목·겹친 아이콘·한 줄 결론·›), 자동 측정(matchup_open·build_open card_kind·champion_select), cta 값 4개 그대로.

@@ -6,6 +6,7 @@ import { isBlocked, useAuth } from '../lib/auth';
 import { trackEvent } from '../lib/analytics';
 import { HOME_POPULAR_COUNT } from '../lib/homeLayout';
 import { isInfluencerBuild } from '../lib/wikiBuild';
+import { InfluencerBuildTag } from './BuildTitle';
 import { ChevronIcon, TrendingUpIcon } from './Icons';
 
 /** 챔피언 아이콘 — 원형 40px (6-158 시안 A). InfluencerBuildCard 모듈을 가져오면 장인 카드 부품(외부 링크·닉네임·칭호)이 첫 로딩에 딸려 와서 따로 둔다 */
@@ -14,12 +15,11 @@ function ChampIcon({ champ }) {
   return <img className="ico home-pop-ico" src={champ.icon} alt="" width={40} height={40} loading="lazy" />;
 }
 
-export const POPULAR_TITLE = '현재 가장 인기 있는 빌드';
-export const POPULAR_INF_TAG = '장인';
+export const POPULAR_TITLE = '라인전 100프로 보장 빌드 top3';
 
 /**
- * 홈 「현재 가장 인기 있는 빌드」 (SPEC 6-157, 카드 모양 6-158 시안 A): 공개 빌드 중 추천 많은 순 HOME_POPULAR_COUNT개(내가 차단한 사람 빌드 제외, 061).
- * 카드 = 겹친 원형 챔피언 아이콘 2개 + 「내 챔피언 vs 상대」(흰 글자) + 장인 빌드면 같은 줄 오른쪽 「장인」 배지 + 한 줄 결론(builds.summary, 있으면) + 오른쪽 ›.
+ * 홈 「라인전 100프로 보장 빌드 top3」 (SPEC 6-157, 제목 6-160, 카드 모양 6-158 시안 A): 공개 빌드 중 추천 많은 순 HOME_POPULAR_COUNT개(내가 차단한 사람 빌드 제외, 061).
+ * 카드 = 겹친 원형 챔피언 아이콘 2개 + 「내 챔피언 vs 상대」(흰 글자) + 장인 빌드면 같은 줄 오른쪽 기존 빨간 「장인 빌드」 배지(BuildTitle의 InfluencerBuildTag, 6-160) + 한 줄 결론(builds.summary, 있으면) + 오른쪽 ›.
  * 왼쪽 색 띠 없음, 장인 빌드 이름은 넣지 않는다, 추천 수는 보이지 않는다. 카드 전체가 링크 하나(44px 이상).
  * li에는 .build-card(.is-influencer)를 그대로 둔다 → GA 자동 측정(matchup_open·build_open card_kind)이 그대로 잡힌다(모양은 .home-pop-list에서 덮어씀).
  * 카드 클릭의 cta_click은 data-ga-click이 아니라 onClick으로 보낸다(data-ga-click을 붙이면 자동 측정이 빠진다 — analytics onDocClick).
@@ -71,7 +71,7 @@ export default function HomePopularBuilds() {
               <span className="home-pop-text">
                 <span className="home-pop-top">
                   <strong className="home-pop-matchup">{`${name(b.mine)} vs ${name(b.target)}`}</strong>
-                  {isInfluencerBuild(b) && <span className="home-pop-tag">{POPULAR_INF_TAG}</span>}
+                  {isInfluencerBuild(b) && <InfluencerBuildTag />}
                 </span>
                 {b.summary && <span className="home-pop-summary">{b.summary}</span>}
               </span>
