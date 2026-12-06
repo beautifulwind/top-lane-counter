@@ -3064,7 +3064,7 @@ RLS 원칙:
 ### 6-161. 닉네임 없는 정식 회원 — 홈 안내 카드 + /me 열기(탈퇴 가능) + nickname_prompt + 변경 주기 문구 (2026-12-06, 웹 코드·테스트만, DB·서버·Edge·RLS·서비스 워커·sw-build-id·vite 설정 변경 없음, 커밋만·푸시 안 함, 앱은 다시 빌드해야 반영)
 - **왜**: 6-159 뒤 조사 — 운영 닉네임 없는 정식 회원 4명(7일 초과 3명). 가입 직후 1번만 /welcome으로 보내고 그 뒤로는 닫을 수 없는 띠뿐, /me 전체가 /welcome으로 돌아가 정식 회원은 닉네임을 정해야만 탈퇴할 수 있었다(앱스토어 계정 삭제 요구).
 - **홈 닉네임 안내 카드**(`components/NicknameNudge.jsx`, `lib/nicknameNudge.js`): 로그인 + 프로필을 다 읽음 + 정식 회원(비회원 아님) + 닉네임 없음일 때만 홈 맨 위(제목 줄 위).
-  - 문구: 「닉네임을 정하면 글과 추천을 남길 수 있어요」 / 「닉네임만 정하면 상대법과 빌드를 쓰고 추천할 수 있어요.」 / [닉네임 정하기](→ /welcome, 정하면 홈으로) [나중에].
+  - 문구: 「닉네임을 정하면 글과 추천을 남길 수 있습니다」 / 「닉네임만 정하면 상대법과 빌드를 쓰고 추천할 수 있습니다.」 / [닉네임 정하기](→ /welcome, 정하면 홈으로) [나중에].
   - [나중에] → 14일 숨김(localStorage `tlc.nicknameNudge` = { until }, pushNudge와 같은 방식). 닉네임을 정하면 조건이 사라져 저장값은 무시.
   - 홈에서는 Layout의 「닉네임을 정하면…」 띠 대신 이 카드(숨김 중이면 홈에는 둘 다 없음). 다른 화면과 비회원은 띠 그대로.
   - 카드가 떠 있는 동안 웹 푸시 권유 카드(6-151)는 쉰다(`nudgeAllowed`의 `nicknameCard`). 푸시 카드의 세션 1회 규칙 그대로.
@@ -3078,5 +3078,5 @@ RLS 원칙:
   - 쓰기·추천·저장·댓글 막힘과 DB `has_nickname()` RLS는 그대로.
 - **변경 주기 문구**: /welcome의 「30일에 한 번」 → `xp_rules.nickname_change_days`(공개 읽기, `getNicknameChangeDays`), 못 읽으면 `NICKNAME_CHANGE_DAYS`(30, api/auth.js 한 곳). 계정 설정의 기본값도 이 상수. 약관·방침 문구는 그대로.
 - **GA** `nickname_prompt`(step·trigger·screen): view(카드가 처음 보일 때, 화면 세션 1회)·start·later·done(카드에서 시작한 흐름만 — sessionStorage `tlc.nicknameNudgeFlow`, 1시간, /welcome 저장 성공 때 확인하고 지움). trigger = `home_card`, screen = 지금 경로 `/`(다른 이벤트와 같이 경로로 정리됨). 운영자 제외 방식·기존 이벤트·cta 값 그대로.
-- **말투 예외**: 카드 제목·본문은 운영자가 정한 「~어요」 문구 그대로 → `tone.test.js`에 이 파일(`lib/nicknameNudge.js`)의 「있어요」만 예외. /me·계정 설정에 새로 넣은 안내는 「~습니다」.
-- **테스트**: 새 `memberNickname161.test.jsx`(12개). 고친 기존 테스트: `account.test.jsx`의 「/me는 닉네임 설정으로」 → `/me/links`로(/me는 새 테스트에서 열림 확인), `tone.test.js` 파일별 예외 추가.
+- **말투**: 카드 제목·본문도 사이트 규칙대로 「~습니다」(tone.test.js 예외 없음).
+- **테스트**: 새 `memberNickname161.test.jsx`(12개). 고친 기존 테스트: `account.test.jsx`의 「/me는 닉네임 설정으로」 → `/me/links`로(/me는 새 테스트에서 열림 확인).

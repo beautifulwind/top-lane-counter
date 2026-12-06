@@ -48,8 +48,8 @@ test('정식 회원 + 닉네임 없음: 홈 맨 위(제목 줄 위)에 카드, �
   const c = await screen.findByRole('region', { name: '닉네임 정하기 안내' });
   expect(within(c).getByText(NICK_NUDGE_TITLE)).toBeDefined();
   expect(within(c).getByText(NICK_NUDGE_BODY)).toBeDefined();
-  expect(NICK_NUDGE_TITLE).toBe('닉네임을 정하면 글과 추천을 남길 수 있어요');
-  expect(NICK_NUDGE_BODY).toBe('닉네임만 정하면 상대법과 빌드를 쓰고 추천할 수 있어요.');
+  expect(NICK_NUDGE_TITLE).toBe('닉네임을 정하면 글과 추천을 남길 수 있습니다');
+  expect(NICK_NUDGE_BODY).toBe('닉네임만 정하면 상대법과 빌드를 쓰고 추천할 수 있습니다.');
   expect(within(c).getByRole('link', { name: '닉네임 정하기' }).getAttribute('href')).toBe('/welcome');
   expect(within(c).getByRole('button', { name: '나중에' })).toBeDefined();
   const h1 = screen.getByRole('heading', { level: 1 });

@@ -9,8 +9,8 @@ export const NICK_NUDGE_FLOW_KEY = 'tlc.nicknameNudgeFlow';
 const FLOW_TTL_MS = 60 * 60 * 1000; // 1시간 안에 정한 것만 카드 흐름으로 본다
 export const NICK_NUDGE_TRIGGER = 'home_card';
 
-export const NICK_NUDGE_TITLE = '닉네임을 정하면 글과 추천을 남길 수 있어요';
-export const NICK_NUDGE_BODY = '닉네임만 정하면 상대법과 빌드를 쓰고 추천할 수 있어요.';
+export const NICK_NUDGE_TITLE = '닉네임을 정하면 글과 추천을 남길 수 있습니다';
+export const NICK_NUDGE_BODY = '닉네임만 정하면 상대법과 빌드를 쓰고 추천할 수 있습니다.';
 
 const local = () => { try { return window.localStorage; } catch { return null; } };
 const session = () => { try { return window.sessionStorage; } catch { return null; } };
