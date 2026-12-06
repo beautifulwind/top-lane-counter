@@ -873,7 +873,8 @@ async function rpc(name, args) {
       const q = (args.p_query ?? '').trim().toLowerCase();
       const source = fakeState.members.length ? fakeState.members
         : TABLES.profiles.filter((m) => m.nickname).map((m) => ({ ...m, is_guest: !!m.is_guest, created_at: m.created_at ?? '2026-01-01T00:00:00Z' }));
-      const all = source.filter((m) => m.nickname.toLowerCase().includes(q) && (!args.p_role || m.role === args.p_role))
+      const roleOk = (m) => !args.p_role || (args.p_role === 'general' ? m.role === 'user' && !m.is_guest : m.role === args.p_role); // 087: general = 일반 회원만
+      const all = source.filter((m) => m.nickname.toLowerCase().includes(q) && roleOk(m))
         .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
       const size = Math.min(args.p_size ?? 20, 50);
       const page = args.p_page ?? 1;

@@ -80,7 +80,29 @@ select t.ok('쪽 크기는 50까지', (admin_member_list(null, null, 1, 999) ->>
 select t.ok('끝을 넘은 쪽은 빈 목록', admin_member_list(null, null, 9, 20) -> 'members' = '[]'::jsonb);
 select t.fails('21자 이상 검색어 불가', format('select admin_member_list(%L)', repeat('가', 21)), '20자까지');
 select t.fails('모르는 역할 불가', $$select admin_member_list(null, 'owner')$$, '역할');
+-- 087: 'general' = 일반 회원만(운영자·감독관·비회원 빼고)
+select t.ok('087 일반 회원만: 브이·유저 2명(손님·감독·영자 빠짐), 최근 가입 순', (admin_member_list(null, 'general') ->> 'total')::int = 2
+  and (select array_agg(m ->> 'nickname' order by o) from jsonb_array_elements(admin_member_list(null, 'general') -> 'members') with ordinality x(m, o)) = array['브이', '유저_하나']);
+select t.ok('087 일반 회원 + 검색', (admin_member_list('유저', 'general') ->> 'total')::int = 1
+  and (admin_member_list('감독', 'general') ->> 'total')::int = 0 and (admin_member_list('손님', 'general') ->> 'total')::int = 0);
+select t.ok('087 다른 역할 값은 그대로(user = 비회원 포함 역할 user 3명)', (admin_member_list(null, 'user') ->> 'total')::int = 3);
+select admin_member_stats() as st \gset
+select t.ok('087 통계: 일반 회원 2, 운영진 2, 닉네임 없음 0, 7일 일반 2 (있던 값 그대로)',
+  (:'st'::jsonb ->> 'general_members')::int = 2 and (:'st'::jsonb ->> 'staff')::int = 2
+  and (:'st'::jsonb ->> 'no_nickname')::int = 0 and (:'st'::jsonb ->> 'no_nickname_members')::int = 0
+  and (:'st'::jsonb ->> 'new_7d_general')::int = 2
+  and (:'st'::jsonb ->> 'total')::int = 5 and (:'st'::jsonb ->> 'members')::int = 4 and (:'st'::jsonb ->> 'guests')::int = 1);
 reset role;
+-- 닉네임 정하기 전 계정(가입 직후 = 닉네임 없음) 둘: 정식 1, 비회원 1 → 세고 나서 지운다(아래 검사의 5명 그대로)
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'n1@x.com');
+insert into auth.users (id, email, is_anonymous) values ('00000000-0000-0000-0000-0000000000f2', null, true);
+set role authenticated;
+set request.jwt.claim.sub = :'OP';
+select t.ok('087 통계: 닉네임 없는 계정 2(그중 정식 1), 일반 회원 3',
+  (admin_member_stats() ->> 'no_nickname')::int = 2 and (admin_member_stats() ->> 'no_nickname_members')::int = 1
+  and (admin_member_stats() ->> 'general_members')::int = 3);
+reset role;
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2');
 
 -- ===== 3. 활동 만들기 =====
 -- 유저: 글 3(하나는 운영진이 숨김, 하나는 지움), 댓글 2(게시판 1 + 지운 글 밑 1)
