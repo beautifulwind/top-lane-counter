@@ -148,10 +148,19 @@ test('version.json: iOS 1.4.0·Android 1.4.0 — 1.4.0 앱(iOS·Android)에서�
   expect((await checkAppUpdate())?.latest).toBe('1.4.0');
   cap.platform = 'android'; cap.installed = '1.4.0';
   const gradle = readFileSync('android/app/build.gradle', 'utf8');
-  expect(gradle).toMatch(/versionName "1\.4\.0"/);
-  expect(Number(gradle.match(/versionCode (\d+)/)[1])).toBeGreaterThan(2); // 실제 versionCode는 Codemagic이 정한다
+  expect(gradle).toMatch(/versionName "1\.5\.0"/); // 6-164: 앱 1.5.0
+  // 실제 versionCode는 Codemagic이 정한다(저장소 값 + 1 이상). Play 1.4.0이 7이므로 저장소 값은 7 이상이어야 8 이상이 나간다
+  expect(Number(gradle.match(/versionCode (\d+)/)[1])).toBeGreaterThanOrEqual(7);
   const pbx = readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8');
-  expect(pbx.match(/MARKETING_VERSION = 1\.4\.0;/g)).toHaveLength(2);
+  expect(pbx.match(/MARKETING_VERSION = 1\.5\.0;/g)).toHaveLength(2);
+  expect(pbx.match(/MARKETING_VERSION = /g)).toHaveLength(2); // 다른 값이 남지 않게
+  // 6-164: 1.5.0 앱은 지금 version.json(1.4.0)보다 높아 배너가 뜨지 않는다 (version.json은 출시 뒤에만 올린다)
+  for (const platform of ['android', 'ios']) {
+    cap.platform = platform; cap.installed = '1.5.0';
+    fetchMock.mockResolvedValueOnce(json(v));
+    expect(await checkAppUpdate()).toBeNull();
+  }
+  cap.platform = 'android';
   const headers = readFileSync('public/_headers', 'utf8');
   const block = headers.split('\n').slice(headers.split('\n').indexOf('/version.json'));
   expect(block.join('\n')).toMatch(/Access-Control-Allow-Origin: \*/);

@@ -3105,3 +3105,19 @@ RLS 원칙:
 - **강제 이동 없음**: location.replace·meta refresh·_redirects 없음(테스트로 확인). `/version.json`·`/sw.js`·`appUpdate.js` VERSION_URL·`analytics.js` ANALYTICS_SITE_ORIGIN 그대로 — 출시된 앱(iOS·Android 1.4.0)이 옛 주소의 version.json을 읽는다.
 - **테스트**: 새 `oldDomain163.test.jsx`(14개), 말투 검사(tone.test.js) 통과. 기존 테스트는 고친 것 없음(seo142의 「대표 도메인은 seo.js 한 곳」을 지키려 도메인 글자는 seo.js만 쓴다).
 - **첫 로딩**(gzip): JS 182,252 → 182,718 B(+466), CSS 19,667 → 19,770 B(+103).
+
+### 6-164. 앱 1.5.0 스토어 제출 전 버전 올리기와 최종 점검 (2026-12-06, 버전 값·테스트·문서만, 운영 DB·version.json·sw.js·sw-build-id·vite 설정·_headers 변경 없음, 빌드는 사용자가 Codemagic에서 직접)
+- **버전 값(전 → 후)**: Android `versionName` "1.4.0" → "1.5.0", `versionCode`(저장소) 6 → 7, iOS `MARKETING_VERSION` 1.4.0 → 1.5.0(Debug·Release 두 줄). iOS `CURRENT_PROJECT_VERSION`(2)·`package.json` version(0.1.0, 앱·빌드 어디서도 읽지 않음)·`public/version.json`(iOS·Android 1.4.0)은 그대로. targetSdk·compileSdk 36, minSdk 24, iOS 최소 15.0 그대로.
+- **자동 번호(구조 그대로)**
+  - Android: codemagic.yaml `versionCode 올리기`가 빌드 머신 안에서만 `max(Codemagic BUILD_NUMBER, 저장소 값 + 1)`로 바꾼다. 저장소 값이 6이면 BUILD_NUMBER가 7 이하일 때 7이 나가 Play 1.4.0(7)과 겹친다 → 저장소 값을 7로 올려 **8 이상**이 나가게 했다(6-138에서 3 → 6으로 올린 것과 같은 방식, 스크립트는 그대로).
+  - iOS: `빌드 번호 올리기`가 `app-store-connect get-latest-testflight-build-number` + 1(BUILD_NUMBER가 더 크면 그것)로 빌드 머신 안에서만 `CURRENT_PROJECT_VERSION`을 바꾼다. Info.plist `CFBundleVersion` = `$(CURRENT_PROJECT_VERSION)`, `CFBundleShortVersionString` = `$(MARKETING_VERSION)`. 1.4.0의 마지막 번호보다 항상 크다(조회 실패 시에만 BUILD_NUMBER).
+- **화면의 버전**: 앱 화면에 버전을 보여 주는 곳은 없다. `App.getInfo().version`은 업데이트 안내(`appUpdate.js`)와 휴대폰 알림 토큰 등록(`nativePush.js` → `register_device_push_token`의 p_app_version)에서만 읽는다. 1.5.0 앱은 지금 version.json(1.4.0)보다 높아 안내 배너가 뜨지 않는다(`compareVersions`). version.json은 Play·App Store 게시 뒤에 사용자가 올린다.
+- **Android 15 edge-to-edge 재점검(고치지 않음)**: 6-144 결과(targetSdk 36, SystemBars `insetsHandling: css` + viewport-fit=cover, CSS 인셋, WebView 140 이상은 인셋 전달·미만은 네이티브 여백)는 그대로 맞다. 6-144 뒤에 생긴 화면 위·아래 고정 요소는 없다(옛 주소 띠는 앱에서 안 보임, 닉네임 카드·인기 빌드는 흐름 안). 새로 찾은 후보:
+  - (높음) 상태 표시줄·내비게이션 막대 **아이콘 색**: `SystemBars.style`을 정하지 않아 기본값 DEFAULT → 기기가 **라이트 모드**면 어두운 아이콘. 앱은 항상 어두운 화면(#0a0a0a)이라 시계·배터리 아이콘이 거의 안 보일 수 있다(1.4.0도 같음). 후보: capacitor.config `SystemBars.style: "DARK"`(밝은 아이콘). iOS도 기기 설정을 따르므로 같은 현상 가능.
+  - (낮음) WebView 140 미만 + 라이트 모드: 막대 자리에 네이티브 여백이 생기고 그 바탕이 테마(`AppTheme.NoActionBar` = DayNight) 창 배경이라 흰 띠로 보일 수 있다. 후보: styles.xml에 `android:windowBackground` #0a0a0a.
+  - (낮음) 키보드: `windowSoftInputMode` 기본값, Capacitor가 키보드 높이만큼 여백을 준다 — 글쓰기·댓글 칸이 키보드에 가리는지 실기기 확인.
+  - (낮음) 가로 화면 3버튼 내비게이션: `.app` 좌우 인셋·하단 고정 요소 인셋 있음 — 실기기 확인만.
+- **앱 전용 경로 점검(2f2803f..d683532, 26커밋)**: `native.js`·`nativePush.js`·`appleAuth.js`·`appUpdate.js`·`api/push.js`·capacitor.config·android·ios 변경 없음. 바뀐 시작 코드(index.jsx)의 `startChunkRecovery`는 앱에서 등록하지 않고, `preloadMainPages`는 앱 안 파일이라 영향 없음, `consumePushMark`는 주소에 웹 푸시 표시가 있을 때만. vendor 묶음에 Capacitor 플러그인이 들어가지 않는 것은 테스트로 고정(6-152). 6-161로 닉네임 없는 정식 회원이 /me/settings에서 계정 연결(Apple 포함)·탈퇴를 할 수 있게 된 것이 앱에서 처음 나가는 동작 변경 → 실기기 확인 대상. 로그인 전 쓰기(6-153)는 스위치 꺼짐 그대로.
+- **앱에 들어가는 웹 파일**: android `assets/public`·ios `App/public`은 저장소에 없다(gitignore). Codemagic이 main을 받아 `npm ci → npm run build → npx cap sync`로 만든다 → 푸시한 main이 그대로 들어간다.
+- **출시 노트 초안**: `docs/release-notes-1.5.md`(Google Play 357자, App Store 646자, 합니다체, 내부 용어·광고·수익 없음). 「전체 빌드 목록이 더 빨리」 줄은 운영 DB에 085가 실행됐을 때만 맞다.
+- **테스트**: `appUpdate.test.jsx` 버전 검사를 1.5.0으로(versionName·MARKETING_VERSION 두 줄만 있음·versionCode ≥ 7·1.5.0 앱은 iOS·Android 모두 배너 없음). 전체 142파일 1584개 통과, `npm run build` 통과.
