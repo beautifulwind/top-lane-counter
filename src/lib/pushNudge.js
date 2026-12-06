@@ -2,6 +2,7 @@
 // 브라우저 권한 창은 카드의 [알림 켜기]를 눌러야 뜬다. 첫 방문에는 보이지 않는다(행동이 있어야 하므로). 비회원(게스트)도 행동 직후에는 볼 수 있다.
 import { currentPushSupport } from './push';
 import { isInAppBrowser } from './inAppBrowser';
+import { isNickNudgeShowing } from './nicknameNudge';
 
 export const NUDGE_STORAGE_KEY = 'tlc.pushNudge';
 export const NUDGE_SNOOZE_MS = 14 * 24 * 60 * 60 * 1000; // [나중에]·거부·허용 창 닫음 뒤 14일 동안 다시 안 보인다
@@ -36,10 +37,11 @@ export const resetNudgeForTest = () => { shownThisSession = false; listeners.cle
 
 /**
  * 순수 판정(구독 여부는 따로 확인): 로그인·닉네임 있음, 운영자 계정 아님, 웹 푸시를 켤 수 있는 환경('ok'), 앱 안 브라우저 아님,
- * 14일 숨김 중 아님, 이번 세션에 아직 안 보임. 비회원(게스트)도 가능. Capacitor 앱은 support가 'app'이라 안 된다.
+ * 14일 숨김 중 아님, 이번 세션에 아직 안 보임, 닉네임 안내 카드(6-161)가 떠 있지 않음. 비회원(게스트)도 가능. Capacitor 앱은 support가 'app'이라 안 된다.
  */
-export function nudgeAllowed({ auth, support = currentPushSupport(), inApp = isInAppBrowser(), snoozed = isSnoozed(), shown = shownThisSession }) {
+export function nudgeAllowed({ auth, support = currentPushSupport(), inApp = isInAppBrowser(), snoozed = isSnoozed(), shown = shownThisSession, nicknameCard = isNickNudgeShowing() }) {
   if (shown || snoozed || inApp || support !== 'ok') return false;
+  if (nicknameCard) return false; // 6-161: 닉네임 안내 카드가 떠 있는 동안은 쉰다 (닉네임 카드 우선)
   if (auth.status !== 'signedIn' || !auth.profile?.nickname) return false;
   if (auth.isOperatorAccount) return false;
   return true;

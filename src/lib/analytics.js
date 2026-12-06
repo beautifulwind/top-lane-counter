@@ -317,6 +317,7 @@ export const GA_EVENTS = {
   build_unsave: ['screen'],
   share_click: ['kind', 'screen'],
   push_prompt: ['step', 'trigger', 'screen'], // 6-151: 웹 푸시 구독 권유 카드 (step: view·start·granted·denied·dismissed·later·error / trigger: follow·build·post·comment)
+  nickname_prompt: ['step', 'trigger', 'screen'], // 6-161: 홈 닉네임 안내 카드 (step: view·start·later·done / trigger: home_card)
   cta_click: ['cta', 'screen'], // 6-148: 안내 버튼(예: /builds의 [빌드 쓰기] → cta=builds_write)
   build_open: ['build_type', 'card_kind', 'champion', 'screen'], // 6-147: build_type = click | direct | tab, card_kind = 카드 종류
   my_champion_add: ['champion', 'screen'],

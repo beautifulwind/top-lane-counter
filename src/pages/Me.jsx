@@ -56,7 +56,7 @@ function ProfileName({ profile }) {
   return (
     <span className="user-name">
       <TitleBadge titleKey={profile.main_title} space />
-      <InfluencerName profile={profile} />
+      {profile.nickname ? <InfluencerName profile={profile} /> : <span className="user-nick">(닉네임 정하기 전)</span>}
       {profile.is_guest && <>{' '}<span className="guest-badge">비회원</span></>}
     </span>
   );
@@ -99,6 +99,12 @@ function ProfileCard({ auth, rewards, loading }) {
           )}
         </div>
       </div>
+      {!auth.profile.nickname && (
+        // 6-161: 닉네임 없는 정식 회원도 마이페이지에 들어온다 (계정 설정·알림·탈퇴)
+        <p className="hint me-nick-hint">
+          <Link to="/welcome" state={{ from: '/me' }}>닉네임 정하기</Link> — 닉네임을 정하면 글과 추천을 남길 수 있습니다.
+        </p>
+      )}
       {auth.isOperatorAccount ? (
         <p className="hint me-op-hint">
           운영자는 경험치·레벨·칭호가 없습니다 (항상 Lv.0).

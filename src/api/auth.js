@@ -483,6 +483,16 @@ export async function saveNickname(userId, raw) {
 
 // ---------------- 닉네임 변경 · 회원 탈퇴 (017, SPEC 6-8) ----------------
 
+/** 닉네임 변경 주기 기본값 — xp_rules.nickname_change_days를 못 읽을 때만 쓴다 (6-161: 화면의 숫자는 한 곳에서) */
+export const NICKNAME_CHANGE_DAYS = 30;
+
+/** 닉네임 변경 주기(일). xp_rules는 누구나 읽는다(014). 못 읽으면 기본값 */
+export async function getNicknameChangeDays() {
+  const { data, error } = await db().from('xp_rules').select('value').eq('key', 'nickname_change_days').maybeSingle();
+  const n = Number(data?.value);
+  return !error && Number.isFinite(n) && n > 0 ? n : NICKNAME_CHANGE_DAYS;
+}
+
 /** 닉네임 변경 규칙: 마지막으로 바꾼 때와 다음에 바꿀 수 있는 때 (처음 정한 것은 변경이 아님). 기록은 본인만 읽는다 */
 export async function getNicknameRule(userId) {
   const [changes, rule] = await Promise.all([
@@ -490,7 +500,7 @@ export async function getNicknameRule(userId) {
     db().from('xp_rules').select('value').eq('key', 'nickname_change_days').maybeSingle(),
   ]);
   if (changes.error || rule.error) throw new Error('닉네임 변경 정보를 불러오지 못했습니다.');
-  const days = rule.data?.value ?? 30;
+  const days = rule.data?.value ?? NICKNAME_CHANGE_DAYS;
   // 046: 본인이 바꾼 것(user)·신청(apply)만 30일 제한에 센다. 마지막 변경이 운영자·되돌림·임시 닉네임(admin·revert·reset)이면 바로 바꿀 수 있다 (DB keep_nickname과 같음)
   const counted = (c) => !c.kind || c.kind === 'user' || c.kind === 'apply';
   const rows = changes.data ?? [];

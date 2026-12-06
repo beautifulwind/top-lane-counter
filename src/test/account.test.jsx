@@ -33,7 +33,8 @@ test('닉네임 없음: 매치업 문서는 읽히고, 댓글 칸 대신 안내,
   expect(fakeState.rpcCalls.filter((c) => c.name === 'vote_build')).toEqual([]);
 });
 
-test.each(['/board/new', '/me'])('닉네임 없음: 쓰기·내 정보 화면(%s)은 닉네임 설정으로', async (path) => {
+// 6-161: /me·/me/settings는 닉네임 없는 정식 회원에게 열린다(memberNickname161.test.jsx). 닉네임이 필요한 /me 하위 화면은 그대로 막힘
+test.each(['/board/new', '/me/links'])('닉네임 없음: 쓰기·닉네임이 필요한 내 정보 화면(%s)은 닉네임 설정으로', async (path) => {
   fakeLogin('u-new');
   start(path);
   expect(await screen.findByRole('heading', { name: '닉네임 정하기' })).toBeDefined();

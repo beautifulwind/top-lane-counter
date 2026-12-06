@@ -3060,3 +3060,23 @@ RLS 원칙:
 - 섹션 제목 「현재 가장 인기 있는 빌드」 → 「라인전 100프로 보장 빌드 top3」(`POPULAR_TITLE`, aria-labelledby·테스트·주석·SPEC 같은 문구 모두 변경). trending-up 아이콘 그대로.
 - 6-158의 주황 「장인」 배지(`.home-pop-tag`, `--home-card-accent`)를 없애고, 사이트 다른 곳과 같은 기존 부품 `InfluencerBuildTag`(BuildTitle에서 내보냄, `.inf-build-tag` 「장인 빌드」 분홍·빨강)를 그대로 쓴다. 제목 오른쪽 같은 줄, `flex: none`. 장인 빌드가 아니면 배지 없음.
 - 카드 나머지(색 띠 없음·흰 제목·겹친 아이콘·한 줄 결론·›), 자동 측정(matchup_open·build_open card_kind·champion_select), cta 값 4개 그대로.
+
+### 6-161. 닉네임 없는 정식 회원 — 홈 안내 카드 + /me 열기(탈퇴 가능) + nickname_prompt + 변경 주기 문구 (2026-12-06, 웹 코드·테스트만, DB·서버·Edge·RLS·서비스 워커·sw-build-id·vite 설정 변경 없음, 커밋만·푸시 안 함, 앱은 다시 빌드해야 반영)
+- **왜**: 6-159 뒤 조사 — 운영 닉네임 없는 정식 회원 4명(7일 초과 3명). 가입 직후 1번만 /welcome으로 보내고 그 뒤로는 닫을 수 없는 띠뿐, /me 전체가 /welcome으로 돌아가 정식 회원은 닉네임을 정해야만 탈퇴할 수 있었다(앱스토어 계정 삭제 요구).
+- **홈 닉네임 안내 카드**(`components/NicknameNudge.jsx`, `lib/nicknameNudge.js`): 로그인 + 프로필을 다 읽음 + 정식 회원(비회원 아님) + 닉네임 없음일 때만 홈 맨 위(제목 줄 위).
+  - 문구: 「닉네임을 정하면 글과 추천을 남길 수 있어요」 / 「닉네임만 정하면 상대법과 빌드를 쓰고 추천할 수 있어요.」 / [닉네임 정하기](→ /welcome, 정하면 홈으로) [나중에].
+  - [나중에] → 14일 숨김(localStorage `tlc.nicknameNudge` = { until }, pushNudge와 같은 방식). 닉네임을 정하면 조건이 사라져 저장값은 무시.
+  - 홈에서는 Layout의 「닉네임을 정하면…」 띠 대신 이 카드(숨김 중이면 홈에는 둘 다 없음). 다른 화면과 비회원은 띠 그대로.
+  - 카드가 떠 있는 동안 웹 푸시 권유 카드(6-151)는 쉰다(`nudgeAllowed`의 `nicknameCard`). 푸시 카드의 세션 1회 규칙 그대로.
+  - 어두운 카드(--paper) + 주황 [닉네임 정하기](btn-primary), 버튼 44px, 줄바꿈 허용(390·320px). 움직임 없음. 프로필을 읽은 뒤에만 그린다 → 대상자 외에는 그려지지 않아 첫 화면에 영향 없음(대상자에게는 예전 띠와 같은 자리 밀림 한 번).
+- **/me 열기**(`lib/auth.jsx` NICKNAME_ROUTES, `Layout.jsx`): 정식 회원은 닉네임 없이도 /me·/me/settings(로그인 연결·휴대폰 알림·차단 목록·탈퇴)에 들어간다. 닉네임이 필요한 /me 하위(/me/settings를 뺀 전부 — influencer·links·followers·page·proposals·builds 등)와 쓰기 화면은 그대로 /welcome. 닉네임 없는 비회원은 예전처럼 /me 전체가 /welcome(거기서 비회원 기록 지우기).
+  - `needsNicknameFor(path, guest = true)`: 비회원인지 모르면 막는 쪽.
+  - 계정 연결을 마치고 /me/settings로 돌아온 때(cameBack)는 /welcome으로 끌고 가지 않는다.
+  - /me: 이름 자리에 「(닉네임 정하기 전)」 + [닉네임 정하기] 줄. /me/settings: 「닉네임 바꾸기」 대신 「아직 닉네임을 정하지 않았습니다」 + [닉네임 정하기].
+  - 탈퇴: DB `delete_my_account`(055)는 닉네임을 요구하지 않는다 — 닉네임 없으면 확인 단어가 정식 회원 「탈퇴」, 비회원 「지우기」. 화면(`DeleteAccount`)이 닉네임 없으면 무조건 「지우기」를 요구하던 것을 DB와 같게 고쳤다.
+  - Apple로만 가입한 회원이 /welcome의 「계정 설정」 링크를 누르면 /welcome으로 되돌아오던 것도 이걸로 풀림.
+  - 쓰기·추천·저장·댓글 막힘과 DB `has_nickname()` RLS는 그대로.
+- **변경 주기 문구**: /welcome의 「30일에 한 번」 → `xp_rules.nickname_change_days`(공개 읽기, `getNicknameChangeDays`), 못 읽으면 `NICKNAME_CHANGE_DAYS`(30, api/auth.js 한 곳). 계정 설정의 기본값도 이 상수. 약관·방침 문구는 그대로.
+- **GA** `nickname_prompt`(step·trigger·screen): view(카드가 처음 보일 때, 화면 세션 1회)·start·later·done(카드에서 시작한 흐름만 — sessionStorage `tlc.nicknameNudgeFlow`, 1시간, /welcome 저장 성공 때 확인하고 지움). trigger = `home_card`, screen = 지금 경로 `/`(다른 이벤트와 같이 경로로 정리됨). 운영자 제외 방식·기존 이벤트·cta 값 그대로.
+- **말투 예외**: 카드 제목·본문은 운영자가 정한 「~어요」 문구 그대로 → `tone.test.js`에 이 파일(`lib/nicknameNudge.js`)의 「있어요」만 예외. /me·계정 설정에 새로 넣은 안내는 「~습니다」.
+- **테스트**: 새 `memberNickname161.test.jsx`(12개). 고친 기존 테스트: `account.test.jsx`의 「/me는 닉네임 설정으로」 → `/me/links`로(/me는 새 테스트에서 열림 확인), `tone.test.js` 파일별 예외 추가.

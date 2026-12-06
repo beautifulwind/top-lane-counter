@@ -199,14 +199,19 @@ export const canVote = (auth) => canWrite(auth) && !isGuest(auth);
 export { isGuest };
 
 /**
- * 닉네임을 정해야 열리는 화면 (쓰기 화면과 /me). 닉네임이 없어도 읽기는 어디서나 된다 (SPEC 3장).
+ * 닉네임을 정해야 열리는 화면 (쓰기 화면과 닉네임이 필요한 /me 하위 화면). 닉네임이 없어도 읽기는 어디서나 된다 (SPEC 3장).
  * 이 주소로 오면 닉네임 정하기로 보내고, 정하면 돌아온다.
+ * 6-161: 정식 회원은 닉네임 없이도 /me(마이페이지)·/me/settings(계정 연결·알림 설정·탈퇴)에 들어간다(앱스토어 계정 삭제 요구).
+ * 닉네임 없는 비회원은 예전처럼 /me 전체가 닉네임 정하기로 간다(비회원 기록 지우기는 /welcome에 있다).
  */
 export const NICKNAME_ROUTES = [
   /^\/champion\/[^/]+\/propose$/,
   /^\/matchup\/new$/,
   /^\/champion\/[^/]+\/counter\/[^/]+\/(edit|build\/new|build\/\d+\/edit)$/,
   /^\/board\/(new|\d+\/edit)$/,
-  /^\/me(\/|$)/,
+  /^\/me\/(?!settings\/?$)./, // /me 하위는 계정 설정만 빼고 그대로 (장인 인증·링크·팔로워·개인 페이지·내 제안·내 빌드)
 ];
-export const needsNicknameFor = (pathname) => NICKNAME_ROUTES.some((r) => r.test(pathname));
+const GUEST_NICKNAME_ROUTES = [/^\/me(\/|$)/];
+/** guest: 비회원인가 (모르면 true — 예전처럼 /me 전체를 막는 쪽) */
+export const needsNicknameFor = (pathname, guest = true) =>
+  NICKNAME_ROUTES.some((r) => r.test(pathname)) || (guest && GUEST_NICKNAME_ROUTES.some((r) => r.test(pathname)));

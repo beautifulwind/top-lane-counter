@@ -8,7 +8,7 @@ import SectionHead from './SectionHead';
 import { TrashIcon } from './Icons';
 
 /**
- * 회원 탈퇴 / 비회원 기록 지우기 (같은 delete_my_account). 확인 문구 = 닉네임, 닉네임 없는 비회원은 "지우기" (020).
+ * 회원 탈퇴 / 비회원 기록 지우기 (같은 delete_my_account). 확인 문구 = 닉네임, 닉네임 없는 비회원은 "지우기"(020), 닉네임 없는 정식 회원은 "탈퇴"(055 · 6-161 — /me/settings에서).
  * Apple 연결 계정: iOS 앱은 [탈퇴 확정] 뒤 Apple 시트로 한 번 더 확인, 연결을 못 끊었으면 완료 문구에 직접 끊는 방법 (6-65).
  * /welcome(닉네임 없는 비회원)에서도 쓴다. 6-152: 따로 파일 — Welcome이 계정 설정 전체(휴대폰 알림 설정 등)를 첫 로딩에 끌고 오지 않게.
  */
@@ -20,7 +20,7 @@ export default function DeleteAccount({ auth }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const nickname = auth.profile?.nickname ?? null;
-  const word = nickname ?? '지우기';
+  const word = nickname ?? (guest ? '지우기' : '탈퇴'); // DB delete_my_account(055)와 같은 확인 단어: 닉네임 없는 정식 회원은 「탈퇴」(6-161)
   const ready = confirm.trim() === word;
 
   const close = () => {
@@ -69,7 +69,7 @@ export default function DeleteAccount({ auth }) {
                 {nickname ? (
                   <>확인을 위해 내 닉네임 <strong>{nickname}</strong>{josaOf(nickname, '을/를')} 그대로 입력해 주세요</>
                 ) : (
-                  <>확인을 위해 <strong>지우기</strong>를 그대로 입력해 주세요</>
+                  <>확인을 위해 <strong>{word}</strong>를 그대로 입력해 주세요</>
                 )}
               </label>
               {/* eslint-disable-next-line jsx-a11y/no-autofocus -- [탈퇴]를 눌러 연 확인 칸 */}

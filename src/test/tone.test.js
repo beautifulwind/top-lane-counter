@@ -8,6 +8,8 @@ import { expect, test } from 'vitest';
 // 부탁 "확인하세요" (외부 링크 이동 확인 창 "주소를 확인하세요." — 운영자가 정한 문구, 047),
 // 부탁 "찾아보세요" ("아직 팔로우한 장인이 없습니다. 장인찾기에서 찾아보세요." — 운영자가 정한 문구, 050)
 const ALLOWED = new Set(['주세요', '하세요', '보세요', '두세요', '필요', '중요', '안녕하세요', '확인하세요', '찾아보세요']);
+// 파일별 예외: 운영자가 정한 문구 (6-161 홈 닉네임 안내 카드 제목·본문 "…남길 수 있어요" / "…추천할 수 있어요.") — 이 파일의 이 낱말만
+const ALLOWED_IN = { 'src/lib/nicknameNudge.js': new Set(['있어요']) };
 
 function files(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -22,7 +24,7 @@ test('화면 코드에 "~해요"체 말끝이 없다', () => {
   for (const p of [...files('src'), 'index.html']) {
     for (const [i, line] of readFileSync(p, 'utf8').split('\n').entries()) {
       for (const [w] of line.matchAll(/[가-힣]+요/g)) {
-        if (!ALLOWED.has(w)) found.push(`${p}:${i + 1} ${w}`);
+        if (!ALLOWED.has(w) && !ALLOWED_IN[p.replaceAll('\\', '/')]?.has(w)) found.push(`${p}:${i + 1} ${w}`);
       }
     }
   }

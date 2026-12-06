@@ -13,7 +13,8 @@ import PushNudge from './PushNudge';
 import RestrictionBanner from './RestrictionBanner';
 import WarningBanner from './WarningBanner';
 import { useRestriction } from '../lib/restriction';
-import { needsNickname, needsNicknameFor, useAuth } from '../lib/auth';
+import { isGuest, needsNickname, needsNicknameFor, useAuth } from '../lib/auth';
+import { nicknameNudgeTarget } from '../lib/nicknameNudge';
 import { noticeText, startFresh } from '../api/auth';
 import { usePageTitle } from '../lib/pageTitle';
 import { SITE_NAME, SITE_TAGLINE } from '../lib/legal';
@@ -50,8 +51,11 @@ export default function Layout() {
   usePageTitle(mainRef, pathname); // 탭 제목 = 본문 첫 h1 (SPEC 3장)
   // 로그인했는데 닉네임이 없으면: 읽기는 어디서나, 쓰기 화면·/me에 오면 닉네임 정하기로 (정하면 돌아온다).
   // 막 가입하고 돌아온 때도 한 번 보여 준다 ([나중에 정하기]로 건너뜀)
+  // 6-161: 정식 회원은 닉네임 없이도 /me·/me/settings에 들어간다. 계정 연결을 마치고 /me/settings로 돌아온 때(cameBack)도 끌고 가지 않는다
   const noNickname = needsNickname(auth);
-  if (noNickname && pathname !== '/welcome' && (needsNicknameFor(pathname) || auth.cameBack)) {
+  const guest = isGuest(auth);
+  const linkReturn = !guest && pathname === '/me/settings';
+  if (noNickname && pathname !== '/welcome' && (needsNicknameFor(pathname, guest) || (auth.cameBack && !linkReturn))) {
     return <Navigate to="/welcome" replace state={{ from: pathname + search }} />;
   }
   return (
@@ -113,7 +117,8 @@ export default function Layout() {
       )}
       <WarningBanner userId={auth.user?.id} />
       <RestrictionBanner userId={auth.user?.id} />
-      {noNickname && pathname !== '/welcome' && (
+      {/* 6-161: 홈에서는 정식 회원에게 이 띠 대신 NicknameNudge 카드(닫으면 14일 숨김). 비회원·다른 화면은 띠 그대로 */}
+      {noNickname && pathname !== '/welcome' && !(pathname === '/' && nicknameNudgeTarget(auth)) && (
         <div className="login-notice nickname-band" role="status">
           <p>닉네임을 정하면 제안·빌드·투표·글·댓글을 쓸 수 있습니다. 둘러보기는 지금도 됩니다.</p>
           <div className="login-error-actions">

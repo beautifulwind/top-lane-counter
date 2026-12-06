@@ -392,6 +392,14 @@ kbd {
   border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--text);
   font-size: var(--fs-sm); box-shadow: var(--shadow-pop);
 }
+.nick-nudge { /* 6-161 홈 맨 위 닉네임 안내 카드: 다른 안내 카드와 같은 어두운 카드 + 주황 버튼, 움직임 없음 */
+  margin: 0 0 var(--gap-md); padding: var(--pad-box) var(--pad-card);
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--text); min-width: 0;
+}
+.nick-nudge-title { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.nick-nudge-body { margin: 4px 0 var(--gap-md); color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.nick-nudge-actions { display: flex; flex-wrap: wrap; gap: var(--gap-sm); }
+.nick-nudge-actions .btn { min-height: var(--tap-min); display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .push-nudge-text { margin: 0 0 var(--gap-sm); overflow-wrap: anywhere; }
 .push-nudge .row-actions { margin: 0; }
 .push-nudge .hint { display: block; margin: var(--gap-sm) 0 0; }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { OPERATOR_NAV, setOperatorNav, useOperatorNav } from '../lib/operatorNav';
 import { NICKNAME_MAX, getNicknameRule, nicknameProblem, saveNickname, setOperatorMode } from '../api/auth';
 import { useAsync } from '../lib/useAsync';
@@ -147,7 +148,21 @@ export function BlockedUsers({ auth }) {
   );
 }
 
+/** 6-161: 닉네임 없는 정식 회원도 계정 설정에 들어온다 → 바꾸기 대신 [닉네임 정하기] (처음 정하는 것은 변경 주기와 무관) */
 function NicknameChange({ auth }) {
+  if (!auth.profile.nickname) {
+    return (
+      <section className="me-section" aria-labelledby="nickname-change">
+        <SectionHead icon={PencilIcon} id="nickname-change">닉네임</SectionHead>
+        <p className="lead">아직 닉네임을 정하지 않았습니다. 닉네임을 정하면 글과 추천을 남길 수 있습니다.</p>
+        <Link to="/welcome" state={{ from: '/me/settings' }} className="btn btn-small">닉네임 정하기</Link>
+      </section>
+    );
+  }
+  return <NicknameChangeForm auth={auth} />;
+}
+
+function NicknameChangeForm({ auth }) {
   const { data: rule, error, loading, retry } = useAsync(() => getNicknameRule(auth.user.id), [auth.user.id]);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');

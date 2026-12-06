@@ -9,6 +9,7 @@ import BuildCountBadge from '../components/BuildCountBadge';
 import BuildSearch from '../components/BuildSearch';
 import HomeInfluencers from '../components/HomeInfluencers';
 import HomePopularBuilds from '../components/HomePopularBuilds';
+import NicknameNudge from '../components/NicknameNudge';
 import { CHAMP_ORDER_WAIT_MS, CHAMP_VISIBLE_ROWS, HOME_SECTIONS, gridColumnCount } from '../lib/homeLayout';
 import { useAsync } from '../lib/useAsync';
 import { ErrorBox, Loading } from '../components/Status';
@@ -124,6 +125,7 @@ export default function Home() {
   // 6-157: 제목 줄 전체(알약 빼고)가 /builds 링크 — 제목 링크를 줄 전체로 늘리고(.home-title-link::after), 알약은 그 위에 따로 있는 링크
   return (
     <>
+      <NicknameNudge /> {/* 6-161: 닉네임 없는 정식 회원만 (홈에서는 Layout의 띠 대신) */}
       <div className="home-title-row">
         <h1 className="doc-title home-title">
           <Link to="/builds" className="home-title-link" data-ga-click="cta_click" data-ga-cta="home_title">
