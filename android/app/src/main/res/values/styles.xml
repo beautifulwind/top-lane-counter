@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- SPEC 6-165: 앱 바탕색(src/styles/tokens.css의 bg 토큰)과 같게. WebView 140 미만에서 시스템 막대 자리(네이티브 여백)가 흰 띠로 보이지 않게 -->
+        <item name="android:windowBackground">@color/app_background</item>
     </style>
 
 

@@ -3121,3 +3121,13 @@ RLS 원칙:
 - **앱에 들어가는 웹 파일**: android `assets/public`·ios `App/public`은 저장소에 없다(gitignore). Codemagic이 main을 받아 `npm ci → npm run build → npx cap sync`로 만든다 → 푸시한 main이 그대로 들어간다.
 - **출시 노트 초안**: `docs/release-notes-1.5.md`(Google Play 357자, App Store 646자, 합니다체, 내부 용어·광고·수익 없음). 「전체 빌드 목록이 더 빨리」 줄은 운영 DB에 085가 실행됐을 때만 맞다.
 - **테스트**: `appUpdate.test.jsx` 버전 검사를 1.5.0으로(versionName·MARKETING_VERSION 두 줄만 있음·versionCode ≥ 7·1.5.0 앱은 iOS·Android 모두 배너 없음). 전체 142파일 1584개 통과, `npm run build` 통과.
+
+### 6-165. 시스템 막대 아이콘을 밝은색으로 고정 + Android 창 바탕을 앱 바탕색으로 (2026-12-06, 6-164 「위험도 높음」 후보, 네이티브 설정·테스트만, 웹 화면·운영 DB·version.json·sw.js·sw-build-id·vite 설정·_headers·버전 번호 변경 없음, 앱은 다시 빌드해야 반영)
+- **현재 구조**: Capacitor 8.6.2(core·android·ios·cli). 시스템 막대는 Capacitor 8에 들어 있는 **SystemBars**가 다룬다(별도 StatusBar 플러그인 없음, 웹 코드에서 `SystemBars.setStyle` 호출 없음). `style`을 정하지 않아 기본값 DEFAULT = 기기 설정을 따름 → 라이트 모드 기기에서 어두운 아이콘이 어두운 앱(#0a0a0a) 위에 나왔다. MainActivity는 빈 BridgeActivity.
+- **"DARK"의 뜻(확인 근거)**: `@capacitor/core` 타입 `SystemBarsStyle.Dark = "DARK"` — 「Light system bar content on a dark background」. Android `SystemBars.java`: 설정 `style`을 읽어 `setAppearanceLightStatusBars(!DARK)`·`setAppearanceLightNavigationBars(!DARK)` → DARK면 둘 다 false = 밝은 아이콘(상태 표시줄·내비게이션 막대 모두). iOS `SystemBars.swift`: `load()`에서 같은 설정을 읽어 DARK → `.lightContent`(흰 글자). CLI 타입 주석은 「Android only」라고 쓰여 있지만 iOS 코드도 읽는다.
+- **바꾼 것**
+  - `capacitor.config.json` `plugins.SystemBars.style`: (없음 = DEFAULT) → `"DARK"`. Android·iOS 모두 적용. 앱 안의 설정 파일은 `npx cap sync`가 만든다(gitignore) → Codemagic 빌드에 그대로 들어간다.
+  - `styles.xml` `AppTheme.NoActionBar`에 `android:windowBackground` = `@color/app_background`(새 `values/colors.xml`, #0a0a0a = `tokens.css` `--bg` = `backgroundColor` = 스플래시 바탕). 예전에는 DayNight 테마 기본 창 바탕이라 라이트 모드에서 흰색 → WebView 140 미만(막대 자리를 네이티브 여백으로 두는 경우)에서 흰 띠가 보일 수 있었다. Capacitor `setStyle`도 decor view 바탕을 이 값으로 칠한다.
+  - 스플래시 영향 없음: 시작 테마 `AppTheme.NoActionBarLaunch`(Theme.SplashScreen, `windowSplashScreenBackground` #0a0a0a)는 그대로이고, `BridgeActivity`가 시작 뒤 `AppTheme.NoActionBar`로 바꾼 다음부터 새 창 바탕이 쓰인다. 같은 색이라 스플래시 → 웹 화면 사이에 깜빡임도 없다. `AppTheme`(애플리케이션 기본)은 그대로.
+- **iOS**: Info.plist `UIViewControllerBasedStatusBarAppearance` = true, `UIStatusBarStyle` 없음 → 이미 맞지 않았다(SystemBars가 DEFAULT를 넣어 기기 설정을 따름). Info.plist는 바꾸지 않고 위 설정 한 줄로 고정. Apple 로그인(시스템 화면)·푸시(entitlements)·스플래시(LaunchScreen)와 무관한 값이다. 남는 것: 앱이 뜨기 전 LaunchScreen 순간에는 Info.plist 기본값(기기 설정)을 따른다 — 1초 안팎이라 그대로 둠.
+- **테스트**: 새 `systemBars165.test.js` 3개(설정 DARK·6-144 값 유지 / 설치된 Capacitor 코드에서 DARK = 밝은 아이콘(Android 두 막대·iOS lightContent) / 창 바탕 = `--bg` = backgroundColor = 스플래시 바탕, 스플래시 테마 그대로, XML 주석에 `--` 없음). 기존 테스트 고친 것 없음. 전체 143파일 1587개 통과, `npm run build` 통과. Android 리소스 빌드(gradle)는 하지 않았다(XML 형식만 확인).
