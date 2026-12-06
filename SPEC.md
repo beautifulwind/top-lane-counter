@@ -3080,3 +3080,17 @@ RLS 원칙:
 - **GA** `nickname_prompt`(step·trigger·screen): view(카드가 처음 보일 때, 화면 세션 1회)·start·later·done(카드에서 시작한 흐름만 — sessionStorage `tlc.nicknameNudgeFlow`, 1시간, /welcome 저장 성공 때 확인하고 지움). trigger = `home_card`, screen = 지금 경로 `/`(다른 이벤트와 같이 경로로 정리됨). 운영자 제외 방식·기존 이벤트·cta 값 그대로.
 - **말투**: 카드 제목·본문도 사이트 규칙대로 「~습니다」(tone.test.js 예외 없음).
 - **테스트**: 새 `memberNickname161.test.jsx`(12개). 고친 기존 테스트: `account.test.jsx`의 「/me는 닉네임 설정으로」 → `/me/links`로(/me는 새 테스트에서 열림 확인).
+
+### 6-162. 조각 파일 불러오기 실패 복구 통합 — 기다리는 워커 교체 후 새로고침 + 60초 반복 방지 + vite:preloadError + 직접 import() 보호 (2026-12-06, 6-156 조사 후보 A, 웹 코드·테스트만, 서비스 워커(public/sw.js)·sw-build-id·vite 설정·_headers·version.json·DB·서버·Edge·RLS 변경 없음, 커밋만·푸시 안 함, 앱은 다시 빌드해야 반영)
+- **왜**(6-156): 배포 뒤 오래 열어 둔 탭·PWA가 옛 이름의 조각(`/assets/*.js`)을 요청하면 Cloudflare Pages가 index.html을 200 text/html로 돌려줘 MIME 오류. 6-143의 자동 새로고침은 ① 기다리는 새 서비스 워커를 켜지 않아 새로고침 뒤에도 「새 버전이 있습니다」가 계속 뜨고 ② 표시(`tlc:chunk-reloaded`)가 어느 화면이든 한 번 성공하면 지워졌고 ③ lazyPage를 거치지 않는 `import()`와 `vite:preloadError`는 복구가 없었다.
+- **한 곳으로**(`src/lib/chunkRecovery.js`, `lib/reloadGuard.js` 삭제):
+  - `recoverFromChunkError()`: sessionStorage `tlc:chunk-recovered-at`(마지막 자동 복구 시각)이 60초 안이면 false(→ 원래 오류 → ErrorBoundary). 아니면 시각을 적고 `refreshPage()`. 저장소를 못 쓰면 false(자동 새로고침 안 함). 같은 화면에서 이미 시작했으면 true만 돌려준다(새로고침 1번). 성공해도 지우지 않는다(시각이 지나야 다시 허용). 미래 시각(기기 시계 변경)은 막지 않고 덮어쓴다.
+  - `refreshPage()`: 웹 + 기다리는 워커(`sw.js`의 새 `hasWaitingWorker()`) → 기존 `applyUpdate()`(SKIP_WAITING → controllerchange → 새로고침), 3초 안에 넘겨받지 않으면 일반 새로고침. 그 밖(앱 포함) → 일반 새로고침.
+  - `applyUpdate()`는 더 이상 복구 표시를 지우지 않는다(복구가 applyUpdate를 부르므로 지우면 반복 방지가 깨진다). 「새 버전」 알림(UpdateBanner)의 표시 조건은 그대로.
+  - `safeImport(load)`: 실패하거나 undefined로 끝나면(preloadError를 막은 경우) 복구, 새로고침 중이면 끝나지 않는 Promise("불러오는 중…" 유지). `lazyPage`와 챔피언·상대법 숨김 버튼의 `import('../api/proposals')`가 쓴다.
+  - `startChunkRecovery()`(index.jsx, 미리 받기보다 먼저): 웹에서만 `vite:preloadError` → 같은 복구, 새로고침을 시작했을 때만 `preventDefault`(60초 안이면 막지 않아 원래 오류가 그대로 오류 화면까지). 앱(Capacitor)에서는 등록하지 않는다.
+  - 감싸지 않는 `import()`(의도): `mainPages.js` 미리 받기(조용히, 실제로 열 때 lazyPage가 복구), `index.jsx` 글꼴 CSS(없어도 됨), 앱 전용 플러그인(`appleAuth.js`·`nativePush.js`). 웹에서는 이것들도 vite:preloadError를 거쳐 같은 복구를 탄다.
+- **오류 화면**(`ErrorBoundary`): 조각 오류(`isChunkError` — dynamically imported module·Importing a module script failed·MIME type·Unable to preload 등)면 「화면 파일을 받지 못했습니다.」 / 「새 버전이 배포되었거나 연결이 불안정할 수 있습니다. [새로고침]을 눌러 주세요.」 + [새로고침]만(같은 탭에서 다시 그려도 또 실패하므로 [다시 시도] 없음). 일반 오류는 예전 문구 + [다시 시도](기다리는 워커가 있으면 교체 새로고침, 없으면 다시 그리기) + [새로고침](`refreshPage`). 버튼은 복구 시각을 바꾸지 않는다.
+- **앱(Capacitor)**: 워커 분기 없음, preloadError 리스너 없음 → 조각 실패 시 일반 새로고침 1번, 60초 안 재실패는 오류 화면(예전: 세션에 1번).
+- **첫 로딩**(gzip): JS 182,028 → 182,252 B(+224 B, index 조각만), CSS 19,667 B 그대로.
+- **테스트**: 새 `chunkRecovery162.test.jsx`(30개 — 워커 있음/없음, 3초 대신 새로고침, preloadError, 60초 안/뒤, 경로 5가지 × 5분 연속 실패에서 60초당 최대 1번, 동시 실패 1번, 저장소 불가, 직접 import 검사, 앱, 오류 화면 버튼). 고친 기존 테스트: `chunkReload143.test.jsx`(표시 키·값을 시각으로, 성공 시 지우지 않음, 조각 오류 문구), `bundle152.test.jsx` 1번(숨김 버튼 `safeImport` 형태).

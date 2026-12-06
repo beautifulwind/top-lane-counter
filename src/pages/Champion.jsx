@@ -16,6 +16,7 @@ import { SEARCH_WAIT_MS } from '../components/InfluencerSearch';
 import { ChevronIcon, SparklesIcon } from '../components/Icons';
 import NotFound from './NotFound';
 import { josa, matchupTitle } from '../lib/josa';
+import { safeImport } from '../lib/chunkRecovery';
 
 const QUERY_MAX = 40;
 export const NO_COUNTER_MATCH_TEXT = '일치하는 상대 챔피언이 없습니다.';
@@ -223,7 +224,7 @@ export default function Champion() {
                       onCancel={() => setHiding(null)}
                       onSubmit={async (reason) => {
                         // 6-152: 운영자만 쓰는 승인 제도 API는 누를 때 불러온다 (챔피언 화면 첫 로딩에서 뺀다)
-                        const { hideCounter } = await import('../api/proposals');
+                        const { hideCounter } = await safeImport(() => import('../api/proposals')); // 6-162: 실패 시 조각 복구
                         await hideCounter(c.id, reason);
                         setHiding(null);
                         setDone(`숨겼습니다: ${title}`);

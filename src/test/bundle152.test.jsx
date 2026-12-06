@@ -24,7 +24,7 @@ test('1. 상대법·챔피언 화면은 승인 제도 API(api/proposals)를 숨�
   for (const page of ['Matchup', 'Champion']) {
     const src = read(`src/pages/${page}.jsx`);
     expect(src).not.toMatch(/^import .*from '..\/api\/proposals';/m);
-    expect(src).toContain("const { hideCounter } = await import('../api/proposals');");
+    expect(src).toContain("const { hideCounter } = await safeImport(() => import('../api/proposals'));"); // 6-162: 조각 복구를 거친다
   }
 });
 

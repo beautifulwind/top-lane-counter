@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react';
-import { CHUNK_RELOAD_KEY } from './reloadGuard';
 import { announceNotificationsChanged } from '../api/notifications';
 import { pushKindFromPath, trackEvent } from './analytics';
 
@@ -102,11 +101,14 @@ export function onOpenPath(cb) {
 /** [새로고침]: 기다리는 새 버전으로 바꾸고 다시 불러온다 */
 export function applyUpdate() {
   applying = true;
-  try { sessionStorage.removeItem(CHUNK_RELOAD_KEY); } catch { /* 저장소를 못 써도 괜찮음 */ }
+  // 6-162: 조각 복구 표시(chunkRecovery의 시각)는 여기서 지우지 않는다 — 복구가 이 함수를 부르므로 지우면 60초 반복 방지가 깨진다
   const worker = registration?.waiting;
   if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
   else window.location.reload();
 }
+
+/** 6-162: 기다리는 새 워커가 있는가 (조각 복구·오류 화면 버튼이 교체 새로고침을 고를 때). 등록 전·앱에서는 false */
+export const hasWaitingWorker = () => Boolean(registration?.waiting);
 
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
 export const useUpdateAvailable = () => useSyncExternalStore(subscribe, () => waiting, () => false);

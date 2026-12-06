@@ -30,6 +30,7 @@ import VideoLink from '../components/VideoLink';
 import { displayNickname } from '../lib/nickname';
 import FollowButton from '../components/FollowButton';
 import { getFollowStatus } from '../api/follow';
+import { safeImport } from '../lib/chunkRecovery';
 
 // 일찍 시작한 요청이 먼저 실패해도 처리 안 된 거부가 되지 않게 결과를 담아 두고, 원래 순서대로 풀어 본다
 const settle = (p) => Promise.resolve(p).then((value) => ({ value }), (error) => ({ error }));
@@ -207,7 +208,7 @@ export default function Matchup() {
           onCancel={() => setHiding(null)}
           onSubmit={async (reason) => {
             // 6-152: 운영자만 쓰는 승인 제도 API는 누를 때 불러온다 (상대법 화면 첫 로딩에서 뺀다)
-            const { hideCounter } = await import('../api/proposals');
+            const { hideCounter } = await safeImport(() => import('../api/proposals')); // 6-162: 실패 시 조각 복구
             await hideCounter(data.matchup.counter.id, reason);
             navigate(`/champion/${targetId}`, { state: { done: `숨겼습니다: ${title}` } });
           }}
