@@ -125,28 +125,29 @@ test('저장이 안 되는 기기: 이번 실행 동안만 숨기고 오류는 �
   expect(isSnoozed('1.3.0')).toBe(true);
 });
 
-test('version.json: iOS 1.4.0·Android 1.4.0 — 1.4.0 앱(iOS·Android)에서는 배너가 뜨지 않고, Android 1.3 이하 앱에는 안내가 뜨며, _headers에 CORS·no-cache가 있다 (6-105)', async () => {
+test('version.json: iOS 1.5.0·Android 1.5.0 — 1.5.0 앱(iOS·Android)에서는 배너가 뜨지 않고, 1.4.0 이하 앱에는 안내가 뜨며, _headers에 CORS·no-cache가 있다 (6-105, 6-166)', async () => {
   const v = JSON.parse(readFileSync('public/version.json', 'utf8'));
-  expect(v).toEqual({ ios: '1.4.0', android: '1.4.0' }); // 출시 뒤에만, 출시된 플랫폼만 올린다
-  expect(compareVersions(v.android, '1.4.0')).toBe(0); // 6-146: Android 1.4.0 출시
-  expect(compareVersions(v.android, '1.3')).toBe(1); // Android 1.3 앱에는 안내가 뜬다
-  expect(compareVersions(v.ios, '1.4.0')).toBe(0); // 6-140: iOS 1.4.0 출시
-  expect(compareVersions(v.ios, '1.3')).toBe(1); // iOS 1.3 앱에는 안내가 뜬다
-  cap.installed = '1.3';
-  fetchMock.mockResolvedValueOnce(json(v));
-  expect((await checkAppUpdate())?.latest).toBe('1.4.0');
-  // Android 1.4.0 앱은 같은 버전이라 배너 없음
-  cap.installed = '1.4.0';
-  fetchMock.mockResolvedValueOnce(json(v));
-  expect(await checkAppUpdate()).toBeNull();
-  // 6-140: iOS 1.4.0 앱은 같은 버전이라 배너 없음, iOS 1.3 앱에는 1.4.0 안내
-  cap.platform = 'ios';
-  fetchMock.mockResolvedValueOnce(json(v));
-  expect(await checkAppUpdate()).toBeNull();
-  cap.installed = '1.3.0';
-  fetchMock.mockResolvedValueOnce(json(v));
-  expect((await checkAppUpdate())?.latest).toBe('1.4.0');
+  expect(v).toEqual({ ios: '1.5.0', android: '1.5.0' }); // 출시 뒤에만, 출시된 플랫폼만 올린다 (6-166: 두 스토어 1.5.0 공개)
+  for (const platform of ['android', 'ios']) {
+    expect(compareVersions(v[platform], '1.5.0')).toBe(0);
+    expect(compareVersions(v[platform], '1.4.0')).toBe(1);
+    // 6-166: 설치된 1.4.0·1.3 앱은 1.5.0 안내를 받는다
+    for (const installed of ['1.4.0', '1.3']) {
+      cap.platform = platform; cap.installed = installed;
+      fetchMock.mockResolvedValueOnce(json(v));
+      expect(await checkAppUpdate()).toEqual({ platform, installed, latest: '1.5.0' });
+    }
+    // 1.5.0 앱은 같은 버전이라 배너 없음
+    cap.installed = '1.5.0';
+    fetchMock.mockResolvedValueOnce(json(v));
+    expect(await checkAppUpdate()).toBeNull();
+  }
+  // 화면으로도: Android 1.4.0 앱에는 배너가 뜬다
   cap.platform = 'android'; cap.installed = '1.4.0';
+  fetchMock.mockResolvedValueOnce(json(v));
+  const shown = render(<AppUpdateBanner />);
+  expect(await screen.findByText('새 버전이 나왔습니다')).toBeTruthy();
+  shown.unmount();
   const gradle = readFileSync('android/app/build.gradle', 'utf8');
   expect(gradle).toMatch(/versionName "1\.5\.0"/); // 6-164: 앱 1.5.0
   // 실제 versionCode는 Codemagic이 정한다(저장소 값 + 1 이상). Play 1.4.0이 7이므로 저장소 값은 7 이상이어야 8 이상이 나간다
@@ -154,12 +155,6 @@ test('version.json: iOS 1.4.0·Android 1.4.0 — 1.4.0 앱(iOS·Android)에서�
   const pbx = readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8');
   expect(pbx.match(/MARKETING_VERSION = 1\.5\.0;/g)).toHaveLength(2);
   expect(pbx.match(/MARKETING_VERSION = /g)).toHaveLength(2); // 다른 값이 남지 않게
-  // 6-164: 1.5.0 앱은 지금 version.json(1.4.0)보다 높아 배너가 뜨지 않는다 (version.json은 출시 뒤에만 올린다)
-  for (const platform of ['android', 'ios']) {
-    cap.platform = platform; cap.installed = '1.5.0';
-    fetchMock.mockResolvedValueOnce(json(v));
-    expect(await checkAppUpdate()).toBeNull();
-  }
   cap.platform = 'android';
   const headers = readFileSync('public/_headers', 'utf8');
   const block = headers.split('\n').slice(headers.split('\n').indexOf('/version.json'));

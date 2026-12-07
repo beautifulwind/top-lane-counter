@@ -3131,3 +3131,9 @@ RLS 원칙:
   - 스플래시 영향 없음: 시작 테마 `AppTheme.NoActionBarLaunch`(Theme.SplashScreen, `windowSplashScreenBackground` #0a0a0a)는 그대로이고, `BridgeActivity`가 시작 뒤 `AppTheme.NoActionBar`로 바꾼 다음부터 새 창 바탕이 쓰인다. 같은 색이라 스플래시 → 웹 화면 사이에 깜빡임도 없다. `AppTheme`(애플리케이션 기본)은 그대로.
 - **iOS**: Info.plist `UIViewControllerBasedStatusBarAppearance` = true, `UIStatusBarStyle` 없음 → 이미 맞지 않았다(SystemBars가 DEFAULT를 넣어 기기 설정을 따름). Info.plist는 바꾸지 않고 위 설정 한 줄로 고정. Apple 로그인(시스템 화면)·푸시(entitlements)·스플래시(LaunchScreen)와 무관한 값이다. 남는 것: 앱이 뜨기 전 LaunchScreen 순간에는 Info.plist 기본값(기기 설정)을 따른다 — 1초 안팎이라 그대로 둠.
 - **테스트**: 새 `systemBars165.test.js` 3개(설정 DARK·6-144 값 유지 / 설치된 Capacitor 코드에서 DARK = 밝은 아이콘(Android 두 막대·iOS lightContent) / 창 바탕 = `--bg` = backgroundColor = 스플래시 바탕, 스플래시 테마 그대로, XML 주석에 `--` 없음). 기존 테스트 고친 것 없음. 전체 143파일 1587개 통과, `npm run build` 통과. Android 리소스 빌드(gradle)는 하지 않았다(XML 형식만 확인).
+
+### 6-166. 두 스토어 1.5.0 공개에 따라 version.json 갱신 (2026-12-07, version.json·테스트·문서만, 운영 DB·sw.js·sw-build-id·vite 설정·_headers·앱 버전 번호 변경 없음, 빌드 없음)
+- **배경**: Android 1.5.0 Google Play 게시(2026-12-06 20:36), iOS 1.5.0 App Store 배포 준비됨 → 두 플랫폼 모두 공개.
+- **바꾼 것**: `public/version.json` `{"ios":"1.4.0","android":"1.4.0"}` → `{"ios":"1.5.0","android":"1.5.0"}`(다른 키 없음).
+- **동작**: 설치된 1.4.0·1.3 앱(iOS·Android)은 1.5.0 안내 배너를 받고, 1.5.0 앱은 같은 버전이라 배너가 뜨지 않는다. 구버전 앱은 `VERSION_URL`(https://top-lane-counter.pages.dev/version.json)을 읽으므로 옛 주소에서도 새 값이 나와야 한다(같은 Pages 배포).
+- **테스트**: `appUpdate.test.jsx` version.json 검사를 1.5.0으로 — iOS·Android 각각 1.4.0·1.3 앱은 `{ latest: '1.5.0' }`, 1.5.0 앱은 null, Android 1.4.0 앱에서 배너 화면 표시까지 확인. 6-164의 「1.5.0 앱은 version.json(1.4.0)보다 높아 배너 없음」 줄은 같은 버전 검사로 합쳤다. 전체 143파일 1587개 통과, `npm run build` 통과.
