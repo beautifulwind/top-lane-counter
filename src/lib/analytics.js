@@ -2,6 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 import { App as CapacitorApp } from '@capacitor/app';
 import { isNativeApp, isIosApp } from './native';
+import { browserKind } from './inAppBrowser';
 import { useAuth } from './auth';
 
 /**
@@ -34,12 +35,14 @@ export const deps = {
   native: () => isNativeApp(),
   ios: () => isIosApp(),
   storage: () => window.localStorage,
+  userAgent: () => window.navigator.userAgent,
   entryScript: () => document.querySelector('script[type="module"][src*="/assets/index-"]')?.getAttribute('src'),
   nativeVersion: async () => (await CapacitorApp.getInfo())?.version, // 이미 쓰는 @capacitor/app (nativeAuth와 같은 모듈)
 };
 export const resetDeps = () => Object.assign(deps, {
   prod: () => import.meta.env.PROD, host: () => window.location.hostname, origin: () => window.location.origin,
   referrer: () => document.referrer, search: () => window.location.search, native: () => isNativeApp(), ios: () => isIosApp(), storage: () => window.localStorage,
+  userAgent: () => window.navigator.userAgent,
   entryScript: () => document.querySelector('script[type="module"][src*="/assets/index-"]')?.getAttribute('src'),
   nativeVersion: async () => (await CapacitorApp.getInfo())?.version, // 이미 쓰는 @capacitor/app (nativeAuth와 같은 모듈)
 });
@@ -72,6 +75,11 @@ export function sanitizePath(pathname) {
   });
   const path = out.join('/') || '/';
   return path.startsWith('/') ? path : `/${path}`;
+}
+
+/** 사용자 속성 browser_kind: instagram | facebook | other_inapp | none | app (6-170, 분류는 inAppBrowser.browserKind) */
+export function currentBrowserKind() {
+  try { return browserKind(deps.userAgent(), deps.native()); } catch { return 'none'; }
 }
 
 /** web | pwa | ios | android */
@@ -246,7 +254,7 @@ function loadGtag(path) {
     const first = pageParams(path, entryReferrer());
     window.gtag('set', first); // 반드시 js·config보다 먼저
     window.gtag('js', new Date());
-    window.gtag('set', 'user_properties', { access_env: accessEnv() });
+    window.gtag('set', 'user_properties', { access_env: accessEnv(), browser_kind: currentBrowserKind() }); // 6-170: 앱 안 브라우저 분류 값 하나만 (UA 원문은 안 보냄)
     const config = {
       allow_google_signals: false, // 구글 신호·광고 개인 최적화 끔 (광고 기능은 쓰지 않는다)
       allow_ad_personalization_signals: false,

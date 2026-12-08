@@ -3158,3 +3158,11 @@ RLS 원칙:
   - **한계(배포 후 실측, 실제 gtag.js)**: 이 측정 ID는 `send_page_view:false`여도 첫 page_view를 GA가 자동으로 보내고, `set`·`config`로 깐 맞춤 변수는 어떤 이벤트에도 실리지 않는다(이벤트에 직접 넣은 변수만 나감). 그래서 **처음 연 화면이 홈일 때의 page_view에는 app_version이 없다**(두 번 보내면 조회가 두 번 잡혀 하지 않음). 다른 화면에서 홈으로 올 때의 page_view와 cta_click에는 실린다. 첫 진입까지 붙이려면 GA 관리의 자동 첫 page_view를 끄고 코드가 보내도록 바꾸는 별도 작업이 필요하다.
 - **in_app 사용자 속성: 구현 안 함** — 이미 `login_start`·`login_wall_view`의 이벤트 변수 `in_app`(값 `true`/`false`, 6-153)이 있어, 같은 이름의 사용자 속성(값 instagram·facebook…)은 이름이 겹치고 값의 뜻이 달라 GA 맞춤 정의·보고서에서 충돌한다. 하려면 다른 이름(예: `browser_kind`)으로 따로 정한다.
 - **테스트**: 새 `analytics169.test.jsx`(17개). 고친 기존 테스트(cta_click 허용 목록·보낸 값에 새 변수): `adPrep148`, `home157`, `oldDomain163`, `writeGate153`.
+
+### 6-170. 인앱 브라우저 구분 사용자 속성 browser_kind 추가 (2026-12-08, 6-169에서 보류한 in_app 사용자 속성을 다른 이름으로, 측정 코드·테스트·문서만, 화면·로그인 흐름·다른 이벤트/변수·운영 DB·version.json·sw.js·vite 설정·_headers·앱 버전 번호 변경 없음, 앱은 다음 앱 빌드 때 반영)
+- **방식**: 기존 access_env와 같은 곳 — gtag.js를 불러올 때(`loadGtag`) 한 번 `gtag('set', 'user_properties', { access_env, browser_kind })`. config보다 먼저라 이후 모든 이벤트에 `up.browser_kind`로 실린다. 기존 조건(운영 빌드·이용 분석 켬·운영자 계정·/admin 제외·로그인 확인 뒤 불러오기)을 그대로 따른다 — 보내지 않는 때는 gtag.js 자체를 안 불러오므로 browser_kind도 안 나간다.
+- **값(다섯 가지)**: `app`(Capacitor 네이티브) → `instagram`(UA에 Instagram) → `facebook`(FBAN·FBAV·FB_IAB·FBIOS·FB4A) → `other_inapp`(KAKAOTALK·Line/·NAVER(inapp·DaumApps·Barcelona(스레드)·musical_ly·BytedanceWebview·TikTok·Messenger) → `none`(그 밖의 일반 브라우저·PWA, UA를 못 읽거나 분류 실패). 위에서부터 먼저 맞는 값.
+- **분류 함수**: `lib/inAppBrowser.js` `browserKind(ua, native)`(표시 목록은 코드 주석), analytics의 `currentBrowserKind()`가 UA·앱 여부를 넘긴다. UA 원문·일부는 어디에도 보내지 않는다.
+- **그대로**: 이벤트 변수 `in_app`(login_start·login_wall_view, `true`/`false`)과 `isInAppBrowser`(6-148 로그인 안내).
+- **GA 등록**: 맞춤 측정기준 browser_kind, 범위 사용자, 사용자 속성 browser_kind. 등록 전에는 보고서에 안 보인다(수집은 등록 전부터).
+- **테스트**: 새 `browserKind170.test.jsx`(18개). 고친 기존 테스트 없음.
