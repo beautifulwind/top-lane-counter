@@ -117,7 +117,7 @@ test('저장소를 못 쓰면 숨김 없이 계속 보이고(닫기는 이번 �
 
 // ---------------- GA ----------------
 test('GA: cta_click의 cta 값 old_domain_move·old_domain_close만 — 허용 목록 그대로', async () => {
-  expect(GA_EVENTS.cta_click).toEqual(['cta', 'screen']);
+  expect(GA_EVENTS.cta_click).toEqual(['cta', 'screen', 'destination', 'card_rank', 'matchup_pair']); // 6-169: 변수 추가(기존 cta·screen 그대로)
   setHost(OLD);
   start(); await act(async () => {});
   const link = screen.getByRole('link', { name: '새 주소로 이동' });

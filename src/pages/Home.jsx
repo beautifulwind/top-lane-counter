@@ -119,7 +119,7 @@ export default function Home() {
             <ul className="champ-grid" id="champ-grid" ref={gridRef}>
               {shown.map((c) => (
                 <li key={c.id}>
-                  <Link to={`/champion/${c.id}`} className="champ-cell" onClick={() => trackEvent('cta_click', { cta: 'home_grid_champion' })}>
+                  <Link to={`/champion/${c.id}`} className="champ-cell" onClick={() => trackEvent('cta_click', { cta: 'home_grid_champion', destination: `/champion/${c.id}` })}>
                     <img src={c.icon} alt="" loading="lazy" width="56" height="56" />
                     <span>{c.name}</span>
                   </Link>

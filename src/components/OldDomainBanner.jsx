@@ -18,7 +18,7 @@ export default function OldDomainBanner() {
         <small>{NEW_HOST}에서 계속 이용할 수 있습니다. 이동하면 로그인을 다시 해야 합니다.</small>
       </div>
       <div className="old-domain-actions">
-        <a className="btn btn-primary btn-small" href={newDomainUrl(pathname, search)} onClick={() => trackEvent('cta_click', { cta: 'old_domain_move' })}>새 주소로 이동</a>
+        <a className="btn btn-primary btn-small" href={newDomainUrl(pathname, search)} onClick={() => trackEvent('cta_click', { cta: 'old_domain_move', destination: pathname })}>새 주소로 이동</a>
         <button
           type="button"
           className="old-domain-close"

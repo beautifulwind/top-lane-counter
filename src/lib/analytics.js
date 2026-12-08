@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
+import { App as CapacitorApp } from '@capacitor/app';
 import { isNativeApp, isIosApp } from './native';
 import { useAuth } from './auth';
 
@@ -33,10 +34,14 @@ export const deps = {
   native: () => isNativeApp(),
   ios: () => isIosApp(),
   storage: () => window.localStorage,
+  entryScript: () => document.querySelector('script[type="module"][src*="/assets/index-"]')?.getAttribute('src'),
+  nativeVersion: async () => (await CapacitorApp.getInfo())?.version, // 이미 쓰는 @capacitor/app (nativeAuth와 같은 모듈)
 };
 export const resetDeps = () => Object.assign(deps, {
   prod: () => import.meta.env.PROD, host: () => window.location.hostname, origin: () => window.location.origin,
   referrer: () => document.referrer, search: () => window.location.search, native: () => isNativeApp(), ios: () => isIosApp(), storage: () => window.localStorage,
+  entryScript: () => document.querySelector('script[type="module"][src*="/assets/index-"]')?.getAttribute('src'),
+  nativeVersion: async () => (await CapacitorApp.getInfo())?.version, // 이미 쓰는 @capacitor/app (nativeAuth와 같은 모듈)
 });
 
 const read = (key) => { try { return deps.storage().getItem(key); } catch { return null; } };
@@ -87,6 +92,39 @@ export function analyticsAllowedHere() {
   return !LOCAL_HOSTS.has(host) && !host.endsWith('.localhost') && !host.endsWith('.app.github.dev');
 }
 
+// ---------------- 앱·빌드 버전 app_version (SPEC 6-169) ----------------
+// 웹: "web-" + 이번 배포의 시작 파일 이름에 붙은 빌드 해시(/assets/index-<해시>.js — Vite가 배포마다 정하는 기존 값, 새로 만들지 않는다).
+//   sw-build-id(__BUILD_ID__)는 public/sw.js 안에만 들어가 화면 코드에서 바로 읽을 수 없어서(첫 방문엔 서비스 워커도 아직 없다) 이 값을 쓴다.
+// 앱(Capacitor): "app-" + 설치된 앱 버전(@capacitor/app getInfo, 이미 쓰는 플러그인). 읽을 수 없으면(아직 못 읽음 포함) "unknown".
+// 붙이는 곳은 아래 두 목록으로만 정한다 — 다른 화면·이벤트에 붙이려면 여기에 더하면 된다.
+/** app_version을 page_view에 붙이는 화면(정리한 경로) */
+export const APP_VERSION_SCREENS = new Set(['/']);
+/** app_version을 붙이는 이벤트 */
+export const APP_VERSION_EVENTS = new Set(['cta_click']);
+const VERSION_SHAPE = /^[A-Za-z0-9._-]{1,40}$/;
+let appVersionValue = null;
+let nativeAsked = false;
+function askNativeVersion() {
+  if (nativeAsked) return;
+  nativeAsked = true;
+  try {
+    Promise.resolve(deps.nativeVersion()).then((v) => { appVersionValue = VERSION_SHAPE.test(String(v ?? '')) ? `app-${v}` : 'unknown'; }, () => { appVersionValue = 'unknown'; });
+  } catch { appVersionValue = 'unknown'; }
+}
+/** web-<빌드 해시> | app-<앱 버전> | unknown */
+export function appVersion() {
+  if (appVersionValue) return appVersionValue;
+  try {
+    if (deps.native()) { askNativeVersion(); return 'unknown'; } // 앱 정보를 아직 못 받았다 (받으면 그 뒤부터 실린다)
+    const src = deps.entryScript();
+    const m = src ? /\/assets\/index-([A-Za-z0-9_-]{4,40})\.js$/.exec(new URL(src, 'https://x.invalid').pathname) : null;
+    appVersionValue = m ? `web-${m[1]}` : 'unknown';
+  } catch { appVersionValue = 'unknown'; }
+  return appVersionValue;
+}
+/** 이 화면의 page_view에만 붙는 값 (app_version 대상 화면이 아니면 undefined로 앞 화면의 값을 지운다) */
+const viewExtras = (path) => ({ app_version: APP_VERSION_SCREENS.has(path) ? appVersion() : undefined });
+
 // ---------------- 불러오기 ----------------
 let armed = false; // 시작했다(보내도 되는 환경·켜짐). 아직 gtag.js는 안 불러왔을 수 있다
 let loaded = false; // gtag.js를 불러왔다 — 일반 방문자로 확인된 뒤에만
@@ -118,6 +156,7 @@ function gtagCall() { window.dataLayer.push(arguments); } // eslint-disable-line
 export function startAnalytics() {
   if (typeof window === 'undefined' || armed || !analyticsAllowedHere() || !isAnalyticsOn()) return false;
   armed = true;
+  if (deps.native()) askNativeVersion(); // 첫 화면 전에 앱 버전을 미리 받아 둔다 (6-169)
   captureCampaign(); // 광고 주소로 들어왔으면 그 값을 먼저 붙잡아 둔다 (화면 이동·로그인 복귀 뒤에도 쓰려고)
   try {
     installListeners();
@@ -201,7 +240,9 @@ function loadGtag(path) {
     window.gtag = gtagCall;
     apply();
     const first = pageParams(path, entryReferrer());
-    window.gtag('set', first); // 반드시 js·config보다 먼저
+    const extras = viewExtras(path);
+    // 6-169: 첫 page_view는 GA가 자동으로 보내므로 app_version 같은 화면 값도 set으로 깐다(대상 화면일 때만). 다음 화면의 set에서 지운다
+    window.gtag('set', extras.app_version === undefined ? first : { ...first, ...extras }); // 반드시 js·config보다 먼저
     window.gtag('js', new Date());
     window.gtag('set', 'user_properties', { access_env: accessEnv() });
     const config = {
@@ -266,8 +307,11 @@ export function reportPageView({ pathname, known, operator }) {
   if (lastPath === path) return false;
   try {
     const params = pageParams(path, lastLocation ?? entryReferrer());
-    window.gtag('set', params); // 이후 자동 이벤트(scroll 등)도 이 화면 값을 싣게
-    window.gtag('event', 'page_view', { ...params, page_path: path, access_env: accessEnv() });
+    const extras = viewExtras(path); // 6-169: app_version (대상 화면이 아니면 undefined = 앞 화면 값 지우기)
+    window.gtag('set', { ...params, ...extras }); // 이후 자동 이벤트(scroll 등)도 이 화면 값을 싣게
+    const pv = { ...params, page_path: path, access_env: accessEnv() };
+    if (extras.app_version !== undefined) pv.app_version = extras.app_version;
+    window.gtag('event', 'page_view', pv);
     lastPath = path;
     lastLocation = params.page_location;
     return true;
@@ -318,7 +362,7 @@ export const GA_EVENTS = {
   share_click: ['kind', 'screen'],
   push_prompt: ['step', 'trigger', 'screen'], // 6-151: 웹 푸시 구독 권유 카드 (step: view·start·granted·denied·dismissed·later·error / trigger: follow·build·post·comment)
   nickname_prompt: ['step', 'trigger', 'screen'], // 6-161: 홈 닉네임 안내 카드 (step: view·start·later·done / trigger: home_card)
-  cta_click: ['cta', 'screen'], // 6-148: 안내 버튼(예: /builds의 [빌드 쓰기] → cta=builds_write)
+  cta_click: ['cta', 'screen', 'destination', 'card_rank', 'matchup_pair'], // 6-148: 안내 버튼(예: /builds의 [빌드 쓰기] → cta=builds_write). 6-169: destination(가는 경로만)·card_rank·matchup_pair(홈 top3 카드), app_version은 자동
   build_open: ['build_type', 'card_kind', 'champion', 'screen'], // 6-147: build_type = click | direct | tab, card_kind = 카드 종류
   my_champion_add: ['champion', 'screen'],
   my_champion_remove: ['champion', 'screen'],
@@ -329,6 +373,20 @@ export const GA_EVENTS = {
 /** champion을 따로 안 주면 지금 화면 경로(/champion/<이름>/…)에서 뽑는 이벤트 */
 const CHAMPION_FROM_PATH = new Set(['build_start', 'build_submit', 'build_submit_fail', 'build_open']);
 const SAFE_STRING = /^[A-Za-z0-9_.:/~%-]{1,100}$/;
+
+/** 가는 곳: 경로(pathname)만 — 쿼리·해시(토큰·인증 값)는 버리고 회원 id 자리는 :id. http(s)가 아니거나 모르면 undefined (6-169) */
+export function destinationPath(raw) {
+  try {
+    if (typeof raw !== 'string' || !raw) return undefined;
+    const u = new URL(raw, 'https://x.invalid');
+    if (!/^https?:$/.test(u.protocol)) return undefined;
+    return sanitizePath(u.pathname);
+  } catch { return undefined; }
+}
+/** 상대법 쌍: 화면에 보이는 챔피언 한글 이름(못 구하면 영문 id) 두 개를 _로 (예: 올라프_가렌). 다른 모양은 버린다 (6-169) */
+const PAIR_PART = "[가-힣A-Za-z0-9 .'&]{1,30}";
+const MATCHUP_PAIR = new RegExp(`^${PAIR_PART}_${PAIR_PART}$`);
+const cleanPair = (v) => (typeof v === 'string' && MATCHUP_PAIR.test(v) && !looksPrivate(v) ? v : undefined);
 
 function cleanValue(v) {
   if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 100) / 100 : undefined;
@@ -362,10 +420,13 @@ export function trackEvent(name, params = {}) {
       let raw = key === 'screen' && params.screen === undefined ? currentPath : params[key];
       if (key === 'champion' && raw === undefined && CHAMPION_FROM_PATH.has(name)) raw = /^\/champion\/([^/]+)/.exec(currentPath)?.[1]; // 6-147: 빌드 이벤트의 챔피언은 화면 경로에서
       if (raw === undefined || raw === null) continue;
-      const v = key === 'screen' || key === 'view_path' ? cleanValue(typeof raw === 'string' ? sanitizePath(raw) : raw) : cleanValue(raw);
+      const v = key === 'screen' || key === 'view_path' ? cleanValue(typeof raw === 'string' ? sanitizePath(raw) : raw)
+        : key === 'destination' ? cleanValue(destinationPath(raw))
+          : key === 'matchup_pair' ? cleanPair(raw) : cleanValue(raw);
       if (v !== undefined) out[key] = v;
     }
     out.access_env = accessEnv();
+    if (APP_VERSION_EVENTS.has(name)) out.app_version = appVersion(); // 6-169
     if (queue) { if (pending.length < 30) pending.push([name, out]); return false; }
     window.gtag('event', name, out);
     return true;
@@ -503,6 +564,10 @@ function onDocClick(e) {
       const params = {};
       for (const [k, v] of Object.entries(tagged.dataset)) if (k.startsWith('ga') && k !== 'gaClick') params[snake(k)] = /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
       const name = tagged.dataset.gaClick;
+      if (name === 'cta_click' && params.destination === undefined) { // 6-169: 링크면 가는 경로를 href에서 (버튼처럼 모르면 비워 둔다)
+        const href = tagged.closest('a[href]')?.getAttribute('href');
+        if (href) params.destination = href;
+      }
       if (name === 'login_start' && params.method && isAnalyticsOn()) rememberLoginMethod(String(params.method)); // 6-147: 보낼 수 있는 상태인지와 무관하게 적어 둔다
       trackEvent(name, params);
       return;
@@ -636,6 +701,8 @@ export function resetAnalyticsForTest() {
   currentPath = '/';
   slowSent = false;
   memoryUtm = null;
+  appVersionValue = null;
+  nativeAsked = false;
   if (typeof document !== 'undefined') { document.removeEventListener('click', onDocClick, true); document.removeEventListener('visibilitychange', onVisibility); }
   if (typeof window !== 'undefined') { window.removeEventListener('pagehide', endView); window.removeEventListener('scroll', onScroll); }
   listening = false;

@@ -136,7 +136,7 @@ test('/builds: 소개 문장과 [빌드 쓰기] → 새 상대법·빌드 화면
   expect(link.getAttribute('href')).toBe('/matchup/new');
   expect(link.dataset.gaClick).toBe('cta_click');
   expect(link.dataset.gaCta).toBe('builds_write');
-  expect(GA_EVENTS.cta_click).toEqual(['cta', 'screen']);
+  expect(GA_EVENTS.cta_click).toEqual(['cta', 'screen', 'destination', 'card_rank', 'matchup_pair']); // 6-169: 변수 추가(기존 cta·screen 그대로)
   fireEvent.click(link);
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/login'));
 });
@@ -150,5 +150,5 @@ test('/builds [빌드 쓰기] 클릭은 cta_click 한 번(cta=builds_write, scre
   fireEvent.click(link);
   const ev = window.dataLayer.map((a) => [...a]).filter((e) => e[0] === 'event' && e[1] === 'cta_click');
   expect(ev).toHaveLength(1);
-  expect(ev[0][2]).toEqual({ cta: 'builds_write', screen: '/builds', access_env: 'web' });
+  expect(ev[0][2]).toEqual({ cta: 'builds_write', screen: '/builds', destination: '/matchup/new', access_env: 'web', app_version: 'unknown' }); // 6-169: destination·app_version 추가
 });

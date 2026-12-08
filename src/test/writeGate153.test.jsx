@@ -102,7 +102,7 @@ test('GA 허용 목록: 새 이벤트·변수 (기존 것은 그대로)', () => 
   expect(GA_EVENTS.login_wall_view).toEqual(['screen', 'in_app']);
   expect(GA_EVENTS.write_login_prompt).toEqual(['form', 'screen']);
   expect(GA_EVENTS.draft_restore).toEqual(['form', 'result', 'screen']);
-  expect(GA_EVENTS.cta_click).toEqual(['cta', 'screen']);
+  expect(GA_EVENTS.cta_click).toEqual(['cta', 'screen', 'destination', 'card_rank', 'matchup_pair']); // 6-169: 변수 추가(기존 cta·screen 그대로)
   expect(GA_EVENTS.build_submit).toEqual(['form', 'champion', 'screen']);
 });
 

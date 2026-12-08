@@ -278,7 +278,7 @@ test('sortByCounterCount: 수가 없으면 그대로, 원본 배열은 바꾸지
 
 // ---------------- GA ----------------
 test('GA: 새 값은 cta_click의 cta 값만 — 허용 목록(이벤트·변수)은 그대로', () => {
-  expect(GA_EVENTS.cta_click).toEqual(['cta', 'screen']);
+  expect(GA_EVENTS.cta_click).toEqual(['cta', 'screen', 'destination', 'card_rank', 'matchup_pair']); // 6-169: 변수 추가(기존 cta·screen 그대로)
   expect(GA_EVENTS.build_open).toEqual(['build_type', 'card_kind', 'champion', 'screen']);
   expect(GA_EVENTS.sign_up).toEqual(['method']);
 });
@@ -292,7 +292,7 @@ test.each([
   await waitFor(() => expect(document.querySelector('a.build-count')).not.toBeNull());
   await waitFor(() => expect(window.dataLayer).toBeDefined());
   fireEvent.click(el());
-  expect(gaEvents('cta_click')).toEqual([{ cta, screen: '/', access_env: 'web' }]);
+  expect(gaEvents('cta_click')).toEqual([{ cta, screen: '/', destination: '/builds', access_env: 'web', app_version: 'unknown' }]); // 6-169
 });
 
 test('GA(6-158): home_popular_all·home_popular_more는 코드에 남지 않고, 홈 cta 값은 4개만', () => {
@@ -308,7 +308,7 @@ test('GA: 인기 카드 클릭 → cta_click(home_popular_card) + 기존 matchup
   await waitFor(() => expect(cardsIn(sec)).toHaveLength(3));
   await waitFor(() => expect(window.dataLayer).toBeDefined());
   fireEvent.click(cardsIn(sec)[0].querySelector('a'));
-  expect(gaEvents('cta_click')).toEqual([{ cta: 'home_popular_card', screen: '/', access_env: 'web' }]);
+  expect(gaEvents('cta_click')).toEqual([{ cta: 'home_popular_card', screen: '/', destination: '/champion/Darius/counter/Quinn', card_rank: 1, matchup_pair: '퀸_다리우스', access_env: 'web', app_version: 'unknown' }]); // 6-169
   expect(gaEvents('matchup_open')).toEqual([expect.objectContaining({ champion: 'Darius', counter: 'Quinn' })]);
   expect(gaEvents('build_open')).toEqual([expect.objectContaining({ build_type: 'click', card_kind: 'member', champion: 'Darius' })]);
 });
@@ -319,6 +319,6 @@ test('GA: 격자 챔피언 클릭 → cta_click(home_grid_champion) + 기존 cha
   await waitFor(() => expect(gridNames().length).toBeGreaterThan(0));
   await waitFor(() => expect(window.dataLayer).toBeDefined());
   fireEvent.click(screen.getByRole('link', { name: '가렌' }));
-  expect(gaEvents('cta_click')).toEqual([{ cta: 'home_grid_champion', screen: '/', access_env: 'web' }]);
+  expect(gaEvents('cta_click')).toEqual([{ cta: 'home_grid_champion', screen: '/', destination: '/champion/Garen', access_env: 'web', app_version: 'unknown' }]); // 6-169
   expect(gaEvents('champion_select')).toEqual([expect.objectContaining({ champion: 'Garen' })]);
 });

@@ -61,12 +61,14 @@ export default function HomePopularBuilds() {
         <h2 className="section-title" id="home-pop-title"><TrendingUpIcon size={22} className="title-icon" /> {POPULAR_TITLE}</h2>
       </div>
       <ul className="build-cards home-pop-list" aria-labelledby="home-pop-title">
-        {items.map((b) => (
+        {items.map((b, i) => (
           <li key={b.id} className={isInfluencerBuild(b) ? 'build-card is-influencer' : 'build-card'}>
             <Link
               className="home-pop-card"
               to={`/champion/${b.target}/counter/${b.mine}?build=${b.id}`}
-              onClick={() => trackEvent('cta_click', { cta: 'home_popular_card' })}
+              onClick={() => trackEvent('cta_click', { // 6-169: 순위·쌍(화면의 「내 챔피언 vs 상대」 한글 이름)·가는 경로(쿼리 없이)
+                cta: 'home_popular_card', card_rank: i + 1, matchup_pair: `${name(b.mine)}_${name(b.target)}`, destination: `/champion/${b.target}/counter/${b.mine}`,
+              })}
             >
               <span className="home-pop-champs" aria-hidden="true">
                 <ChampIcon champ={state.champs[b.mine]} />
