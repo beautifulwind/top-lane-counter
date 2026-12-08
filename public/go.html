@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<!-- SPEC 6-173: 광고용 기기별 이동 링크 /go (Cloudflare Pages가 이 파일을 /go 로 바로 내려준다 — SPA·서비스 워커와 무관).
+     목적지는 아래 세 주소뿐. 주소의 다른 매개변수(next, url 등)는 읽지 않는다 (열린 리디렉션 방지).
+     분석 코드(GA 등) 없음. 검색 노출 안 함. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#0a0a0a" />
+<meta name="description" content="탑신병자 - 롤 탑 상대법과 라인전 공략을 모은 참여형 위키 앱 설치 안내" />
+<link rel="icon" href="/favicon.ico" sizes="48x48" />
+<title>탑신병자 앱 설치</title>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 32px 20px; background: #0a0a0a; color: #f5f5f5;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    line-height: 1.6; word-break: keep-all; -webkit-font-smoothing: antialiased;
+  }
+  main { width: 100%; max-width: 360px; text-align: center; }
+  .logo { width: 72px; height: 72px; border-radius: 16px; display: block; margin: 0 auto 16px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  .desc { margin: 0 0 24px; color: #d4d4d4; font-size: 15px; }
+  .note { margin: 0 0 20px; color: #a1a1a1; font-size: 14px; }
+  .btn {
+    display: block; margin: 0 0 10px; padding: 14px 16px; border-radius: 10px;
+    font-size: 16px; font-weight: 700; text-decoration: none;
+    border: 1px solid #404040; background: #171717; color: #f5f5f5;
+  }
+  .btn.primary { background: #fe9a00; border-color: #fe9a00; color: #000; }
+  .btn:focus-visible { outline: 2px solid #fe9a00; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="/icons/icon-192.png" alt="" width="72" height="72" />
+  <h1>탑신병자</h1>
+  <p class="desc">롤 탑 상대법과 라인전 공략을 모은 참여형 위키입니다.</p>
+  <p class="note">스토어로 이동합니다. 이동하지 않으면 아래 버튼을 눌러 주세요.</p>
+  <a class="btn primary" id="go-ios" href="https://apps.apple.com/app/id6835358085">App Store에서 열기</a>
+  <a class="btn primary" id="go-android" href="https://play.google.com/store/apps/details?id=com.topsinbyeongja.app">Google Play에서 열기</a>
+  <a class="btn" id="go-web" href="https://topsinbyeongja.com/">사이트에서 보기</a>
+</main>
+<script id="go-script">
+(function (w) {
+  var IOS = 'https://apps.apple.com/app/id6835358085';
+  var ANDROID = 'https://play.google.com/store/apps/details?id=com.topsinbyeongja.app';
+  var WEB = 'https://topsinbyeongja.com/';
+  var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
+  var OK = /^[A-Za-z0-9_.\-]{1,100}$/;
+
+  // 주소의 utm 네 개만 읽는다 (같은 이름이 여러 번이면 처음 것). 영문·숫자·밑줄·점·하이픈, 100자 이하만 — 아니면 버린다
+  function readUtm(search) {
+    var out = {};
+    var parts = String(search || '').replace(/^\?/, '').split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var eq = parts[i].indexOf('=');
+      if (eq < 1) continue;
+      var key = parts[i].slice(0, eq);
+      if (KEYS.indexOf(key) < 0 || out.hasOwnProperty(key)) continue;
+      var val;
+      try { val = decodeURIComponent(parts[i].slice(eq + 1)); } catch (e) { continue; }
+      if (OK.test(val)) out[key] = val;
+    }
+    return out;
+  }
+
+  function utmQuery(utm) {
+    var q = [];
+    for (var i = 0; i < KEYS.length; i++) if (utm[KEYS[i]]) q.push(KEYS[i] + '=' + utm[KEYS[i]]);
+    return q.join('&');
+  }
+
+  function links(utm) {
+    var q = utmQuery(utm);
+    return {
+      ios: utm.utm_campaign ? IOS + '?ct=' + utm.utm_campaign.slice(0, 40) + '&mt=8' : IOS,
+      android: q ? ANDROID + '&referrer=' + encodeURIComponent(q) : ANDROID,
+      web: q ? WEB + '?' + q : WEB
+    };
+  }
+
+  // iPadOS 13+ 사파리는 Mac처럼 보이므로 터치 지점 수로 구분
+  function platform(ua, touchPoints) {
+    ua = String(ua || '');
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    return 'web';
+  }
+
+  var nav = w.navigator || {};
+  var l = links(readUtm(w.location.search));
+  var doc = w.document;
+  var ids = ['ios', 'android', 'web'];
+  for (var i = 0; i < ids.length; i++) {
+    var a = doc && doc.getElementById('go-' + ids[i]);
+    if (a) a.href = l[ids[i]];
+  }
+  w.location.replace(l[platform(nav.userAgent, nav.maxTouchPoints || 0)]);
+})(window);
+</script>
+</body>
+</html>
