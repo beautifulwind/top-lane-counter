@@ -1,49 +1,69 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   changeApplicationPhoto, changeProfilePhoto, deleteApplicationPhoto, deleteMyProfilePhoto,
-  forgetProfilePhotoUrl, peekProfilePhotoUrl, photoUrlRefreshAt, profilePhotoUrl,
+  forgetProfilePhotoUrl, isThumbPath, markThumbMissing, peekProfileThumbUrl, peekProfilePhotoUrl, photoUrlRefreshAt,
+  profilePhotoUrl, profileThumbUrl,
 } from '../api/profilePhoto';
 import { prepareSquare } from '../lib/imageCompress';
 import { getProfile } from '../api/auth';
 
+const original = async (path) => ({ url: await profilePhotoUrl(path), path });
+const peekOriginal = (path) => {
+  const url = peekProfilePhotoUrl(path);
+  return url ? { url, path } : null;
+};
+
 /**
- * 장인 프로필 사진 (062, SPEC 6-71). 프로필 화면(마이페이지 카드·공개 프로필)에서만 쓴다.
+ * 장인 프로필 사진 (062, SPEC 6-71).
  * 사진이 없거나(경로 없음) 주소를 못 받거나 그림을 못 불러오면 fallback을 그대로 보여 준다 — 사진이 없을 때 화면은 예전과 같다.
  * 경로가 바뀌면(사진을 바꾸면 새 이름) 새 주소를 받아서 옛 사진이 남아 보이지 않는다.
+ * small (6-172): 작은 동그라미(24~56px)는 160px 썸네일을 쓴다. 썸네일이 없거나 못 받거나 그림이 깨지면 원본으로 (화면은 예전과 같다).
+ *   큰 표시(64px 프로필·마이페이지·운영자 화면)는 small 없이 원본 그대로.
  */
-export default function ProfilePhoto({ path, alt, className = 'profile-photo', fallback = null }) {
-  const [state, setState] = useState(() => ({ path, url: peekProfilePhotoUrl(path), broken: false }));
+export default function ProfilePhoto({ path, alt, className = 'profile-photo', fallback = null, small = false }) {
+  const peek = small ? peekProfileThumbUrl : peekOriginal;
+  const [state, setState] = useState(() => ({ path, ...(peek(path) ?? { url: null, used: null }), broken: false }));
   const [attempt, setAttempt] = useState(0); // 주소를 다시 받아야 할 때 올린다 (만료가 가까움·그림을 못 불러옴)
   const retried = useRef(null); // 그림을 못 불러와 한 번 다시 받은 경로
   useEffect(() => {
     let alive = true;
     let timer;
+    const read = (got) => (got ? { url: got.url, used: got.path } : { url: null, used: null });
     // 같은 경로를 다시 받는 동안에는 지금 사진을 그대로 둔다
-    setState((s) => (s.path === path && s.url ? s : { path, url: peekProfilePhotoUrl(path), broken: false }));
+    setState((s) => (s.path === path && s.url ? s : { path, ...read((small ? peekProfileThumbUrl : peekOriginal)(path)), broken: false }));
     if (path) {
-      profilePhotoUrl(path).then((url) => {
+      (small ? profileThumbUrl(path) : original(path)).then((got) => {
         if (!alive) return;
-        setState((s) => (s.path === path && s.url === url ? s : { path, url, broken: false }));
+        const next = read(got);
+        setState((s) => (s.path === path && s.url === next.url ? s : { path, ...next, broken: false }));
         // 화면을 오래 켜 두면 만료되기 전에 새 주소로 바꾼다 (아직 안 불러온 lazy 사진이 만료된 주소를 쓰지 않게)
-        const at = photoUrlRefreshAt(path);
-        if (url && at) timer = setTimeout(() => setAttempt((n) => n + 1), Math.max(1000, at - Date.now()));
+        const at = next.used ? photoUrlRefreshAt(next.used) : null;
+        if (next.url && at) timer = setTimeout(() => setAttempt((n) => n + 1), Math.max(1000, at - Date.now()));
       });
     }
     return () => { alive = false; clearTimeout(timer); };
-  }, [path, attempt]);
+  }, [path, attempt, small]);
   if (!path || state.path !== path || !state.url || state.broken) return fallback;
   const onError = () => {
+    // 썸네일이 깨지면 원본으로 (잠깐 썸네일을 묻지 않는다)
+    if (isThumbPath(state.used)) {
+      markThumbMissing(state.used);
+      setState({ path, url: null, used: null, broken: false });
+      setAttempt((n) => n + 1);
+      return;
+    }
     // 기기가 잠들었다 깨면 타이머보다 만료가 빠를 수 있다 → 한 번만 새 주소로 다시
     if (retried.current !== path) {
       retried.current = path;
       forgetProfilePhotoUrl(path);
-      setState({ path, url: null, broken: false });
+      setState({ path, url: null, used: null, broken: false });
       setAttempt((n) => n + 1);
     } else setState((s) => ({ ...s, broken: true }));
   };
+  const side = isThumbPath(state.used) ? 160 : 512;
   return (
     <img
-      src={state.url} alt={alt} className={className} width={512} height={512} loading="lazy" decoding="async"
+      src={state.url} alt={alt} className={className} width={side} height={side} loading="lazy" decoding="async"
       onLoad={() => { retried.current = null; }} onError={onError}
     />
   );

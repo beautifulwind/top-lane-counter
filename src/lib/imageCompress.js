@@ -123,3 +123,23 @@ function drawSquare(image, side) {
   ctx.drawImage(image, Math.round((w - crop) / 2), Math.round((h - crop) / 2), crop, crop, 0, 0, out, out);
   return canvas;
 }
+
+// ---- 6-172 장인 프로필 사진 썸네일 ----
+// 작은 동그라미(24~56px)용. 160px = 56px 동그라미를 3배 화면(대부분의 휴대폰)에서 보아도 거의 1:1.
+// 형식은 원본과 같게(원본 .webp → 썸네일 .webp, .jpg → .jpg): 읽는 쪽이 원본 경로만 보고 썸네일 경로를 알 수 있게 (사용자id/이름_thumb.확장자).
+// 화질 0.8: 160px에서는 0.86과 눈으로 차이가 거의 없고 크기는 약 1/4 아래(webp 약 4~8KB). 0.7 아래는 얼굴 윤곽에 뭉개짐이 보인다.
+export const PROFILE_THUMB_SIDE = 160;
+export const PROFILE_THUMB_QUALITY = 0.8;
+
+/** 줄여 둔 정사각형 사진(prepareSquare 결과) → 썸네일 { blob, mime, ext } (원본과 같은 형식). 못 만들면 null (원본만 쓴다) */
+export async function prepareThumb({ blob, mime, ext }) {
+  try {
+    const image = await loadImage(blob);
+    const canvas = drawSquare(image, PROFILE_THUMB_SIDE);
+    const out = await toBlob(canvas, mime, PROFILE_THUMB_QUALITY);
+    if (!out || out.type !== mime) return null; // 같은 형식으로 못 만들면 썸네일 없이 (경로 규칙이 깨지지 않게)
+    return { blob: out, mime, ext };
+  } catch {
+    return null;
+  }
+}

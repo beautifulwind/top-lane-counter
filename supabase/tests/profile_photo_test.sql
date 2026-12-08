@@ -133,7 +133,7 @@ select t.ok('본인: 내 폴더 파일은 다 보임', pg_temp.seen(:'W' || '/p2
 delete from storage.objects where bucket_id = 'profile-photos' and name = :'W' || '/p1.webp';
 select t.ok('지금 사진 파일은 본인도 못 지움', pg_temp.exists_obj(:'W' || '/p1.webp'));
 select set_profile_photo(:'W' || '/p2.webp');
-select t.ok('바꾸면 옛 경로가 지울 파일 대기열에', pg_temp.trash() = array[:'W' || '/p1.webp']);
+select t.ok('바꾸면 옛 경로(와 088 썸네일 경로)가 지울 파일 대기열에', pg_temp.trash() = array[:'W' || '/p1.webp', :'W' || '/p1_thumb.webp']);
 reset role;
 set role anon;
 set request.jwt.claim.sub = '';

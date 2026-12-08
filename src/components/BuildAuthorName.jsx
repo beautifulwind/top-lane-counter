@@ -26,7 +26,7 @@ export default function BuildAuthorName({ author, linkTo = null, photo = false, 
     <span className="build-author-name">
       {showPhoto && (
         <span className="author-avatar" aria-hidden="true">
-          <ProfilePhoto
+          <ProfilePhoto small
             path={author.photo_path ?? null} alt="" className="author-photo"
             fallback={<span className="author-initial">{Array.from(author.nickname ?? '?')[0]}</span>}
           />

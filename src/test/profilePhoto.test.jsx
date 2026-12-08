@@ -98,7 +98,8 @@ test('마이페이지: 사진을 바꾸면 새 이름으로 올리고 옛 파일
   expect(await said('프로필 사진을 바꿨습니다.')).toBeDefined();
   const newPath = fakeState.uploads[0].path;
   expect(newPath).not.toBe(`${INF}/old.webp`);
-  expect(fakeState.removed).toEqual([{ bucket: 'profile-photos', path: `${INF}/old.webp` }]);
+  // 6-172: 옛 사진과 옛 썸네일을 함께 지운다
+  expect(fakeState.removed).toEqual([{ bucket: 'profile-photos', path: `${INF}/old.webp` }, { bucket: 'profile-photos', path: `${INF}/old_thumb.webp` }]);
   await waitFor(() => expect(screen.getByRole('img', { name: '장인님 프로필 사진' }).getAttribute('src')).toContain(newPath));
 });
 
@@ -141,7 +142,8 @@ test('마이페이지: 사진 삭제는 한 번 더 묻고, 지우면 예전 아
   fireEvent.click(screen.getByRole('button', { name: '지우기' }));
   expect(await said('프로필 사진을 지웠습니다.')).toBeDefined();
   expect(rpcs('clear_profile_photo')).toHaveLength(1);
-  expect(fakeState.removed).toEqual([{ bucket: 'profile-photos', path: `${INF}/old.webp` }]);
+  // 6-172: 썸네일도 함께 지운다
+  expect(fakeState.removed).toEqual([{ bucket: 'profile-photos', path: `${INF}/old.webp` }, { bucket: 'profile-photos', path: `${INF}/old_thumb.webp` }]);
   await waitFor(() => expect(screen.queryByRole('img', { name: '장인님 프로필 사진' })).toBeNull());
   expect(document.querySelector('.me-avatar svg')).not.toBeNull();
   expect(avatar().querySelector('.avatar-plus')).not.toBeNull();

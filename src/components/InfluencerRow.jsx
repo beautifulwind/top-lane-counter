@@ -20,7 +20,7 @@ export default function InfluencerRow({ p, kind = null, followerCount, children 
   const body = (
     <>
       <span className="inf-row-avatar" aria-hidden="true">
-        <ProfilePhoto
+        <ProfilePhoto small
           path={p.photo_path} alt="" className="inf-row-photo"
           fallback={<span className="inf-row-initial">{Array.from(p.nickname ?? '?')[0]}</span>}
         />

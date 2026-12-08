@@ -159,6 +159,9 @@ export const fakeState = {
   anonCalls: [], anonError: null, anonDelay: null, hideCounts: {}, signOutCalls: [], touched: 0, // 비회원 (020)
   uploads: [], removed: [], photoProblem: null, uploadError: null, mediaProblem: null, mediaUsage: EMPTY_USAGE(), // 사진 (023, mediaUsage = media_usage 결과)
   before064: false, // 064(신청 사진) 전 DB 흉내: 내 장인 상태에 photo_ready 없음, 신청 줄에 photo_path 칸 없음
+  // 6-172 썸네일: 썸네일(_thumb) 경로는 올렸거나 thumbs에 있을 때만 서명된다(원본은 예전처럼 늘 서명).
+  // signFail = 서명 실패할 경로(항목별 오류), signError = 요청 전체 실패, signCalls = createSignedUrls 요청마다 경로 목록
+  thumbs: new Set(), signFail: new Set(), signError: null, signCalls: [],
 };
 const INITIAL_PROFILES = TABLES.profiles.map((p) => ({ ...p }));
 const INITIAL_COUNTERS = TABLES.counters.map((c) => structuredClone(c));
@@ -268,6 +271,10 @@ export function resetFake() {
   fakeState.uploads = [];
   fakeState.uploadError = null;
   fakeState.removed = [];
+  fakeState.thumbs = new Set();
+  fakeState.signFail = new Set();
+  fakeState.signError = null;
+  fakeState.signCalls = [];
   fakeState.photoProblem = null;
   fakeState.before064 = false;
   fakeState.mediaProblem = null;
@@ -1485,10 +1492,18 @@ const storage = {
       fakeState.removed.push(...paths.map((path) => ({ bucket, path })));
       return { data: paths.map((name) => ({ name })), error: null };
     },
-    createSignedUrls: async (paths) => ({
-      data: paths.map((path) => ({ path, signedUrl: `https://fake.storage/${bucket}/${path}?token=t`, error: null })),
-      error: null,
-    }),
+    createSignedUrls: async (paths) => {
+      fakeState.signCalls.push([...paths]);
+      if (fakeState.signError) return { data: null, error: { message: fakeState.signError } };
+      const exists = (path) => !/_thumb\.(webp|jpg)$/.test(path) || fakeState.thumbs.has(path)
+        || fakeState.uploads.some((u) => u.bucket === bucket && u.path === path);
+      return {
+        data: paths.map((path) => (exists(path) && !fakeState.signFail.has(path)
+          ? { path, signedUrl: `https://fake.storage/${bucket}/${path}?token=t`, error: null }
+          : { path, signedUrl: null, error: 'Either the object does not exist or you do not have access to it' })),
+        error: null,
+      };
+    },
   }),
 };
 

@@ -50,7 +50,7 @@ export default function HomeInfluencers() {
             <li key={p.id}>
               <Link to={`/u/${p.id}`} className="home-inf-item" aria-label={`${p.nickname} 장인 페이지`}>
                 <span className="home-inf-avatar" aria-hidden="true">
-                  <ProfilePhoto
+                  <ProfilePhoto small
                     path={p.photo_path} alt="" className="home-inf-photo"
                     fallback={<span className="home-inf-initial">{Array.from(p.nickname ?? '?')[0]}</span>}
                   />
