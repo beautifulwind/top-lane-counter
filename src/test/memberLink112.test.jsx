@@ -6,6 +6,7 @@ import { AppRoutes } from '../App';
 import UserName from '../components/UserName';
 import { fakeFetch } from './fakeDdragon';
 import { TABLES, fakeComment, fakeLogin, fakePost } from './fakeSupabase';
+import { clearScreenCache } from '../lib/screenCache';
 
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(fakeFetch());
@@ -78,7 +79,7 @@ test('빌드 작성자: 운영자는 회원 정보로 (일반 닉네임·장인 
   start(MATCHUP);
   const card = await screen.findByRole('article', { name: /빌드: 탑고수/ });
   expect(within(card).getByRole('link', { name: /탑고수/ }).getAttribute('href')).toBe('/admin/members/u-102');
-  cleanup();
+  cleanup(); clearScreenCache(); // 6-171: 다른 곳에서 바뀐 뒤 앱을 새로 연 것처럼 (화면 데이터 기억 없음)
   const b = TABLES.builds.find((x) => x.id === 102);
   b.author = { ...b.author, influencer: 'creator' };
   start(MATCHUP);

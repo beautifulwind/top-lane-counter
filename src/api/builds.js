@@ -12,6 +12,7 @@ import { freshGameData, getItems, getLatestVersion, getRunes, getSummonerSpells 
 import { START_GOLD_MAX, compareBuilds, toProposalBuild, toRow } from '../lib/buildContent';
 import { toWikiPayload } from '../lib/wikiBuild';
 import { DIFFICULTY_BATCH, cleanDifficulty } from '../lib/difficulty';
+import { invalidateContentScreens } from '../lib/screenCache';
 
 const PERSON = 'nickname, role, level, main_title, is_guest, influencer, nickname_state'; // 046: 장인 표시·인증 대기·닉네임 변경 예정
 const BUILD_FIELDS =
@@ -48,6 +49,7 @@ const READ_ONLY_RPC = new Set(['vote_build', 'build_contributors', 'admin_build_
 async function rpc(name, args, fallback) {
   const { data, error } = await db().rpc(name, args);
   if (error) throw friendly(error, fallback);
+  if (!READ_ONLY_RPC.has(name) || name === 'vote_build') invalidateContentScreens(); // 6-171: 화면 데이터 기억(챔피언·상대법·/builds)도 — 추천은 추천 수·내 표가 바뀐다
   if (!READ_ONLY_RPC.has(name)) { invalidateSearchIndex(); invalidateBuildCount(); invalidateAllBuilds(); invalidatePopularBuilds(); invalidateChampionCounts(); } // 빌드 등록·수정·숨김 등(새 상대법 포함) → 홈 검색 목록·빌드 수·전체 빌드 목록·홈 인기 빌드·격자 순서 새로 (6-61, 6-78, 6-154, 6-157)
   return data;
 }
@@ -105,6 +107,7 @@ export async function submitBuild(userId, counterRowId, build, patch) {
     db().from('builds').insert({ counter_id: counterRowId, author_id: userId, patch, ...toRow(build) }),
     '빌드를 보내지 못했습니다.',
   );
+  invalidateContentScreens(); // 6-171
 }
 
 // ---------------- 상대법 = 빌드 묶음, 승인 없이 바로 공개 (038) ----------------

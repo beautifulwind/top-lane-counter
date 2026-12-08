@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getChampions, onChampionsUpdate } from '../api/ddragon';
 import { getPublicBuildCount } from '../api/buildCount';
-import { getChampionCounterCounts, sortByCounterCount } from '../api/championCounts';
+import { getChampionCounterCounts, peekChampionCounterCounts, sortByCounterCount } from '../api/championCounts';
 import { champMatch, tokenize } from '../lib/championSearch';
 import { trackEvent } from '../lib/analytics';
 import BuildCountBadge from '../components/BuildCountBadge';
@@ -24,14 +24,16 @@ export const HOME_LEAD = '라인에서 만난 상대를 고르면, 그 챔피언
  * ready가 된 뒤에는 늦게 온 값으로 다시 섞지 않는다(보던 격자가 갑자기 바뀌지 않게). 첫 화면을 막지 않는다(격자는 인기 빌드 아래).
  */
 function useCounterCounts() {
-  const [state, setState] = useState({ ready: false, counts: null });
+  // 6-171: 이미 받아 둔 순서가 있으면 처음부터 ready (홈에 돌아왔을 때 격자 로딩 없이)
+  const [state, setState] = useState(() => { const counts = peekChampionCounterCounts(); return counts ? { ready: true, counts } : { ready: false, counts: null }; });
   useEffect(() => {
+    if (state.ready) return undefined;
     let done = false;
     const finish = (counts) => { if (!done) { done = true; setState({ ready: true, counts }); } };
     const timer = setTimeout(() => finish(null), CHAMP_ORDER_WAIT_MS);
     getChampionCounterCounts().then(finish, () => finish(null));
     return () => { done = true; clearTimeout(timer); };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return state;
 }
 
@@ -57,7 +59,7 @@ function useLiveChampions(loaded) {
 }
 
 export default function Home() {
-  const { data: loaded, error, loading, retry } = useAsync(getChampions, []);
+  const { data: loaded, error, loading, retry } = useAsync(() => getChampions(), [], { cache: 'champions' }); // 6-171: 돌아오면 로딩 없이 (뒤에서 확인)
   const champions = useLiveChampions(loaded);
   const [query, setQuery] = useState('');
   // 등록된 빌드 수 (6-78): 챔피언 격자를 기다리지 않고 따로 받는다. 실패·0개면 조용히 숨긴다

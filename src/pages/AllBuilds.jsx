@@ -34,11 +34,11 @@ export default function AllBuilds() {
   const rawPage = params.get('page');
   const userId = auth.user?.id ?? null;
   const blockKey = useMemo(() => [...(auth.blocked ?? [])].sort().join(','), [auth.blocked]);
-  const champs = useAsync(() => getChampionMap().catch(() => ({})), []);
+  const champs = useAsync(() => getChampionMap().catch(() => ({})), [], { cache: 'championMap' });
   const list = useAsync(
     () => getAllBuildsPage({ sort, page: rawPage, userId, blockKey, hide: (id) => isBlocked(auth, id) }),
     [sort, rawPage, userId, blockKey],
-    { enabled: auth.status !== 'loading' },
+    { enabled: auth.status !== 'loading', cache: 'allBuilds' }, // 6-171: 키에 사용자·차단 목록 포함
   );
   const last = useRef(null);
   if (list.data) last.current = list.data;

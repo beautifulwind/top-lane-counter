@@ -1,5 +1,6 @@
 // 장인 외부 링크 + 공개 프로필 (047, SPEC 6-34). 권한(장인·빌드 작성자·운영자)과 주소 규칙은 DB 함수가 검사한다.
 import { db } from './supabase';
+import { invalidateContentScreens } from '../lib/screenCache';
 
 function friendly(error, fallback) {
   const msg = error?.message ?? '';
@@ -9,9 +10,13 @@ function friendly(error, fallback) {
   return err(`${fallback} (${msg})`);
 }
 
+// 6-171: 빌드 링크가 상대법 화면에 보인다 → 링크를 바꾸는 호출 뒤에는 화면 데이터 기억을 지운다
+const LINK_WRITES = new Set(['set_profile_links', 'set_build_link', 'report_link', 'remove_link', 'dismiss_link_reports', 'admin_add_link_domain', 'admin_remove_link_domain']);
+
 async function rpc(name, args, fallback) {
   const { data, error } = await db().rpc(name, args);
   if (error) throw friendly(error, fallback);
+  if (LINK_WRITES.has(name)) invalidateContentScreens();
   return data;
 }
 

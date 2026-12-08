@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { fakeFetch } from './fakeDdragon';
 import { TABLES, fakeBuild, fakeLogin } from './fakeSupabase';
+import { clearScreenCache } from '../lib/screenCache';
 
 const PRO = { nickname: '장인A', level: 1, main_title: null, influencer: 'pro' };
 const PRO2 = { nickname: '장인B', level: 1, main_title: null, influencer: 'creator' };
@@ -179,13 +180,13 @@ test('좁은 폰: 탭이 [+ 새 빌드] 옆에 안 들어가면 탭 줄을 한 �
   await start();
   expect(row().classList.contains('wrap')).toBe(false);
   expect(moreBtn()).toBeNull();
-  cleanup();
+  cleanup(); clearScreenCache(); // 6-171: 다른 곳에서 바뀐 뒤 앱을 새로 연 것처럼 (화면 데이터 기억 없음)
   // 탭 3개 = 3×150 + 4 = 454 → 옆 자리(320)도 한 줄 전체(400)도 넘친다 → 줄 바꿈 + [더보기]
   TABLES.builds = EIGHT().slice(0, 3);
   await start();
   expect(row().classList.contains('wrap')).toBe(true);
   expect(moreBtn()).not.toBeNull();
-  cleanup();
+  cleanup(); clearScreenCache(); // 6-171: 다른 곳에서 바뀐 뒤 앱을 새로 연 것처럼
   // 탭 2개 × 180 + 4 = 364 → 옆 자리는 넘치지만 한 줄 전체(400)에는 들어간다 → 줄 바꿈만, [더보기] 없음
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function w() {
     if (this.classList?.contains('build-tab')) return 180;
@@ -196,7 +197,7 @@ test('좁은 폰: 탭이 [+ 새 빌드] 옆에 안 들어가면 탭 줄을 한 �
   await start();
   expect(row().classList.contains('wrap')).toBe(true);
   expect(moreBtn()).toBeNull();
-  cleanup();
+  cleanup(); clearScreenCache(); // 6-171: 다른 곳에서 바뀐 뒤 앱을 새로 연 것처럼
   // 빌드 하나: 넘쳐도 [더보기]·줄 바꿈 없음
   TABLES.builds = EIGHT().slice(0, 1);
   await start();

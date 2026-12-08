@@ -98,7 +98,7 @@ export default function Champion() {
     const rows = useServer ? await getCountersFor(id) : mode.current.legacy.rows;
     mode.current.legacy = { id, rows };
     return { id, q: query, champs, rows, matched };
-  }, [id, query, wantPage, blockVersion, auth.user?.id ?? null], { enabled: status !== 'loading' });
+  }, [id, query, wantPage, blockVersion, auth.user?.id ?? null], { enabled: status !== 'loading', cache: 'champion' }); // 6-171: 키에 사용자·차단 버전 포함
 
   // 다음 쪽·검색 결과를 받는 동안 이전 목록을 그대로 보여 준다 (깜빡임·검색창 초점 유지)
   const last = useRef(null);

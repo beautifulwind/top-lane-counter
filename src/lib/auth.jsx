@@ -7,6 +7,7 @@ import { onNativeAuth } from './nativeAuth';
 import { syncAppPush } from './nativePush';
 import { isStaffPerson } from './nickname';
 import { clearMemberPages } from './memberPages';
+import { clearScreenCache } from './screenCache';
 
 /**
  * 로그인 상태를 앱 전체에 공유한다.
@@ -113,7 +114,7 @@ export function AuthProvider({ children }) {
   // 6-132: 닉네임 링크용 「개인 페이지 열림」 기억은 로그인 사용자가 바뀌면(로그아웃 포함) 비운다
   const lastUser = useRef(null);
   useEffect(() => {
-    if (lastUser.current && lastUser.current !== userId) clearMemberPages(); // 로그아웃·계정 전환 (처음 로그인 확인은 비우지 않는다)
+    if (lastUser.current && lastUser.current !== userId) { clearMemberPages(); clearScreenCache(); } // 로그아웃·계정 전환·탈퇴 (처음 로그인 확인은 비우지 않는다). 6-171: 화면 데이터 기억도 전부
     lastUser.current = userId;
   }, [userId]);
 

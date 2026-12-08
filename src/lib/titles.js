@@ -33,6 +33,31 @@ export const titleCondition = (key, rules = {}) => ({
 const REFETCH_MS = 5 * 60 * 1000;
 let infoMap = null; // null = 아직 안 읽음, Map(key → { key, kind, name, icon, color })
 let infoLoading = null;
+// 6-171: 공개 칭호 정보(작은 목록)는 기기에도 둔다 — 앱을 다시 켜면 이 값으로 바로 배지를 그리고 뒤에서 한 번 새로 받는다.
+// 버전(v)이 다르거나 24시간이 지났거나 모양이 이상하면 버리고 예전처럼 받는다. 서버 값만 저장한다(rememberTitle로 넣은 것은 저장하지 않음).
+export const TITLE_INFO_STORAGE_KEY = 'tlc.titleInfo';
+const TITLE_INFO_VERSION = 1;
+export const TITLE_INFO_KEEP_MS = 24 * 60 * 60 * 1000;
+let restored = false; // 지금 infoMap이 기기 저장에서 온 것(아직 서버에서 안 받음)
+const ls = () => { try { return window.localStorage; } catch { return null; } };
+const validRow = (r) => r && typeof r === 'object' && typeof r.key === 'string' && r.key && typeof r.name === 'string';
+function restoreSaved() {
+  try {
+    const raw = ls()?.getItem(TITLE_INFO_STORAGE_KEY);
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    if (o?.v !== TITLE_INFO_VERSION || !Array.isArray(o.rows) || !(Date.now() - o.at < TITLE_INFO_KEEP_MS) || !o.rows.every(validRow)) {
+      ls()?.removeItem(TITLE_INFO_STORAGE_KEY);
+      return;
+    }
+    infoMap = new Map(o.rows.map((r) => [r.key, r]));
+    restored = true;
+    emit();
+  } catch { /* 저장소가 막혀도 예전처럼 받는다 */ }
+}
+function saveRows(rows) {
+  try { ls()?.setItem(TITLE_INFO_STORAGE_KEY, JSON.stringify({ v: TITLE_INFO_VERSION, at: Date.now(), rows: rows.filter(validRow) })); } catch { /* 무시 */ }
+}
 let lastFetch = 0;
 let version = 0;
 const listeners = new Set();
@@ -41,14 +66,16 @@ const emit = () => { version += 1; listeners.forEach((l) => l()); };
 /** 칭호 정보 읽기 (이미 읽었으면 그대로, force면 다시). 실패해도 화면은 기존 6개 이름으로 */
 export function loadTitleInfo({ force = false } = {}) {
   if (infoLoading) return infoLoading;
-  if (infoMap && !force) return Promise.resolve();
+  if (!infoMap) restoreSaved(); // 6-171: 기기에 둔 값으로 먼저 그린다 (그래도 이번 실행에 한 번은 새로 받는다)
+  if (infoMap && !force && !restored) return Promise.resolve();
   lastFetch = Date.now();
   infoLoading = Promise.resolve()
     .then(getPublicTitleInfo)
     .then(
-      (rows) => { infoMap = new Map(rows.map((r) => [r.key, r])); },
-      () => { infoMap = infoMap ?? new Map(); },
+      (rows) => { infoMap = new Map(rows.map((r) => [r.key, r])); saveRows(rows); },
+      () => { infoMap = infoMap ?? new Map(); }, // 실패하면 기기에 둔 값(있으면) 그대로
     )
+    .finally(() => { restored = false; })
     .finally(() => { infoLoading = null; emit(); });
   return infoLoading;
 }
@@ -66,6 +93,8 @@ export function resetTitleInfo() {
   infoMap = null;
   infoLoading = null;
   lastFetch = 0;
+  restored = false;
+  try { ls()?.removeItem(TITLE_INFO_STORAGE_KEY); } catch { /* 무시 */ }
   emit();
 }
 

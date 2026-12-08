@@ -143,7 +143,8 @@ test('4줄 이하면 「모두 보기」가 없다 / 화면 폭이 바뀌어 칸
   ctl.champs = 30;
   start();
   await waitFor(() => expect(cells()).toHaveLength(LIMIT));
-  expect(screen.getByRole('button', { name: '모두 보기' })).toBeDefined();
+  // 6-171: 저장된 목록(LIMIT개)을 먼저 그리고 뒤에서 받은 30개로 바꾼다
+  expect(await screen.findByRole('button', { name: '모두 보기' })).toBeDefined();
 });
 
 test('검색 중에는 4줄 제한 없이 결과를 모두 보여 주고, 지우면 다시 4줄', async () => {

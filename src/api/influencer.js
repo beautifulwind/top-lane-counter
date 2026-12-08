@@ -1,5 +1,6 @@
 // 장인 인증 (046, SPEC 6-32 · 6-33). 권한(본인·운영자, 운영자 모드)과 규칙은 DB 함수가 검사한다. 화면은 이 모듈만 부른다.
 import { db } from './supabase';
+import { invalidateContentScreens } from '../lib/screenCache';
 
 function friendly(error, fallback) {
   const msg = error?.message ?? '';
@@ -9,9 +10,13 @@ function friendly(error, fallback) {
   return err(`${fallback} (${msg})`);
 }
 
+// 6-171: 장인 지정·해제·닉네임 변경은 상대법·/builds의 「장인 빌드」 표시와 닉네임을 바꾼다 → 화면 데이터 기억을 지운다
+const SHOWN_WRITES = new Set(['approve_influencer', 'reject_influencer', 'grant_influencer', 'revoke_influencer', 'admin_set_nickname']);
+
 async function rpc(name, args, fallback) {
   const { data, error } = await db().rpc(name, args);
   if (error) throw friendly(error, fallback);
+  if (SHOWN_WRITES.has(name)) invalidateContentScreens();
   return data;
 }
 

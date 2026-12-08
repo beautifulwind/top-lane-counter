@@ -78,7 +78,7 @@ export default function Matchup() {
   const [reporting, setReporting] = useState(null); // 오류 신고 칸: 'matchup' | 빌드 id (043)
   const [notice, setNotice] = useState(location.state?.done ?? null);
   const { data, error, loading, retry } = useAsync(
-    async () => {
+    async ({ background = false } = {}) => {
       // 6-168: 챔피언 지도(요약본으로 바로 — 주소의 두 챔피언이 요약본에 없을 때만 Data Dragon 확인을 기다림)와 상대법 문서를 함께 시작하고,
       // 문서 id(counter.id)가 오자마자 빌드·내 표·편집자 수·링크와 댓글·고치기 규칙을 시작한다 (챔피언 목록을 기다리지 않는다).
       // 게임 데이터(아이템·룬·주문)는 본문을 막지 않는다 — 아래 useGameData가 따로 받아 빌드 카드 아이콘만 나중에 채운다.
@@ -87,7 +87,8 @@ export default function Matchup() {
       const matchupReq = settle(getMatchup(targetId, counterId));
       const found = await matchupReq;
       const row = found.value;
-      const comments = row ? settle(Promise.all([getDocComments(row.counter.id), getEditRules()])) : null;
+      // 6-171: 저장된 화면을 먼저 그린 뒤 뒤에서 받을 때는 댓글을 미리 받지 않는다 (댓글 칸이 이미 스스로 받는 중)
+      const comments = row && !background ? settle(Promise.all([getDocComments(row.counter.id), getEditRules()])) : null;
       const buildsReq = row ? settle(getBuilds(row.counter.id, userId)) : null;
       const champs = unwrap(await champsReq);
       const matchup = unwrap(found);
@@ -95,7 +96,9 @@ export default function Matchup() {
       return { champs, matchup, builds, preload: comments && { counterRowId: matchup.counter.id, result: comments } };
     },
     [targetId, counterId, userId],
-    { enabled: auth.status !== 'loading' }, // 로그인 확인이 끝난 뒤 한 번만 불러온다 (확인 전·후로 두 번 도는 것 방지). 기다리는 동안은 같은 로딩 표시
+    // 로그인 확인이 끝난 뒤 한 번만 불러온다 (확인 전·후로 두 번 도는 것 방지). 기다리는 동안은 같은 로딩 표시
+    // 6-171: 화면 데이터 기억 — 키에 사용자 id(내 표·저장 여부가 섞임). 댓글 미리 받기 약속은 저장하지 않는다(다음에 그리면 댓글 칸이 새로 받는다)
+    { enabled: auth.status !== 'loading', cache: 'matchup', store: (d) => (d.preload ? { ...d, preload: null } : d) },
   );
   // 6-79: 추천을 누른 결과 {빌드 id: {up, down, mine}} — 빌드 탭·[더보기] 창의 추천 수와, 다른 빌드를 봤다가 돌아왔을 때 내 표 표시에 쓴다.
   // 정렬 순서는 불러온 그대로(누를 때마다 탭이 뒤바뀌지 않게). 새로 불러오면 비운다

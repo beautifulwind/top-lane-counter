@@ -1,6 +1,7 @@
 // 빌드 저장(북마크) 접근 계층 (066, SPEC 6-82). 나만 보는 기능 — 다른 사람에게 숫자·목록을 보여 주는 곳은 없다.
 // 066을 실행하기 전 DB(표·함수가 없음)에서도 화면이 죽지 않게: 저장 여부는 "저장 안 함"으로, 저장·목록만 "준비 중" 안내.
 import { db } from './supabase';
+import { invalidateScreenCache } from '../lib/screenCache';
 
 export const BOOKMARK_LIMIT = 500;
 export const BOOKMARKS_NOT_READY = '빌드 저장 기능을 준비하고 있습니다. 잠시 뒤 다시 시도해 주세요.';
@@ -26,6 +27,7 @@ function friendly(error, fallback) {
 async function call(name, args, fallback) {
   const { data, error } = await db().rpc(name, args);
   if (error) throw friendly(error, fallback);
+  if (name === 'save_build' || name === 'unsave_build') invalidateScreenCache('matchup'); // 6-171: 상대법 화면의 저장 표시
   return data;
 }
 

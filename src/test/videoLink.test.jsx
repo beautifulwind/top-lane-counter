@@ -6,6 +6,7 @@ import { AppRoutes } from '../App';
 import { fakeFetch } from './fakeDdragon';
 import { TABLES, fakeLogin } from './fakeSupabase';
 import { siteName } from '../lib/links';
+import { clearScreenCache } from '../lib/screenCache';
 
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(fakeFetch());
@@ -53,7 +54,7 @@ test('상대법 화면: 영상 링크가 있으면 "사이트 이름 + 관련 �
   expect(a.querySelector('.ext-site').textContent).toBe('치지직');
   expect(row.className).toContain('build-link-row'); // flex-wrap (좁은 화면 줄바꿈)
   expect(within(row).getByRole('button', { name: '장인 링크 더보기' })).toBeTruthy(); // ⋮ 그대로
-  cleanup();
+  cleanup(); clearScreenCache(); // 6-171: 다른 곳에서 바뀐 뒤 앱을 새로 연 것처럼 (화면 데이터 기억 없음)
   TABLES.ext_links = [];
   start(MATCHUP);
   await screen.findByText(/퀸으로 다리우스 이기는 법/);
@@ -79,7 +80,7 @@ test('팔로우 모아보기 카드: 영상 링크가 있으면 보이고 없으
   const card = (await screen.findByRole('region', { name: '팔로우한 장인의 빌드' }));
   const a = await within(card).findByRole('link', { name: /관련 영상 보기/ });
   expect(a.querySelector('.ext-site').textContent).toBe('유튜브');
-  cleanup();
+  cleanup(); clearScreenCache(); // 6-171: 다른 곳에서 바뀐 뒤 앱을 새로 연 것처럼 (화면 데이터 기억 없음)
   TABLES.ext_links = [];
   start('/following');
   const card2 = await screen.findByRole('region', { name: '팔로우한 장인의 빌드' });

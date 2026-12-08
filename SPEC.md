@@ -3166,3 +3166,14 @@ RLS 원칙:
 - **그대로**: 이벤트 변수 `in_app`(login_start·login_wall_view, `true`/`false`)과 `isInAppBrowser`(6-148 로그인 안내).
 - **GA 등록**: 맞춤 측정기준 browser_kind, 범위 사용자, 사용자 속성 browser_kind. 등록 전에는 보고서에 안 보인다(수집은 등록 전부터).
 - **테스트**: 새 `browserKind170.test.jsx`(18개). 고친 기존 테스트 없음.
+
+### 6-171. 공개 데이터 화면 데이터 기억 — stale-while-revalidate (2026-12-08, 6-167 조사의 개선안 ③, 화면 모양·문구·로그인 흐름·운영 DB·version.json·sw.js·vite 설정·_headers·앱 버전 번호 변경 없음, 앱은 다음 앱 빌드 때 반영)
+- **방식**: `lib/screenCache.js`(메모리만, 앱을 켜 둔 동안 유지, 새로 고치면 사라짐, 최대 60개) + `useAsync(loader, deps, { cache: 종류, store })`. 같은 종류·같은 deps로 받아 둔 값이 보관 시간 안이면 로딩 없이 바로 그리고 뒤에서 새로 받는다(로더는 `{ background: true }`를 받음). 새 값이 같으면(JSON 비교) 저장된 같은 객체를 그대로 둬 data를 보는 효과·DOM이 그대로, 다르면 바꾼다. 뒤에서 받기가 실패하면 저장된 값을 그대로(오류 상자·api_error 없음), 저장된 값이 없을 때만 예전 오류 화면. `retry()`는 그 키의 저장을 지우고 로딩부터. cache를 안 주면 예전과 똑같다(로더도 인자 없이).
+- **적용(공개 데이터)**: 홈 챔피언 목록(`champions`, 24시간) + 격자 순서(api/championCounts에 이미 받아 둔 값이 있으면 바로 — `peekChampionCounterCounts`), 챔피언 화면 상대법 목록(`champion`, 5분), 상대법 문서·빌드(`matchup`, 3분), /builds 한 쪽(`allBuilds`, 5분)과 그 챔피언 지도(`championMap`, 24시간). 키 = 종류 + deps 전체(챔피언·상대·쪽·정렬·검색어·차단 목록 버전·사용자 id). 상대법·/builds·챔피언 목록은 내 표·저장 여부·차단으로 거른 결과가 섞여 키에 사용자 id가 들어간다.
+- **칭호 정보(public_title_info)**: 유일하게 기기에 저장(`localStorage tlc.titleInfo` = { v: 1, at, rows }). 다음 실행에 먼저 쓰고 그 실행에 한 번 새로 받아 바꿔 저장. 버전이 다르거나 24시간이 지났거나 모양이 이상하면 버린다. 실패하면 저장된 값 그대로.
+- **상대법 댓글**: 저장하지 않는다. 저장값에는 댓글 미리 받기 약속을 빼고(store), 뒤에서 받을 때는 미리 받기를 하지 않는다 — 댓글 칸이 열릴 때마다 스스로 새로 받는다.
+- **지우기**: 쓰기 직후 — 빌드 등록·수정·숨김·복구·난이도·승인 등(api/builds rpc, submitBuild), 추천(vote_build), 상대법 승인·숨김·삭제·순서·되돌리기(api/proposals rpc), 빌드 링크(api/links 쓰기), 오류 신고·처리(api/wikiReports), 장인 지정·해제·닉네임 변경(api/influencer), 차단·해제(api/blocks) → `champion`·`matchup`·`allBuilds` 전부. 빌드 저장·해제(api/bookmarks) → `matchup`. 로그아웃·계정 전환·탈퇴(auth.jsx에서 로그인 사용자가 바뀔 때) → 전부.
+- **모더레이션**: 숨김·삭제·비공개는 서버(RLS status='approved', DB 함수)가 거르고, 차단은 서버(champion_counters_page·all_builds_page가 auth.uid로)와 화면(Matchup isBlocked, 차단 목록 버전이 키에 들어감)이 거른다. 화면 필터는 저장된 값으로 그릴 때도 매번 다시 적용된다.
+- **한계**: 다른 기기(다른 운영진)에서 숨긴 글은, 이 기기에서 보관 시간(최대 3~5분) 안에 같은 화면으로 돌아왔을 때 뒤에서 받기가 끝날 때까지(보통 1초 안) 저장된 화면에 남아 있을 수 있다. 같은 기기에서 한 쓰기는 지운 뒤라 보이지 않는다.
+- **범위에서 뺌**: 사용자별·운영자 화면(내 정보·내 글·알림·팔로우·저장 목록·운영 화면), 게시판·댓글(사람이 쓴 글이 많고 숨김·삭제가 잦음), 장인 목록·회원 페이지. 상대법·빌드는 기기에 저장하지 않는다.
+- **테스트**: 새 `screenCache171.test.jsx`(30개). 고친 기존 테스트(다른 곳에서 데이터가 바뀐 뒤 같은 화면을 다시 여는 경우 — 앱을 새로 연 것처럼 저장을 비우거나, 끝내 새 값으로 바뀌는 것을 기다림): `allBuilds`, `buildHistory`, `buildPicker`, `championInfluencer`, `homeHub`, `memberLink112`, `videoLink`. `setupTests.js`는 테스트마다 저장을 비운다.

@@ -1,7 +1,7 @@
 // 043 2b: 운영자 빌드 수정 기록 자세히(/admin/builds/:id/history — 전후 비교·되돌리기·회원 정보 링크),
 // 빌드 ⋮ "수정 기록 자세히"(운영자만), 감독관 빌드 숨기기(일반 회원·탈퇴한 분이 처음 만든 빌드만)·운영자 페이지의 숨긴 빌드 다시 공개
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { fakeFetch } from './fakeDdragon';
@@ -154,7 +154,8 @@ test('감독관: 일반 회원·탈퇴한 분이 처음 만든 빌드는 ⋮ "�
   cleanup();
   start(`${MATCHUP}?build=101`);
   await screen.findByText(/퀸으로 다리우스 이기는 법/);
-  expect(moreNames(screen, '빌드 1 더보기')).toEqual(['오류 신고', '빌드 숨기기']); // 탈퇴한 분이 만든 빌드
+  // 6-171: 저장된 화면이 로그인 프로필보다 먼저 그려질 수 있다 → 감독관 메뉴가 붙을 때까지 기다린다
+  await waitFor(() => expect(moreNames(screen, '빌드 1 더보기')).toEqual(['오류 신고', '빌드 숨기기'])); // 탈퇴한 분이 만든 빌드
   cleanup();
   start(`${MATCHUP}?build=105`);
   await screen.findByText(/퀸으로 다리우스 이기는 법/);

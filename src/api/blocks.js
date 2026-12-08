@@ -1,6 +1,7 @@
 // 사용자 차단 접근 계층 (061, SPEC 6-67). 차단 목록은 본인 것만 읽고·넣고·지운다 (RLS).
 // 061을 실행하기 전 DB(차단 표가 없음)에서도 앱이 죽지 않게: 목록은 빈 목록 + available false, 차단·해제만 "준비 중" 오류.
 import { db } from './supabase';
+import { invalidateContentScreens } from '../lib/screenCache';
 
 const PERSON = 'nickname, role, level, main_title, is_guest, influencer, nickname_state';
 export const BLOCKS_NOT_READY = '차단 기능을 준비하고 있습니다. 잠시 뒤 다시 시도해 주세요.';
@@ -40,10 +41,12 @@ export async function getMyBlocks(userId) {
 export async function blockUser(userId, targetId) {
   const { error } = await db().from('user_blocks').insert({ blocker_id: userId, blocked_id: targetId });
   if (error && error.code !== '23505') throw friendly(error, '차단하지 못했습니다.');
+  invalidateContentScreens(); // 6-171: 차단한 사람 글이 빠진 목록으로 다시 받게
 }
 
 /** 차단 해제 */
 export async function unblockUser(userId, targetId) {
   const { error } = await db().from('user_blocks').delete().eq('blocker_id', userId).eq('blocked_id', targetId);
   if (error) throw friendly(error, '차단을 해제하지 못했습니다.');
+  invalidateContentScreens(); // 6-171
 }

@@ -24,13 +24,18 @@ async function load() {
 /** Map(챔피언 id → 공개 상대법 수). 실패하면 캐시하지 않고 오류를 던진다(격자는 가나다순 그대로) */
 export function getChampionCounterCounts() {
   if (cached && Date.now() - cached.at < COUNTS_TTL_MS) return cached.promise;
-  const entry = { at: Date.now(), promise: null };
-  entry.promise = load().catch((e) => {
+  const entry = { at: Date.now(), promise: null, value: null };
+  entry.promise = load().then((v) => { entry.value = v; return v; }).catch((e) => {
     if (cached === entry) cached = null;
     throw e;
   });
   cached = entry;
   return entry.promise;
+}
+
+/** 6-171: 이미 받아 둔 값(10분 안)이 있으면 바로 (없으면 null) — 홈에 돌아왔을 때 격자 순서를 기다리지 않게 */
+export function peekChampionCounterCounts() {
+  return cached && cached.value && Date.now() - cached.at < COUNTS_TTL_MS ? cached.value : null;
 }
 
 export function invalidateChampionCounts() {

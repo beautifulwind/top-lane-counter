@@ -12,6 +12,7 @@ import { compareAllBuilds } from '../lib/wikiBuild';
 import { pageItems } from '../components/Pagination';
 import { fakeFetch } from './fakeDdragon';
 import { TABLES, fakeBuild, fakeLogin, fakeState } from './fakeSupabase';
+import { clearScreenCache } from '../lib/screenCache';
 
 beforeEach(() => {
   invalidateBuildCount();
@@ -209,6 +210,7 @@ test('빌드가 없으면 안내, 불러오기 실패면 오류와 다시 시도
   first.unmount();
   fakeState.error = 'boom';
   invalidateAllBuilds(); // 6-154: 1분 재사용 → 1분이 지난 것처럼
+  clearScreenCache(); // 6-171: 화면 데이터 기억도 없을 때만 오류 화면 (있으면 저장된 값을 그대로 둔다 — screenCache171)
   start('/builds');
   expect(await screen.findByRole('button', { name: /다시/ })).toBeDefined();
 });

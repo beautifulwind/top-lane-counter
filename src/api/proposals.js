@@ -7,6 +7,7 @@ import { invalidateChampionCounts } from './championCounts';
 import { invalidateAllBuilds } from './allBuilds';
 import { cleanDoc } from '../lib/docContent';
 import { proposalBuildBlock, toProposalBuild } from '../lib/buildContent';
+import { invalidateContentScreens } from '../lib/screenCache';
 
 const PERSON = 'nickname, role, level, main_title, is_guest, influencer, nickname_state'; // 046: 장인 표시·인증 대기·닉네임 변경 예정
 const PROPOSAL_COLUMNS =
@@ -218,6 +219,7 @@ const FIRST_BUILD_COLUMNS =
 async function rpc(name, args, fallback) {
   const { data, error } = await db().rpc(name, args);
   if (error) throw friendly(error, fallback);
+  invalidateContentScreens(); // 6-171: 화면 데이터 기억 — 상대법 승인·숨김·삭제·순서·되돌리기
   invalidateSearchIndex(); // 승인·숨김·삭제 등으로 공개 상대법이 바뀔 수 있다 → 홈 검색 목록 새로 (6-61)
   invalidateAllBuilds(); // 상대법을 숨기면 그 밑 빌드도 전체 빌드 목록에서 빠진다 (6-154)
   invalidatePopularBuilds(); invalidateChampionCounts(); // 홈 인기 빌드·격자 순서(상대법 수)도 새로 (6-157)

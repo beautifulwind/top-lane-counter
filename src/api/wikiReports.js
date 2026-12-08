@@ -1,5 +1,6 @@
 // 상대법·빌드 오류 신고 (043, SPEC 6-30). 권한(정식 회원만·운영진만)과 남발 막기는 DB 함수가 검사한다.
 import { db } from './supabase';
+import { invalidateContentScreens } from '../lib/screenCache';
 
 // 신고 이유 (보이는 순서). DB 검사(043 report_wiki·wiki_reports.reason)와 같은 키
 export const WIKI_REPORT_REASONS = {
@@ -29,6 +30,7 @@ function friendly(error, fallback) {
 async function rpc(name, args, fallback) {
   const { data, error } = await db().rpc(name, args);
   if (error) throw friendly(error, fallback);
+  if (name === 'report_wiki' || name === 'handle_wiki_report') invalidateContentScreens(); // 6-171: 신고·처리 뒤 화면 데이터 기억 지움
   return data;
 }
 
