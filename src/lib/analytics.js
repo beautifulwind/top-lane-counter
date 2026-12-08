@@ -122,8 +122,12 @@ export function appVersion() {
   } catch { appVersionValue = 'unknown'; }
   return appVersionValue;
 }
-/** 이 화면의 page_view에만 붙는 값 (app_version 대상 화면이 아니면 undefined로 앞 화면의 값을 지운다) */
-const viewExtras = (path) => ({ app_version: APP_VERSION_SCREENS.has(path) ? appVersion() : undefined });
+/**
+ * 이 화면의 page_view에만 붙는 값. 실측(2026-12-08, 실제 gtag.js): `set`·`config`로 깐 맞춤 변수는 어떤 이벤트에도 실리지 않고
+ * 첫 page_view는 GA가 자동으로 보내므로, 앱을 처음 연 화면의 page_view에는 붙일 수 없다(두 번 보내면 조회가 두 번 잡혀 안 한다).
+ * 화면 이동으로 보내는 page_view에만 직접 넣는다.
+ */
+const viewExtras = (path) => (APP_VERSION_SCREENS.has(path) ? { app_version: appVersion() } : {});
 
 // ---------------- 불러오기 ----------------
 let armed = false; // 시작했다(보내도 되는 환경·켜짐). 아직 gtag.js는 안 불러왔을 수 있다
@@ -240,9 +244,7 @@ function loadGtag(path) {
     window.gtag = gtagCall;
     apply();
     const first = pageParams(path, entryReferrer());
-    const extras = viewExtras(path);
-    // 6-169: 첫 page_view는 GA가 자동으로 보내므로 app_version 같은 화면 값도 set으로 깐다(대상 화면일 때만). 다음 화면의 set에서 지운다
-    window.gtag('set', extras.app_version === undefined ? first : { ...first, ...extras }); // 반드시 js·config보다 먼저
+    window.gtag('set', first); // 반드시 js·config보다 먼저
     window.gtag('js', new Date());
     window.gtag('set', 'user_properties', { access_env: accessEnv() });
     const config = {
@@ -307,11 +309,8 @@ export function reportPageView({ pathname, known, operator }) {
   if (lastPath === path) return false;
   try {
     const params = pageParams(path, lastLocation ?? entryReferrer());
-    const extras = viewExtras(path); // 6-169: app_version (대상 화면이 아니면 undefined = 앞 화면 값 지우기)
-    window.gtag('set', { ...params, ...extras }); // 이후 자동 이벤트(scroll 등)도 이 화면 값을 싣게
-    const pv = { ...params, page_path: path, access_env: accessEnv() };
-    if (extras.app_version !== undefined) pv.app_version = extras.app_version;
-    window.gtag('event', 'page_view', pv);
+    window.gtag('set', params); // 이후 자동 이벤트(scroll 등)도 이 화면 값을 싣게
+    window.gtag('event', 'page_view', { ...params, page_path: path, access_env: accessEnv(), ...viewExtras(path) }); // 6-169: 홈이면 app_version
     lastPath = path;
     lastLocation = params.page_location;
     return true;

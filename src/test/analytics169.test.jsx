@@ -138,23 +138,22 @@ test('app_version은 cta_click에만 — 다른 이벤트에는 없다', () => {
   expect(sent('login_start')[0]).toEqual({ method: 'kakao', screen: '/', in_app: 'false', access_env: 'web' }); // 기존 로그인 이벤트 변수 그대로
 });
 
-test('홈 조회: 첫 화면이 홈이면 자동 page_view용 set에 app_version, 다른 화면으로 가면 set에서 지우고 page_view에 없음', () => {
+test('홈 조회: 첫 화면은 GA 자동 page_view라 app_version을 깔지 않는다(set 맞춤 변수는 GA가 안 실음 — 실측), 다른 화면 page_view·set에도 없다', () => {
   webBuild();
   ready('/');
-  expect(sets()[0]).toMatchObject({ page_title: '/', app_version: 'web-CP_yGtxd' });
+  expect(sent('page_view')).toHaveLength(0); // 첫 page_view는 GA 자동 (두 번 보내지 않는다)
+  expect(sets().some((x) => 'app_version' in x)).toBe(false);
   go('/builds');
-  const s = sets().at(-1);
-  expect(s).toHaveProperty('app_version', undefined);
   expect(sent('page_view').at(-1)).not.toHaveProperty('app_version');
   expect(sent('page_view').at(-1)).toMatchObject({ page_path: '/builds', access_env: 'web' });
+  expect(sets().some((x) => 'app_version' in x)).toBe(false);
 });
 
 test('홈 조회: 다른 화면에서 홈으로 오면 page_view에 app_version (기존 변수는 그대로)', () => {
   webBuild();
   ready('/builds');
-  expect(sets()[0]).not.toHaveProperty('app_version'); // 첫 화면이 홈이 아니면 깔지 않는다
   go('/');
   const pv = sent('page_view').at(-1);
   expect(pv).toEqual({ page_location: 'https://topsinbyeongja.com/', page_title: '/', page_referrer: 'https://topsinbyeongja.com/builds', page_path: '/', access_env: 'web', app_version: 'web-CP_yGtxd' });
-  expect(sets().at(-1)).toMatchObject({ app_version: 'web-CP_yGtxd' });
+  expect(sets().some((x) => 'app_version' in x)).toBe(false); // page_view에만
 });
