@@ -3204,3 +3204,10 @@ RLS 원칙:
 - **버튼**: 자바스크립트 없이 보이는 「App Store에서 열기」 기본 주소도 `?pt=129801766&mt=8`.
 - **Android·PC**: 6-173 그대로(pt 없음).
 - **테스트**: `goLink173.test.js` — iOS 기대값을 pt 포함으로 고치고, pt 검증 테스트 추가(winter_launch 예시 pt·ct·mt, campaign 없음·한글 campaign → pt·mt만, 주소의 pt=999 무시, 기본 버튼 pt, Android·PC에 pt 없음).
+
+### 6-175. 앱 1.5.1 빌드 준비 (2026-12-08, 버전 값·테스트·문서만, version.json·sw.js·vite 설정·_headers·운영 DB·서명 설정·codemagic.yaml·R8 변경 없음, 빌드는 사용자가 Codemagic에서 직접)
+- **버전 값(전 → 후)**: Android `versionName` "1.5.0" → "1.5.1", `versionCode`(저장소) 7 → 8, iOS `MARKETING_VERSION` 1.5.0 → 1.5.1(Debug·Release 두 줄). iOS `CURRENT_PROJECT_VERSION`(저장소 2)은 그대로.
+- **실제 빌드 번호(Codemagic이 빌드 머신 안에서만)**: Android = `max(Codemagic BUILD_NUMBER, 저장소 값 + 1)` → Play 1.5.0이 8이므로 저장소 8 → **9**(BUILD_NUMBER가 9 이하일 때). iOS = `max(TestFlight 최신 + 1, BUILD_NUMBER)` → TestFlight 최신 21이면 **22** 이상. 스크립트는 고치지 않음.
+- **포함되는 앱 변경(1.5.0 이후)**: 6-168 챔피언 요약본·상대법 로딩 순서, 6-169 GA 이벤트 정비(app_version = app-<앱 버전>), 6-170 browser_kind(앱은 app), 6-171 화면 데이터 기억(SWR), 6-172 장인 사진 썸네일(088·일괄 생성 전에는 원본으로 대체). 6-173·6-174 go.html은 번들에 파일만 들어가고 앱 동작과 무관.
+- **cap sync**: `npm run build` 뒤 `npx cap sync`(iOS·Android). 결과물(assets/public·capacitor.config.json)은 .gitignore라 저장소 변경 없음, Package.swift도 그대로.
+- **테스트**: `appUpdate.test.jsx` 저장소 버전 검사만 1.5.1·versionCode ≥ 8로. version.json(1.5.0)·배너 기대값은 그대로 — version.json은 스토어 게시 뒤에 따로 올린다.
