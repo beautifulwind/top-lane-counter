@@ -626,6 +626,7 @@ a.op-link, .op-link { color: var(--op-dark); }
 .icon-btn:hover { color: var(--warn); border-color: var(--warn-line); }
 .gold-over { margin: 4px 0; font-size: var(--fs-sm); font-weight: 700; color: var(--warn); }
 .item-search { width: 100%; height: 44px; padding: 0 var(--pad-box); font-size: var(--fs-md); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); margin: var(--gap-sm) 0; }
+.ico.pending { display: inline-block; flex: none; vertical-align: middle; } /* 6-168: 게임 데이터를 받는 중 — 아이콘과 같은 크기의 빈 자리 */
 .ico.missing { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-size: var(--fs-xs); }
 .skill-group { display: inline-flex; align-items: center; gap: var(--gap-sm); }
 .muted { font-size: var(--fs-xs); color: var(--muted); }

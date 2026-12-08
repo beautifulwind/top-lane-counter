@@ -31,7 +31,8 @@ const noti = (kind, extra = {}) => ({
 });
 
 test('상대법 화면: Data Dragon·편집자 수·링크·댓글·규칙이 빌드 읽기를 기다리지 않고 함께 나간다', async () => {
-  // Data Dragon item.json을 붙잡아 두어도 (아직 안 끝나도) 나머지 요청이 이미 나가 있어야 한다
+  // Data Dragon item.json을 붙잡아 두어도 (아직 안 끝나도) 나머지 요청이 이미 나가 있어야 한다.
+  // 6-168: 본문(빌드 탭·카드)은 item.json을 기다리지 않고 먼저 뜨고, 아이템 아이콘 자리만 비워 두었다가 채운다
   let release;
   const gate = new Promise((r) => { release = r; });
   globalThis.fetch.mockImplementation(async (url, ...rest) => {
@@ -45,9 +46,10 @@ test('상대법 화면: Data Dragon·편집자 수·링크·댓글·규칙이 �
     expect(asked('doc_comments')).toHaveLength(1);
     expect(asked('xp_rules')).toHaveLength(1);
   });
-  expect(screen.queryByRole('heading', { name: /1\. 빌드/ })).toBeNull(); // 아직 로딩 중 (Data Dragon을 기다린다)
+  expect(await screen.findByRole('heading', { name: /1\. 빌드/ })).toBeDefined(); // item.json을 기다리지 않는다
+  expect(document.querySelectorAll('.build .ico.pending').length).toBeGreaterThan(0); // 아이콘 자리만 잡아 둔 상태
   release();
-  expect(await screen.findByRole('heading', { name: /1\. 빌드/ })).toBeDefined();
+  await waitFor(() => expect(document.querySelector('.build .ico.pending')).toBeNull());
   expect(await screen.findByRole('heading', { name: /^댓글$/ })).toBeDefined();
   // 댓글 칸은 미리 보낸 요청 결과를 쓴다 — 다시 읽지 않는다
   expect(asked('doc_comments')).toHaveLength(1);

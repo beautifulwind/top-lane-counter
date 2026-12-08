@@ -1,8 +1,12 @@
 // Riot Data Dragon 접근 모듈. 게임 데이터는 DB에 복사하지 않고 여기서 읽는다.
 // 6-125: 받은 원본 JSON을 기기에 남긴다(lib/gameStore). 남은 것이 있으면 기다리지 않고 바로 쓰고, 뒤에서 versions.json을 확인해
 // 새 패치면 네 파일을 모두 받은 뒤 한 번에 바꾼다. 화면은 다음에 데이터를 부를 때(다른 화면으로 가거나 다시 들어올 때) 새 것을 쓴다.
+// 6-168: 챔피언 목록은 앱 파일에 넣은 요약본(src/data/championSnapshot.json, npm run champions)으로 처음부터 바로 만든다.
+//   기기에 남은 것(6-125)이 있으면 그것이 먼저, 없으면(첫 방문) 요약본으로 바로 주고 Data Dragon 확인은 뒤에서 한다.
+//   뒤에서 받은 최신 목록은 요약본과 합쳐 바꾸고 알린다(onChampionsUpdate) — 요약본에 없는 새 챔피언은 이때 들어온다.
 import { itemKind } from '../lib/itemKinds';
 import { hasGameStore, readGameData, writeGameData } from '../lib/gameStore';
+import CHAMPION_SNAPSHOT from '../data/championSnapshot.json';
 
 const BASE = 'https://ddragon.leagueoflegends.com';
 const LANG = 'ko_KR';
@@ -96,6 +100,7 @@ async function checkForPatch() {
   cache.set('version', Promise.resolve(latest));
   // 예전 버전은 지우고 새 것만 (저장 공간이 늘지 않게)
   await writeGameData([['version', latest], ...entries.map(([file, data]) => [file, { v: latest, data }])], { replace: true });
+  announce(); // 6-168: 새 패치 챔피언 목록 (새 챔피언이 있으면 홈 격자가 더한다)
 }
 
 function startCheck() {
@@ -114,6 +119,8 @@ export async function freshGameData() {
   await getLatestVersion();
   startCheck();
   await checking;
+  // 6-168: 요약본만 쓰는 중이면 Data Dragon 목록까지 (쓰기 화면이 새 챔피언을 고를 수 있게)
+  if (isSnapshot(snapshot) && !settled) await getChampions().then(() => (settled ? null : refreshChampions())).catch(() => {});
 }
 
 /** 파일 하나를 지금 버전으로: 새로 받아 둔 것 → 기기에 남은 것 → 네트워크. build가 실패하면(깨진 데이터) 다음 곳으로 */
@@ -143,26 +150,145 @@ export function resetDdragonForTest() {
   needsCheck = false;
   checking = null;
   checkedAt = 0;
+  refreshing = null;
+  settled = false;
+  listeners.clear();
+  generation += 1;
 }
 
-/** 전체 챔피언 목록 (이름순) */
-export function getChampions() {
-  return once('champions', () => fromFile(getLatestVersion(), 'champion.json', ({ data }, v) => (
-    Object.values(data)
-      .map((c) => ({
-        id: c.id,
-        name: c.name,
-        title: c.title,
-        tags: c.tags,
-        icon: `${BASE}/cdn/${v}/img/champion/${c.image.full}`,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-  )));
+// ---------------- 챔피언 목록 (6-168 요약본) ----------------
+
+let snapshot = CHAMPION_SNAPSHOT; // { version, champions: [[id, 이름, 칭호, 태그, 그림 파일(id.png와 다를 때만)]] }
+let refreshing = null; // 뒤에서 Data Dragon 목록을 받는 중
+let settled = false; // 지금 목록이 Data Dragon으로 확인된 것인가 (요약본만 쓰는 중이면 false)
+const listeners = new Set();
+let generation = 0; // 테스트 초기화(resetDdragonForTest) 전에 시작한 받기 결과는 버린다
+
+/** 테스트용: 요약본 바꾸기 (null = 요약본이 없는 빌드 — 예전처럼 Data Dragon을 기다린다) */
+export function setChampionSnapshotForTest(next) {
+  snapshot = next;
 }
+
+const isSnapshot = (s) => !!s && isVersion(s.version) && Array.isArray(s.champions) && s.champions.length > 0;
+const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
+const champIcon = (v, file) => `${BASE}/cdn/${v}/img/champion/${file}`;
+
+function buildChampions({ data }, v) {
+  return Object.values(data)
+    .map((c) => ({ id: c.id, name: c.name, title: c.title, tags: c.tags, icon: champIcon(v, c.image.full) }))
+    .sort(byName);
+}
+
+/** 요약본 목록 — 아이콘 주소는 요약본을 만든 버전으로 (그 버전 주소는 Data Dragon에 계속 남아 있다) */
+function snapshotChampions() {
+  return snapshot.champions
+    .map(([id, name, title, tags, file]) => ({ id, name, title, tags, icon: champIcon(snapshot.version, file ?? `${id}.png`) }))
+    .sort(byName);
+}
+
+/** Data Dragon 목록 + 거기에 없는 요약본 챔피언 (같은 챔피언은 Data Dragon 것) */
+function withSnapshot(list) {
+  if (!isSnapshot(snapshot)) return list;
+  const ids = new Set(list.map((c) => c.id));
+  const extra = snapshotChampions().filter((c) => !ids.has(c.id));
+  return extra.length ? [...list, ...extra].sort(byName) : list;
+}
+
+/** 이번에 받아 둔 것 → 기기에 남은 것. 네트워크는 쓰지 않는다 (없거나 깨졌으면 undefined) */
+async function localChampions(v) {
+  const ready = v === current ? downloaded.get('champion.json') : undefined;
+  const saved = ready ? { v, data: ready } : (hasGameStore() ? await readGameData('champion.json') : undefined);
+  if (saved?.v !== v || !FILES['champion.json'](saved.data)) return undefined;
+  try {
+    return buildChampions(saved.data, v);
+  } catch {
+    return undefined;
+  }
+}
+
+/** 목록이 바뀌었다고 알린다 (뒤에서 받은 최신 목록, 새 패치) */
+function announce() {
+  listeners.forEach((fn) => { try { fn(); } catch { /* 화면 쪽 오류는 무시 */ } });
+}
+
+/** 챔피언 목록이 바뀌면 부른다 (그때 getChampions()가 새 목록을 준다). 돌려주는 함수 = 그만 듣기 */
+export function onChampionsUpdate(fn) {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
+/** 뒤에서 최신 버전을 확인하고, 요약본과 다르면 그 버전 champion.json을 받아 합친다. 실패하면 요약본 그대로(다음에 다시) */
+function refreshChampions() {
+  const gen = generation;
+  refreshing ??= (async () => {
+    const v = await getLatestVersion();
+    const list = v === snapshot.version
+      ? snapshotChampions() // 요약본이 곧 그 버전 목록 — 받을 것이 없다
+      : withSnapshot(await fromFile(Promise.resolve(v), 'champion.json', buildChampions));
+    return list;
+  })().then(
+    (list) => {
+      if (gen !== generation) return list;
+      cache.set('champions', Promise.resolve(list));
+      settled = true;
+      announce();
+      return list;
+    },
+    (err) => {
+      refreshing = null;
+      throw err;
+    },
+  );
+  return refreshing;
+}
+
+async function loadChampions() {
+  if (!isSnapshot(snapshot)) {
+    // 요약본이 없으면 예전처럼 Data Dragon(또는 기기에 남은 것)을 기다린다
+    const list = await fromFile(getLatestVersion(), 'champion.json', buildChampions);
+    settled = true;
+    return list;
+  }
+  // 기기에 남은 것(6-125)이 먼저: 그 버전 목록 + 요약본에만 있는 챔피언. 새 패치 확인은 getLatestVersion이 뒤에서
+  const saved = hasGameStore() ? await readGameData('version') : undefined;
+  if (isVersion(saved)) {
+    const v = await getLatestVersion();
+    const local = await localChampions(v);
+    if (local) {
+      settled = true;
+      return withSnapshot(local);
+    }
+  }
+  // 첫 방문(또는 남은 목록이 없음): 요약본으로 바로, 확인은 뒤에서
+  refreshChampions().catch(() => {});
+  return snapshotChampions();
+}
+
+/** 전체 챔피언 목록 (이름순). 6-168: 첫 방문은 요약본으로 바로 준다 */
+export function getChampions() {
+  return once('champions', loadChampions);
+}
+
+const toMap = (list) => Object.fromEntries(list.map((c) => [c.id, c]));
 
 export async function getChampionMap() {
-  const list = await getChampions();
-  return Object.fromEntries(list.map((c) => [c.id, c]));
+  return toMap(await getChampions());
+}
+
+/**
+ * ids가 모두 들어 있는 챔피언 지도. 요약본에 없는 id가 있으면(새 챔피언) Data Dragon 확인이 끝날 때까지 기다린다.
+ * 확인이 실패하거나 끝나도 없으면 있는 것만 준다 (화면이 예전처럼 처리 — 없는 챔피언 = 없는 화면·빠진 줄)
+ */
+export async function getChampionMapWith(ids = []) {
+  let map = await getChampionMap();
+  const missing = () => ids.some((id) => id && !map[id]);
+  if (!missing() || settled || !isSnapshot(snapshot)) return map;
+  try {
+    map = toMap(await refreshChampions());
+  } catch {
+    /* 확인 실패: 요약본으로 */
+  }
+  return map;
 }
 
 /**

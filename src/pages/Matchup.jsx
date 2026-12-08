@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getChampionMap, getItems, getLatestVersion, getRunes, getSummonerSpells } from '../api/ddragon';
+import { STAT_SHARDS, getChampionMapWith, getItems, getLatestVersion, getRunes, getSummonerSpells } from '../api/ddragon';
 import { getMatchup } from '../api/content';
 import { getBuilds, hideBuild } from '../api/builds';
 import { DOC_COMMENT_OPS, getDocComments, getEditRules } from '../api/board';
@@ -42,6 +42,25 @@ const unwrap = (r) => {
 const day = (ts) => (ts ? String(ts).slice(0, 10) : null);
 
 /**
+ * 빌드 카드용 게임 데이터 (6-168): 화면 본문과 따로 받는다. 받는 동안은 { items: null, ... } → 빌드 카드가 아이콘 자리만 같은 크기로 잡아 둔다.
+ * 실패하면 빈 값 → 아이콘이 「게임 데이터에 없음」 표시(?)로 (본문은 그대로). 받아 둔 것은 ddragon.js가 다시 쓴다.
+ */
+const GAME_PENDING = { items: null, runes: null, spells: null, latest: null };
+const GAME_FAILED = { items: {}, runes: { runes: {}, paths: {}, shards: STAT_SHARDS }, spells: {}, latest: null };
+function useGameData() {
+  const [game, setGame] = useState(GAME_PENDING);
+  useEffect(() => {
+    let alive = true;
+    Promise.all([getItems(), getRunes(), getSummonerSpells(), getLatestVersion()]).then(
+      ([items, runes, spells, latest]) => alive && setGame({ items, runes, spells, latest }),
+      () => alive && setGame(GAME_FAILED),
+    );
+    return () => { alive = false; };
+  }, []);
+  return game;
+}
+
+/**
  * 상대법 화면 (038): 플레이할 챔피언 vs 상대 챔피언. 빌드(공략 한 벌)가 여러 개 → 가로로 넘기는 탭으로 고른다.
  * 처음에는 추천 → 점수 → 최신 순으로 맨 앞 빌드. ?build=빌드 id로 고른 빌드를 주소에 남긴다 (공유·뒤로 가기).
  * 댓글: 상대법 전체 댓글(제목 「댓글」, 번호 없음 — 6-83) 하나 — 059부터 답글(2단계, 정식 회원만). 058의 빌드 댓글은 없앴다 (6-60).
@@ -60,17 +79,20 @@ export default function Matchup() {
   const [notice, setNotice] = useState(location.state?.done ?? null);
   const { data, error, loading, retry } = useAsync(
     async () => {
-      // Data Dragon(빌드와 무관)은 맨 처음부터, 상대법 문서와 함께 시작한다. 오류는 예전 순서(챔피언·문서 → 빌드 → 게임 데이터)대로 먼저 난 쪽을 던진다.
-      const game = settle(Promise.all([getItems(), getRunes(), getSummonerSpells(), getLatestVersion()]));
-      const champsReq = settle(getChampionMap());
+      // 6-168: 챔피언 지도(요약본으로 바로 — 주소의 두 챔피언이 요약본에 없을 때만 Data Dragon 확인을 기다림)와 상대법 문서를 함께 시작하고,
+      // 문서 id(counter.id)가 오자마자 빌드·내 표·편집자 수·링크와 댓글·고치기 규칙을 시작한다 (챔피언 목록을 기다리지 않는다).
+      // 게임 데이터(아이템·룬·주문)는 본문을 막지 않는다 — 아래 useGameData가 따로 받아 빌드 카드 아이콘만 나중에 채운다.
+      // 오류는 예전 순서(챔피언·문서 → 빌드)대로 먼저 난 쪽을 던진다.
+      const champsReq = settle(getChampionMapWith([targetId, counterId]));
       const matchupReq = settle(getMatchup(targetId, counterId));
+      const found = await matchupReq;
+      const row = found.value;
+      const comments = row ? settle(Promise.all([getDocComments(row.counter.id), getEditRules()])) : null;
+      const buildsReq = row ? settle(getBuilds(row.counter.id, userId)) : null;
       const champs = unwrap(await champsReq);
-      const matchup = unwrap(await matchupReq);
-      // 문서 id(counter.id)를 안 뒤에는 빌드·내 표·편집자 수·링크가 한 번에 가고, 댓글·고치기 규칙도 같이 시작한다 (댓글 칸은 이 결과를 받아 쓴다)
-      const comments = matchup ? settle(Promise.all([getDocComments(matchup.counter.id), getEditRules()])) : null;
-      const builds = matchup ? unwrap(await settle(getBuilds(matchup.counter.id, userId))) : [];
-      const [items, runes, spells, latest] = unwrap(await game);
-      return { champs, matchup, builds, items, runes, spells, latest, preload: comments && { counterRowId: matchup.counter.id, result: comments } };
+      const matchup = unwrap(found);
+      const builds = buildsReq ? unwrap(await buildsReq) : [];
+      return { champs, matchup, builds, preload: comments && { counterRowId: matchup.counter.id, result: comments } };
     },
     [targetId, counterId, userId],
     { enabled: auth.status !== 'loading' }, // 로그인 확인이 끝난 뒤 한 번만 불러온다 (확인 전·후로 두 번 도는 것 방지). 기다리는 동안은 같은 로딩 표시
@@ -81,10 +103,7 @@ export default function Matchup() {
   useEffect(() => { setVoted((m) => (Object.keys(m).length ? {} : m)); }, [data]);
   // 066: 저장(북마크) 결과 { saved }도 같은 곳에 합쳐 둔다 (추천 결과와 서로 지우지 않게 합친다)
   const onVoted = useCallback((id, next) => setVoted((m) => ({ ...m, [id]: { ...m[id], ...next } })), []);
-  // 기다리는 동안에도 빌드와 무관한 Data Dragon은 미리 받아 둔다 (캐시돼 있어 로더가 같은 요청을 다시 보내지 않음, 실패는 로더가 다시 시도)
-  useEffect(() => {
-    [getChampionMap, getItems, getRunes, getSummonerSpells].forEach((f) => f().catch(() => {}));
-  }, []);
+  const game = useGameData();
   // 050: 장인 [+] 팔로우 상태 — 빌드 목록의 장인 작성자를 한 번에 묻는다(follow_status). { 장인 id: true/false }
   const [follows, setFollows] = useState({});
   const loadedBuilds = data?.builds;
@@ -239,6 +258,7 @@ export default function Matchup() {
           doc={doc}
           auth={auth}
           data={data}
+          game={game}
           path={path}
           isOperator={isOperator}
           canHide={canModerate(auth, selected.author_id, selected.author)}
@@ -417,7 +437,7 @@ function BuildTabs({ builds, selected, onSelect, newTo }) {
 }
 
 /** 고른 빌드 한 벌: 이름·패치·최근 수정 → 한 줄 결론 → 룬·주문·아이템·선마·추천 → 레벨별 딜교법 → 특이사항 → [빌드 수정]·[수정 기록] */
-function BuildPanel({ build, onVoted, index, doc, auth, data, path, isOperator, canHide, lastOne, hiding, setHiding, onHidden, reportItem, blockItem, reportBox, canLink, onLinkSaved, follow }) {
+function BuildPanel({ build, onVoted, index, doc, auth, data, game, path, isOperator, canHide, lastOne, hiding, setHiding, onHidden, reportItem, blockItem, reportBox, canLink, onLinkSaved, follow }) {
   const [showPeople, setShowPeople] = useState(false);
   const peopleBtn = useRef(null);
   const label = buildTitleText(build, index);
@@ -484,7 +504,7 @@ function BuildPanel({ build, onVoted, index, doc, auth, data, path, isOperator, 
       </nav>
 
       <BuildCard
-        build={build} {...data} interactive onVoted={onVoted}
+        build={build} {...data} {...game} interactive onVoted={onVoted}
         authorExtra={follow && (
           // 050: 장인이 처음 만든 빌드의 작성자 옆 [+] (내 빌드·장인 아닌 작성자는 없음). 닉네임을 누르면 장인 페이지 — 그대로
           <>{' '}<FollowButton plus id={build.author_id} nickname={build.author?.nickname} following={follow.following} onChange={follow.onChange} /></>

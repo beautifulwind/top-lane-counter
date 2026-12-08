@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { WRITE_GATE_ENABLED } from '../lib/features';
-import { getChampionMap } from '../api/ddragon';
+import { getChampionMapWith } from '../api/ddragon';
 import { COUNTER_PAGE_SIZE, getCountersFor, getCountersPage, pageCounters } from '../api/content';
 import { rankChampions, tokenize } from '../lib/championSearch';
 import { useAsync } from '../lib/useAsync';
@@ -79,13 +79,15 @@ export default function Champion() {
     const tokens = tokenize(query);
     const call = (counters) => getCountersPage(id, { counters, page: wantPage }).catch(() => null);
     const useServer = mode.current.legacy?.id !== id;
-    const champsReq = getChampionMap();
+    const champsReq = getChampionMapWith([id]); // 6-168: 요약본으로 바로 (이 챔피언이 요약본에 없을 때만 Data Dragon 확인을 기다린다)
     // 검색이 없으면 챔피언 목록을 기다리지 않고 함께 요청한다
     const early = useServer && tokens.length === 0 && mode.current.strict !== id ? call(null) : null;
-    const champs = await champsReq;
+    let champs = await champsReq;
     const matched = tokens.length > 0 ? rankChampions(tokens, Object.values(champs)).map((c) => c.id) : null;
     if (useServer) {
       let result = await (early ?? call(matched ?? Object.keys(champs)));
+      // 6-168: 요약본에 없는 상대(새 챔피언)면 Data Dragon 확인을 기다려 다시 본다
+      if (result?.items.some((c) => !champs[c.counter_champion])) champs = await getChampionMapWith(result.items.map((c) => c.counter_champion));
       if (result?.items.some((c) => !champs[c.counter_champion])) {
         // 이 기기의 Data Dragon에 없는 상대(새 챔피언 등): 아는 챔피언만 다시 요청해 개수·쪽이 어긋나지 않게
         mode.current.strict = id;

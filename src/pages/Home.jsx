@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getChampions } from '../api/ddragon';
+import { getChampions, onChampionsUpdate } from '../api/ddragon';
 import { getPublicBuildCount } from '../api/buildCount';
 import { getChampionCounterCounts, sortByCounterCount } from '../api/championCounts';
 import { champMatch, tokenize } from '../lib/championSearch';
@@ -35,8 +35,30 @@ function useCounterCounts() {
   return state;
 }
 
+/**
+ * 6-168: 첫 목록(요약본·기기에 남은 것)이 뜬 뒤 Data Dragon 확인으로 챔피언이 늘거나 줄면 그 목록으로 바꾼다.
+ * 같은 챔피언들이면(버전만 다름) 보던 격자를 그대로 둔다 — 아이콘을 다시 받지 않게. 새 주소는 다음 화면부터.
+ */
+function useLiveChampions(loaded) {
+  const [fresh, setFresh] = useState(null);
+  const shown = useRef(null);
+  shown.current = fresh ?? loaded ?? null;
+  useEffect(() => {
+    const off = onChampionsUpdate(() => {
+      getChampions().then((list) => {
+        const now = shown.current;
+        const same = now && now.length === list.length && list.every((c) => now.some((o) => o.id === c.id));
+        if (!same) setFresh(list);
+      }, () => {});
+    });
+    return () => { off(); };
+  }, []);
+  return fresh ?? loaded;
+}
+
 export default function Home() {
-  const { data: champions, error, loading, retry } = useAsync(getChampions, []);
+  const { data: loaded, error, loading, retry } = useAsync(getChampions, []);
+  const champions = useLiveChampions(loaded);
   const [query, setQuery] = useState('');
   // 등록된 빌드 수 (6-78): 챔피언 격자를 기다리지 않고 따로 받는다. 실패·0개면 조용히 숨긴다
   const [buildCount, setBuildCount] = useState(0);

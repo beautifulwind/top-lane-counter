@@ -13,7 +13,9 @@ import BuildAuthorName from './BuildAuthorName';
 import SkillSequenceView from './SkillSequenceView';
 import { BookmarkIcon, ThumbIcon } from './Icons';
 
-export function Icon({ entry, size = 32, round = false, fallback = '?' }) {
+export function Icon({ entry, size = 32, round = false, fallback = '?', pending = false }) {
+  // 6-168: 게임 데이터를 받는 중 — 아이콘과 같은 크기의 빈 자리 (받으면 그 자리에 아이콘이 들어와 줄 높이가 그대로)
+  if (pending) return <span className={round ? 'ico round pending' : 'ico pending'} style={{ width: size, height: size }} aria-hidden="true" />;
   if (!entry) {
     return (
       <span className="ico missing" style={{ width: size, height: size }} title="게임 데이터에 없음">
@@ -56,6 +58,10 @@ export function BuildAuthor({ build }) {
  */
 export default function BuildCard({ build, items, runes, spells, interactive = false, authorExtra = null, onVoted = null }) {
   const r = build.runes;
+  // 6-168: 상대법 화면은 게임 데이터를 본문과 따로 받는다 — 아직이면(null) 아이콘 자리만 잡아 둔다
+  const waitRunes = !runes;
+  const waitSpells = !spells;
+  const waitItems = !items;
   return (
     <article className="build" aria-label={`빌드: ${displayNickname(build.author)}`}>
       <div className="build-head">
@@ -71,27 +77,27 @@ export default function BuildCard({ build, items, runes, spells, interactive = f
       <div className="build-row">
         <span className="label">특성</span>
         <div className="icons">
-          <Icon entry={runes.runes[r.keystone]} size={40} round />
-          {r.primary.map((id, i) => <Icon key={i} entry={runes.runes[id]} size={28} round />)}
+          <Icon entry={runes?.runes[r.keystone]} pending={waitRunes} size={40} round />
+          {r.primary.map((id, i) => <Icon key={i} entry={runes?.runes[id]} pending={waitRunes} size={28} round />)}
           <span className="sep" />
-          <Icon entry={runes.paths[r.secondaryPath]} size={22} round />
-          {r.secondary.map((id, i) => <Icon key={i} entry={runes.runes[id]} size={28} round />)}
+          <Icon entry={runes?.paths[r.secondaryPath]} pending={waitRunes} size={22} round />
+          {r.secondary.map((id, i) => <Icon key={i} entry={runes?.runes[id]} pending={waitRunes} size={28} round />)}
           <span className="sep" />
-          {r.shards.map((id, i) => <Icon key={i} entry={runes.shards[id]} size={20} round />)}
+          {r.shards.map((id, i) => <Icon key={i} entry={runes?.shards[id]} pending={waitRunes} size={20} round />)}
         </div>
       </div>
 
       <div className="build-row">
         <span className="label">주문</span>
         <div className="icons">
-          {build.summoner_spells.map((id, i) => <Icon key={i} entry={spells[id]} />)}
+          {build.summoner_spells.map((id, i) => <Icon key={i} entry={spells?.[id]} pending={waitSpells} />)}
         </div>
       </div>
 
       <div className="build-row">
         <span className="label">시작</span>
         <div className="icons">
-          {build.starting_items.map((id, i) => <Icon key={i} entry={items[id]} />)}
+          {build.starting_items.map((id, i) => <Icon key={i} entry={items?.[id]} pending={waitItems} />)}
         </div>
       </div>
 
@@ -101,7 +107,7 @@ export default function BuildCard({ build, items, runes, spells, interactive = f
           {build.core_items.map((id, i) => (
             <span key={i} className="step">
               {i > 0 && <span className="arrow">›</span>}
-              <Icon entry={items[id]} />
+              <Icon entry={items?.[id]} pending={waitItems} />
             </span>
           ))}
         </div>

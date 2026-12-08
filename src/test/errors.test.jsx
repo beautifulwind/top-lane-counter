@@ -9,6 +9,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 // 게임 데이터 캐시가 테스트끼리 섞이지 않게 매번 새로 불러온다
 async function freshApp() {
   vi.resetModules();
+  // 6-168: 새로 불러온 ddragon에도 setupTests처럼 요약본을 끈다 (이 파일은 Data Dragon 실패·지연 화면을 검사한다)
+  (await import('../api/ddragon')).setChampionSnapshotForTest(null);
   return (await import('../App')).AppRoutes;
 }
 

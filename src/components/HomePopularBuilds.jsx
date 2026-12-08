@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getPopularBuilds } from '../api/homePopular';
-import { getChampionMap } from '../api/ddragon';
+import { getChampionMapWith } from '../api/ddragon';
 import { isBlocked, useAuth } from '../lib/auth';
 import { trackEvent } from '../lib/analytics';
 import { HOME_POPULAR_COUNT } from '../lib/homeLayout';
@@ -31,7 +31,11 @@ export default function HomePopularBuilds() {
   const [state, setState] = useState({ status: 'loading', items: [], champs: {} });
   useEffect(() => {
     let alive = true;
-    Promise.all([getPopularBuilds(), getChampionMap().catch(() => ({}))]).then(
+    // 6-168: 챔피언 지도는 요약본으로 바로 — 빌드의 챔피언이 요약본에 없을 때(새 챔피언)만 Data Dragon 확인을 기다린다
+    getPopularBuilds().then(async (items) => {
+      const champs = await getChampionMapWith(items.flatMap((b) => [b.target, b.mine])).catch(() => ({}));
+      return [items, champs];
+    }).then(
       ([items, champs]) => alive && setState({ status: 'ok', items, champs }),
       () => alive && setState({ status: 'hidden', items: [], champs: {} }),
     );

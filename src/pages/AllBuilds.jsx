@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { TrackView } from '../lib/analytics';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getAllBuildsPage } from '../api/allBuilds';
-import { getChampionMap } from '../api/ddragon';
+import { getChampionMap, getChampionMapWith } from '../api/ddragon';
 import { isBlocked, useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
 import { ErrorBox, Loading } from '../components/Status';
@@ -64,10 +64,21 @@ export default function AllBuilds() {
     setParams(next, { replace: true });
   }, [fixedPage, rawPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 6-168: 챔피언 지도는 요약본으로 바로. 이 쪽에 요약본에 없는 챔피언(새 챔피언)이 있으면 Data Dragon 확인 뒤 채운다 (그동안은 id 그대로)
+  const [checked, setChecked] = useState(null);
+  const known = checked ?? champs.data ?? {};
+  const unknown = !shownData || champs.loading ? '' : [...new Set(shownData.items.flatMap((b) => [b.mine, b.target]))].filter((id) => id && !known[id]).sort().join(',');
+  useEffect(() => {
+    if (!unknown) return undefined;
+    let alive = true;
+    getChampionMapWith(unknown.split(',')).then((m) => alive && setChecked(m), () => {});
+    return () => { alive = false; };
+  }, [unknown]);
+
   if (list.error) return <ErrorBox error={list.error} onRetry={list.retry} />;
   if (!shownData || champs.loading) return <Loading />; // 예전처럼 챔피언 이름·아이콘이 준비된 뒤 한 번에 그린다 (지도는 실패해도 빈 값)
 
-  const data = { ...shownData, champs: champs.data ?? {} };
+  const data = { ...shownData, champs: known };
   const hidden = data.hidden;
   const shown = data.items;
 
