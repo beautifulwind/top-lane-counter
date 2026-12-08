@@ -1,4 +1,4 @@
-// SPEC 6-173: /go 기기별 스토어 이동 링크 (public/go.html의 스크립트를 그대로 실행해 확인)
+// SPEC 6-173: /go 기기별 스토어 이동 링크 (6-174: App Store 주소에 pt) (public/go.html의 스크립트를 그대로 실행해 확인)
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 
@@ -6,7 +6,10 @@ const HTML = readFileSync('public/go.html', 'utf8');
 const SCRIPT = HTML.match(/<script id="go-script">([\s\S]*?)<\/script>/)[1];
 const BODY = HTML.match(/<body>([\s\S]*?)<script/)[1];
 
-const IOS = 'https://apps.apple.com/app/id6835358085';
+const IOS_BASE = 'https://apps.apple.com/app/id6835358085';
+const PT = '129801766';
+const IOS = `${IOS_BASE}?pt=${PT}&mt=8`; // campaign 없을 때 (6-174)
+const iosCt = (ct) => `${IOS_BASE}?pt=${PT}&ct=${ct}&mt=8`;
 const ANDROID = 'https://play.google.com/store/apps/details?id=com.topsinbyeongja.app';
 const WEB = 'https://topsinbyeongja.com/';
 
@@ -59,9 +62,9 @@ describe('/go 기기별 이동 (SPEC 6-173)', () => {
     const r = run(UA.androidInstagram, q);
     expect(r.to).toBe(`${ANDROID}&referrer=utm_source%3Dig%26utm_medium%3Dpaid%26utm_campaign%3Dwinter_launch-1.2%26utm_content%3Dreel_a`);
     expect(r.android).toBe(r.to);
-    expect(r.ios).toBe(`${IOS}?ct=winter_launch-1.2&mt=8`);
+    expect(r.ios).toBe(iosCt('winter_launch-1.2'));
     expect(r.web).toBe(`${WEB}?${utm}`);
-    expect(run(UA.iphoneSafari, q).to).toBe(`${IOS}?ct=winter_launch-1.2&mt=8`);
+    expect(run(UA.iphoneSafari, q).to).toBe(iosCt('winter_launch-1.2'));
     expect(run(UA.pc, q).to).toBe(`${WEB}?${utm}`);
   });
 
@@ -69,14 +72,14 @@ describe('/go 기기별 이동 (SPEC 6-173)', () => {
     const r = run(UA.androidChrome, '?utm_campaign=c1&utm_source=ig');
     expect(r.to).toBe(`${ANDROID}&referrer=${encodeURIComponent('utm_source=ig&utm_campaign=c1')}`);
     expect(r.web).toBe(`${WEB}?utm_source=ig&utm_campaign=c1`);
-    expect(r.ios).toBe(`${IOS}?ct=c1&mt=8`);
-    // campaign이 없으면 Apple은 ct·mt 없이 기본 주소
+    expect(r.ios).toBe(iosCt('c1'));
+    // campaign이 없으면 Apple은 ct 없이 pt·mt만
     expect(run(UA.iphoneSafari, '?utm_source=ig&utm_medium=paid').to).toBe(IOS);
   });
 
   test('Apple ct는 최대 40자', () => {
     const long = 'a'.repeat(60);
-    expect(run(UA.iphoneSafari, `?utm_campaign=${long}`).to).toBe(`${IOS}?ct=${'a'.repeat(40)}&mt=8`);
+    expect(run(UA.iphoneSafari, `?utm_campaign=${long}`).to).toBe(iosCt('a'.repeat(40)));
   });
 
   test('허용되지 않는 문자·100자 넘는 값·빈 값은 버린다', () => {
@@ -105,9 +108,34 @@ describe('/go 기기별 이동 (SPEC 6-173)', () => {
         const r = run(ua, q, touch);
         for (const u of [r.to, r.ios, r.android, r.web]) {
           expect(u).not.toMatch(/evil|javascript/);
-          expect([IOS, ANDROID, WEB].some((base) => u === base || u.startsWith(base.includes('?') ? `${base}&` : `${base}?`))).toBe(true);
+          expect([IOS_BASE, ANDROID, WEB].some((base) => u === base || u.startsWith(base.includes('?') ? `${base}&` : `${base}?`))).toBe(true);
         }
       }
+    }
+  });
+
+  test('App Store 주소에는 항상 pt=129801766 (SPEC 6-174)', () => {
+    const r = run(UA.iphoneSafari, '?utm_source=ig&utm_medium=paid&utm_campaign=winter_launch');
+    expect(r.to).toBe(`${IOS_BASE}?pt=129801766&ct=winter_launch&mt=8`);
+    expect(r.ios).toBe(r.to);
+    const u = new URL(r.to);
+    expect(u.searchParams.get('pt')).toBe('129801766');
+    expect(u.searchParams.get('ct')).toBe('winter_launch');
+    expect(u.searchParams.get('mt')).toBe('8');
+    // campaign 없음·값이 걸러짐 → pt·mt만
+    expect(run(UA.iphoneSafari).to).toBe(`${IOS_BASE}?pt=129801766&mt=8`);
+    expect(run(UA.iphoneSafari, '?utm_campaign=광고').to).toBe(`${IOS_BASE}?pt=129801766&mt=8`);
+    // pt를 주소로 바꿔 넣을 수 없다
+    expect(run(UA.iphoneSafari, '?pt=999&utm_campaign=c1').to).toBe(iosCt('c1'));
+    // 스크립트 없이 보이는 버튼에도 pt
+    document.body.innerHTML = BODY;
+    expect(document.getElementById('go-ios').getAttribute('href')).toContain('pt=129801766');
+    // Android·PC 주소에는 pt 없음
+    for (const ua of [UA.androidChrome, UA.pc]) {
+      const o = run(ua, '?utm_campaign=winter_launch');
+      expect(o.to).not.toContain('pt=');
+      expect(o.android).not.toContain('pt=');
+      expect(o.web).not.toContain('pt=');
     }
   });
 

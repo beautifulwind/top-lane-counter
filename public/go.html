@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <!-- SPEC 6-173: 광고용 기기별 이동 링크 /go (Cloudflare Pages가 이 파일을 /go 로 바로 내려준다 — SPA·서비스 워커와 무관).
-     목적지는 아래 세 주소뿐. 주소의 다른 매개변수(next, url 등)는 읽지 않는다 (열린 리디렉션 방지).
+     목적지는 아래 세 주소뿐 (App Store는 pt·ct·mt만 붙음, 6-174). 주소의 다른 매개변수(next, url 등)는 읽지 않는다 (열린 리디렉션 방지).
      분석 코드(GA 등) 없음. 검색 노출 안 함. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
@@ -40,13 +40,15 @@
   <h1>탑신병자</h1>
   <p class="desc">롤 탑 상대법과 라인전 공략을 모은 참여형 위키입니다.</p>
   <p class="note">스토어로 이동합니다. 이동하지 않으면 아래 버튼을 눌러 주세요.</p>
-  <a class="btn primary" id="go-ios" href="https://apps.apple.com/app/id6835358085">App Store에서 열기</a>
+  <a class="btn primary" id="go-ios" href="https://apps.apple.com/app/id6835358085?pt=129801766&amp;mt=8">App Store에서 열기</a>
   <a class="btn primary" id="go-android" href="https://play.google.com/store/apps/details?id=com.topsinbyeongja.app">Google Play에서 열기</a>
   <a class="btn" id="go-web" href="https://topsinbyeongja.com/">사이트에서 보기</a>
 </main>
 <script id="go-script">
 (function (w) {
+  // SPEC 6-174: App Store 주소에는 항상 provider token(pt)을 붙인다. ct(캠페인)는 utm_campaign이 있을 때만
   var IOS = 'https://apps.apple.com/app/id6835358085';
+  var PT = '129801766';
   var ANDROID = 'https://play.google.com/store/apps/details?id=com.topsinbyeongja.app';
   var WEB = 'https://topsinbyeongja.com/';
   var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
@@ -77,7 +79,7 @@
   function links(utm) {
     var q = utmQuery(utm);
     return {
-      ios: utm.utm_campaign ? IOS + '?ct=' + utm.utm_campaign.slice(0, 40) + '&mt=8' : IOS,
+      ios: IOS + '?pt=' + PT + (utm.utm_campaign ? '&ct=' + utm.utm_campaign.slice(0, 40) : '') + '&mt=8',
       android: q ? ANDROID + '&referrer=' + encodeURIComponent(q) : ANDROID,
       web: q ? WEB + '?' + q : WEB
     };

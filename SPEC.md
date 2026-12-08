@@ -3194,7 +3194,13 @@ RLS 원칙:
 ### 6-173. /go 기기별 스토어 이동 링크 (2026-12-08, 광고 주소 하나로 기기별 설치 페이지, 정적 파일 public/go.html만 추가, 기존 화면·문구·로그인 흐름·운영 DB·version.json·sw.js·vite 설정·_headers·앱 버전 번호 변경 없음, 앱 번들에는 다음 앱 빌드 때 파일만 들어가고 앱 동작과 무관)
 - **주소**: 광고에는 `https://topsinbyeongja.com/go` 하나만. Cloudflare Pages가 `go.html`을 `/go`로 바로 내려준다(SPA를 거치지 않음, React 라우트 없음).
 - **목적지(이 세 개뿐)**: iPhone·iPad·iPod(+ Mac처럼 보이는 iPadOS = `Macintosh` + 터치 지점 2개 이상) → `https://apps.apple.com/app/id6835358085`, Android → `https://play.google.com/store/apps/details?id=com.topsinbyeongja.app`, 그 밖(PC·UA 없음) → `https://topsinbyeongja.com/`. `location.replace`로 즉시 이동. 다른 매개변수(next·url 등)는 읽지 않는다 — 열린 리디렉션 없음.
-- **추적값**: `utm_source·utm_medium·utm_campaign·utm_content`만, 값은 `[A-Za-z0-9_.-]` 1~100자(아니면 그 값만 버림, 같은 이름이 여러 번이면 처음 것). Android = `&referrer=`에 `utm_…=…&…`를 URL 인코딩해 붙임. iOS = campaign이 있을 때만 `?ct=<campaign 앞 40자>&mt=8`(provider token pt 없음). 그 밖 = 홈 주소에 utm 그대로. utm이 없으면 기본 주소. 한글 캠페인 이름은 걸러지므로 광고 이름은 영문·숫자로.
+- **추적값**: `utm_source·utm_medium·utm_campaign·utm_content`만, 값은 `[A-Za-z0-9_.-]` 1~100자(아니면 그 값만 버림, 같은 이름이 여러 번이면 처음 것). Android = `&referrer=`에 `utm_…=…&…`를 URL 인코딩해 붙임. iOS = campaign이 있을 때만 `?ct=<campaign 앞 40자>&mt=8`(provider token pt 없음 → 6-174에서 추가). 그 밖 = 홈 주소에 utm 그대로. utm이 없으면 기본 주소. 한글 캠페인 이름은 걸러지므로 광고 이름은 영문·숫자로.
 - **화면**: 어두운 바탕, 앱 아이콘·「탑신병자」·한 줄 설명·안내 문구, 버튼 3개(App Store에서 열기·Google Play에서 열기·사이트에서 보기). 버튼은 HTML에 기본 주소로 들어 있어 자바스크립트가 꺼져도 보이고, 스크립트가 돌면 추적값이 붙은 주소로 바뀐다. `noindex, nofollow`, 분석 코드·외부 스크립트 없음.
 - **서비스 워커·SPA**: sw.js는 같은 출처 탐색 요청을 항상 네트워크로 보내고(오프라인일 때만 offline.html) 캐시에서 index.html을 주지 않는다 → 서비스 워커가 등록된 상태에서도 /go는 서버의 go.html이 나온다. 헤드리스로 확인(로컬 빌드 + Cloudflare 흉내 서버, 사이트를 먼저 열어 서비스 워커가 화면을 조종하는 상태에서 /go 이동 → 응답이 서비스 워커를 거쳐 go.html 200, iPhone·Android·PC 각각 올바른 목적지).
 - **테스트**: `goLink173.test.js`(go.html의 스크립트를 가짜 window로 실행 — iPhone Safari·Instagram, iPadOS, Android Chrome·Instagram, PC, UA 없음, utm 인코딩, ct 40자, 걸러내기, 열린 리디렉션, noindex·분석 코드 없음·버튼). 고친 기존 테스트 없음.
+
+### 6-174. /go App Store 주소에 provider token(pt) 추가 (2026-12-08, public/go.html의 iOS 주소만, Android·PC 동작·version.json·sw.js·앱 코드·운영 DB·vite 설정·_headers·앱 버전 번호 변경 없음)
+- **iOS 주소**: 항상 `https://apps.apple.com/app/id6835358085?pt=129801766&ct=<utm_campaign 앞 40자>&mt=8`. utm_campaign이 없거나 걸러지면(6-173 규칙 그대로) ct만 빼고 `?pt=129801766&mt=8`. pt는 코드에 고정(주소의 pt 매개변수는 읽지 않음).
+- **버튼**: 자바스크립트 없이 보이는 「App Store에서 열기」 기본 주소도 `?pt=129801766&mt=8`.
+- **Android·PC**: 6-173 그대로(pt 없음).
+- **테스트**: `goLink173.test.js` — iOS 기대값을 pt 포함으로 고치고, pt 검증 테스트 추가(winter_launch 예시 pt·ct·mt, campaign 없음·한글 campaign → pt·mt만, 주소의 pt=999 무시, 기본 버튼 pt, Android·PC에 pt 없음).
