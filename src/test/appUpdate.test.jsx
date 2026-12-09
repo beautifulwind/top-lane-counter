@@ -125,20 +125,20 @@ test('저장이 안 되는 기기: 이번 실행 동안만 숨기고 오류는 �
   expect(isSnoozed('1.3.0')).toBe(true);
 });
 
-test('version.json: iOS 1.5.0·Android 1.5.0 — 1.5.0 앱(iOS·Android)에서는 배너가 뜨지 않고, 1.4.0 이하 앱에는 안내가 뜨며, _headers에 CORS·no-cache가 있다 (6-105, 6-166)', async () => {
+test('version.json: iOS 1.5.1·Android 1.5.1 — 1.5.1 앱(iOS·Android)에서는 배너가 뜨지 않고, 1.5.0 이하 앱에는 안내가 뜨며, _headers에 CORS·no-cache가 있다 (6-105, 6-166, 6-176)', async () => {
   const v = JSON.parse(readFileSync('public/version.json', 'utf8'));
-  expect(v).toEqual({ ios: '1.5.0', android: '1.5.0' }); // 출시 뒤에만, 출시된 플랫폼만 올린다 (6-166: 두 스토어 1.5.0 공개)
+  expect(v).toEqual({ ios: '1.5.1', android: '1.5.1' }); // 출시 뒤에만, 출시된 플랫폼만 올린다 (6-176: 두 스토어 1.5.1 공개)
   for (const platform of ['android', 'ios']) {
-    expect(compareVersions(v[platform], '1.5.0')).toBe(0);
-    expect(compareVersions(v[platform], '1.4.0')).toBe(1);
-    // 6-166: 설치된 1.4.0·1.3 앱은 1.5.0 안내를 받는다
-    for (const installed of ['1.4.0', '1.3']) {
+    expect(compareVersions(v[platform], '1.5.1')).toBe(0);
+    expect(compareVersions(v[platform], '1.5.0')).toBe(1);
+    // 6-176: 설치된 1.5.0·1.4.0·1.3 앱은 1.5.1 안내를 받는다
+    for (const installed of ['1.5.0', '1.4.0', '1.3']) {
       cap.platform = platform; cap.installed = installed;
       fetchMock.mockResolvedValueOnce(json(v));
-      expect(await checkAppUpdate()).toEqual({ platform, installed, latest: '1.5.0' });
+      expect(await checkAppUpdate()).toEqual({ platform, installed, latest: '1.5.1' });
     }
-    // 1.5.0 앱은 같은 버전이라 배너 없음
-    cap.installed = '1.5.0';
+    // 1.5.1 앱은 같은 버전이라 배너 없음
+    cap.installed = '1.5.1';
     fetchMock.mockResolvedValueOnce(json(v));
     expect(await checkAppUpdate()).toBeNull();
   }
@@ -149,7 +149,7 @@ test('version.json: iOS 1.5.0·Android 1.5.0 — 1.5.0 앱(iOS·Android)에서�
   expect(await screen.findByText('새 버전이 나왔습니다')).toBeTruthy();
   shown.unmount();
   const gradle = readFileSync('android/app/build.gradle', 'utf8');
-  expect(gradle).toMatch(/versionName "1\.5\.1"/); // 6-175: 앱 1.5.1 (version.json은 게시 뒤에 따로)
+  expect(gradle).toMatch(/versionName "1\.5\.1"/); // 6-175: 앱 1.5.1 (version.json은 6-176에서 1.5.1)
   // 실제 versionCode는 Codemagic이 정한다(저장소 값 + 1 이상). Play 1.5.0이 8이므로 저장소 값은 8 이상이어야 9 이상이 나간다 (6-175)
   expect(Number(gradle.match(/versionCode (\d+)/)[1])).toBeGreaterThanOrEqual(8);
   const pbx = readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8');

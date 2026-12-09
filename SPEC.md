@@ -3211,3 +3211,9 @@ RLS 원칙:
 - **포함되는 앱 변경(1.5.0 이후)**: 6-168 챔피언 요약본·상대법 로딩 순서, 6-169 GA 이벤트 정비(app_version = app-<앱 버전>), 6-170 browser_kind(앱은 app), 6-171 화면 데이터 기억(SWR), 6-172 장인 사진 썸네일(088·일괄 생성 전에는 원본으로 대체). 6-173·6-174 go.html은 번들에 파일만 들어가고 앱 동작과 무관.
 - **cap sync**: `npm run build` 뒤 `npx cap sync`(iOS·Android). 결과물(assets/public·capacitor.config.json)은 .gitignore라 저장소 변경 없음, Package.swift도 그대로.
 - **테스트**: `appUpdate.test.jsx` 저장소 버전 검사만 1.5.1·versionCode ≥ 8로. version.json(1.5.0)·배너 기대값은 그대로 — version.json은 스토어 게시 뒤에 따로 올린다.
+
+### 6-176. 두 스토어 1.5.1 공개에 따라 version.json 갱신 (2026-12-09, version.json·테스트·문서만, 운영 DB·sw.js·vite 설정·_headers·서명·빌드 설정·앱 버전 번호·예전 도메인 설정 변경 없음, 빌드 없음)
+- **배경**: 앱 1.5.1(6-175)이 App Store·Google Play 두 스토어에 모두 게시됨.
+- **바꾼 것**: `public/version.json` `{"ios":"1.5.0","android":"1.5.0"}` → `{"ios":"1.5.1","android":"1.5.1"}`(다른 키 없음). 앱의 버전 검사 로직은 그대로.
+- **동작**: 설치된 1.5.0·1.4.0·1.3 앱(iOS·Android)은 1.5.1 안내 배너를 받고, 1.5.1 앱은 같은 버전이라 배너가 뜨지 않는다. 구버전 앱은 `VERSION_URL`(https://top-lane-counter.pages.dev/version.json)을 읽으므로 같은 Pages 배포의 예전 도메인에서도 같은 값이 나와야 한다 — 새 도메인·예전 도메인 양쪽 응답과 `Access-Control-Allow-Origin: *`·`Cache-Control: no-cache, no-store, must-revalidate` 헤더를 배포 뒤 확인.
+- **테스트**: `appUpdate.test.jsx` version.json 기대값을 1.5.1로 — iOS·Android 각각 1.5.0·1.4.0·1.3 앱은 `{ latest: '1.5.1' }`, 1.5.1 앱은 null. 저장소 버전 검사(1.5.1·versionCode ≥ 8)·_headers 검사는 그대로. 전체 149파일 1705개 통과, `npm run build` 통과.
