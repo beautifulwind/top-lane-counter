@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 export const SITE_ORIGIN = 'https://topsinbyeongja.com';
 /** index.html의 기본 설명과 같은 문구 (홈·그 밖의 화면) */
-export const DEFAULT_DESCRIPTION = '탑신병자 - 롤 탑 카운터. 상대 탑 라이너를 이기는 상대법과 라인전 공략을 모은 참여형 위키';
+export const DEFAULT_DESCRIPTION = '탑신병자 - 롤 라인전 공략. 상대 탑 라이너를 이기는 상대법과 룬·템트리·딜교법을 모은 참여형 위키';
 
 /** 현재 경로의 대표 주소: 도메인 + 경로 (쿼리·해시 없음, 끝의 / 는 홈 말고 뗀다) */
 export function canonicalUrl(pathname) {
