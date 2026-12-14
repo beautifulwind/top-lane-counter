@@ -235,3 +235,8 @@ export const YoutubePlayIcon = () => (
     <path d="M8 5.5v13l11-6.5z" />
   </svg>
 );
+
+/** 교체 (화살표 두 개) — 6-177 */
+export function SwapIcon(props) {
+  return <Line {...props}><path d="M4 8h15" /><path d="m15 4 4 4-4 4" /><path d="M20 16H5" /><path d="m9 12-4 4 4 4" /></Line>;
+}

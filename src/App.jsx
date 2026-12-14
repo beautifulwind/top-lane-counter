@@ -27,6 +27,7 @@ const Notifications = lazyPage(() => import('./pages/Notifications'));
 const MyBuild = lazyPage(() => import('./pages/MyBuild'));
 const MyProposal = lazyPage(() => import('./pages/MyProposal'));
 const MatchupNew = lazyPage(() => import('./pages/MatchupNew'));
+const MatchupMissing = lazyPage(() => import('./pages/MatchupMissing')); // 6-177
 const ProposeEdit = lazyPage(() => import('./pages/ProposeEdit'));
 const BuildNew = lazyPage(() => import('./pages/BuildNew'));
 const BuildEdit = lazyPage(() => import('./pages/BuildEdit'));
@@ -135,6 +136,7 @@ export function AppRoutes() {
           <Route path="champion/:id" element={<Champion />} />
           <Route path="champion/:id/propose" element={<ProposeRedirect />} />
           <Route path="matchup/new" element={<MatchupNew />} />
+          <Route path="matchup/missing" element={<MatchupMissing />} />
           <Route path="champion/:targetId/counter/:counterId" element={<Matchup />} />
           <Route path="champion/:targetId/counter/:counterId/edit" element={APPROVAL_ENABLED ? <ProposeEdit /> : <ApprovalOff to={(p) => `/champion/${p.targetId}/counter/${p.counterId}`} />} />
           <Route path="champion/:targetId/counter/:counterId/build/new" element={<BuildNew />} />

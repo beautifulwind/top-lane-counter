@@ -3217,3 +3217,10 @@ RLS 원칙:
 - **바꾼 것**: `public/version.json` `{"ios":"1.5.0","android":"1.5.0"}` → `{"ios":"1.5.1","android":"1.5.1"}`(다른 키 없음). 앱의 버전 검사 로직은 그대로.
 - **동작**: 설치된 1.5.0·1.4.0·1.3 앱(iOS·Android)은 1.5.1 안내 배너를 받고, 1.5.1 앱은 같은 버전이라 배너가 뜨지 않는다. 구버전 앱은 `VERSION_URL`(https://top-lane-counter.pages.dev/version.json)을 읽으므로 같은 Pages 배포의 예전 도메인에서도 같은 값이 나와야 한다 — 새 도메인·예전 도메인 양쪽 응답과 `Access-Control-Allow-Origin: *`·`Cache-Control: no-cache, no-store, must-revalidate` 헤더를 배포 뒤 확인.
 - **테스트**: `appUpdate.test.jsx` version.json 기대값을 1.5.1로 — iOS·Android 각각 1.5.0·1.4.0·1.3 앱은 `{ latest: '1.5.1' }`, 1.5.1 앱은 null. 저장소 버전 검사(1.5.1·versionCode ≥ 8)·_headers 검사는 그대로. 전체 149파일 1705개 통과, `npm run build` 통과.
+
+### 6-177. 홈 「내 챔피언으로 탑 단골 이기기」 (2026-12-14, 웹 반영만, DB·version.json·go.html·sw.js·앱 버전 변경 없음)
+- **위치**: `HOME_SECTIONS` = popular → vsRegulars → champions → influencers. 카드 3장(상대 갱플랭크·다리우스·요네), 모양은 인기 빌드 카드(6-158)와 같음(`components/HomeVsRegulars.jsx`, CSS `.rg-*`).
+- **상대 대체**: 내 챔피언이 셋 중 하나면 그 자리를 레넥톤 → 모데카이저 → 볼리베어 순(쓰였거나 내 챔피언이면 건너뜀).
+- **고르기**: 창(`ChampionPickDialog`, 홈 검색과 같은 규칙). 비어 있는 카드(전체가 버튼)에서 고르면 그 카드의 상대법으로 이동, 왼쪽 초상·「챔피언 바꾸기」는 이동 없음. 고른 값은 localStorage `home:vsChampion`.
+- **상대법 있음**: `/champion/상대/counter/내것?build=맨 앞 빌드`. **없음**: 안내 화면 `/matchup/missing?target=&mine=` → [작성하러 가기] `/matchup/new?target=&mine=`(로그인 복귀는 기존 `RequireLogin` 흐름).
+- **GA4**: popular_section_view·plus_click·champion_select·champion_change·matchup_open·matchup_missing·write_click. 변수 my_champion·enemy_champion(영문 id).

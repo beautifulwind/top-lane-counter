@@ -24,7 +24,7 @@ test('cta_click: 기존 cta·screen 그대로 + destination·card_rank·matchup_
   expect(GA_EVENTS.login_wall_view).toEqual(['screen', 'in_app']);
   expect(GA_EVENTS.build_open).toEqual(['build_type', 'card_kind', 'champion', 'screen']);
   expect(GA_EVENTS.push_prompt).toEqual(['step', 'trigger', 'screen']);
-  expect(Object.keys(GA_EVENTS)).toHaveLength(41); // 6-168까지와 같은 수 — 새 이벤트 없음
+  expect(Object.keys(GA_EVENTS)).toHaveLength(48); // 6-177: popular_* 7개가 더해졌다. 6-168까지 41개 — 새 이벤트 없음
   expect(Object.keys(GA_EVENTS)).not.toContain('cta_id');
   expect(JSON.stringify(GA_EVENTS)).not.toMatch(/cta_id/);
   expect([...APP_VERSION_EVENTS]).toEqual(['cta_click']);

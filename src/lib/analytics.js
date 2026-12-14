@@ -376,6 +376,14 @@ export const GA_EVENTS = {
   contact_submit: ['kind', 'screen'],
   write_login_prompt: ['form', 'screen'], // 6-153: 로그인 전에 쓰다가 [등록]을 눌러 로그인으로 보냈다 (스위치가 켜졌을 때만)
   draft_restore: ['form', 'result', 'screen'], // 6-153: 로그인 뒤 쓰던 내용 — result = restored(채움)·discarded([지우고 새로 쓰기])
+  // 6-177 홈 「내 챔피언으로 탑 단골 이기기」 (챔피언 값은 영문 id)
+  popular_section_view: ['screen'],
+  popular_plus_click: ['enemy_champion', 'screen'],
+  popular_champion_select: ['my_champion', 'enemy_champion', 'screen'],
+  popular_champion_change: ['my_champion', 'screen'],
+  popular_matchup_open: ['my_champion', 'enemy_champion', 'screen'],
+  popular_matchup_missing: ['my_champion', 'enemy_champion', 'screen'],
+  popular_write_click: ['my_champion', 'enemy_champion', 'screen'],
 };
 /** champion을 따로 안 주면 지금 화면 경로(/champion/<이름>/…)에서 뽑는 이벤트 */
 const CHAMPION_FROM_PATH = new Set(['build_start', 'build_submit', 'build_submit_fail', 'build_open']);

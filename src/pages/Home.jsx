@@ -9,6 +9,7 @@ import BuildCountBadge from '../components/BuildCountBadge';
 import BuildSearch from '../components/BuildSearch';
 import HomeInfluencers from '../components/HomeInfluencers';
 import HomePopularBuilds from '../components/HomePopularBuilds';
+import HomeVsRegulars from '../components/HomeVsRegulars';
 import NicknameNudge from '../components/NicknameNudge';
 import { CHAMP_ORDER_WAIT_MS, CHAMP_VISIBLE_ROWS, HOME_SECTIONS, gridColumnCount } from '../lib/homeLayout';
 import { useAsync } from '../lib/useAsync';
@@ -109,6 +110,7 @@ export default function Home() {
 
   const sections = {
     popular: <HomePopularBuilds key="popular" />,
+    vsRegulars: <HomeVsRegulars key="vsRegulars" champions={champions} />,
     champions: (champions || !error) ? (
       <section className="section" key="champions">
         <SectionHead icon={CrosshairIcon} count={gridReady && !(tokens.length >= 2 && filtered.length === 0) ? filtered.length : undefined}>상대 챔피언</SectionHead>

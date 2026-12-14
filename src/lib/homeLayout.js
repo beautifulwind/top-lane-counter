@@ -2,9 +2,9 @@
 
 /**
  * 제목 줄(「전체 빌드 둘러보기」 + 빌드 수 알약) 아래 섹션 순서 (6-157). 위치를 바꾸려면 이 배열 순서만 바꾼다.
- * popular = 라인전 100프로 보장 빌드 top3, champions = 상대 챔피언(검색창 + 격자), influencers = 장인 줄
+ * popular = 라인전 100프로 보장 빌드 top3, vsRegulars = 내 챔피언으로 탑 단골 이기기(6-177), champions = 상대 챔피언(검색창 + 격자), influencers = 장인 줄
  */
-export const HOME_SECTIONS = ['popular', 'champions', 'influencers'];
+export const HOME_SECTIONS = ['popular', 'vsRegulars', 'champions', 'influencers'];
 
 /** 인기 빌드 섹션에 보이는 카드 수 (추천 많은 순, 내가 차단한 사람 빌드 제외) */
 export const HOME_POPULAR_COUNT = 3;

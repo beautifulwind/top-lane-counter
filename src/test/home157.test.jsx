@@ -58,7 +58,7 @@ const startGa = () => {
 
 // ---------------- 순서·제목 ----------------
 test('섹션 순서: 제목 줄 → 인기 빌드 → 상대 챔피언 → 장인 (HOME_SECTIONS 한 곳에서 정함), 소개 문장은 「상대 챔피언」 아래', async () => {
-  expect(HOME_SECTIONS).toEqual(['popular', 'champions', 'influencers']);
+  expect(HOME_SECTIONS).toEqual(['popular', 'vsRegulars', 'champions', 'influencers']);
   inf('i-1', '페이커');
   start();
   const h1 = await screen.findByRole('heading', { level: 1, name: HOME_TITLE });
