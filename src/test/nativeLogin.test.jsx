@@ -147,6 +147,26 @@ describe('앱 로그인 화면', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  test('6-177 홈 「작성하러 가기」(로그인 전): 구글 → 닉네임 정하기 → 조합이 채워진 /matchup/new?target=&mine=로 돌아온다 (쿼리는 auth:pending에)', async () => {
+    startNativeLogin();
+    start('/matchup/missing?target=Darius&mine=Garen');
+    fireEvent.click(await screen.findByRole('link', { name: '작성하러 가기' }));
+    expect(await screen.findByRole('heading', { name: '로그인 · 가입' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '구글로 시작하기' }));
+    await screen.findByRole('button', { name: '구글로 이동 중…' });
+    expect(fakeState.oauthCalls[0].options.redirectTo).toBe('com.topsinbyeongja.app://auth-callback'); // 돌아오는 주소는 고정(허용 목록 그대로)
+    expect(JSON.parse(localStorage.getItem('auth:pending')).returnTo).toBe('/matchup/new?target=Darius&mine=Garen');
+    await openUrl(CALLBACK);
+    expect(await screen.findByRole('heading', { name: '닉네임 정하기' })).toBeDefined();
+    fireEvent.change(screen.getByLabelText('닉네임'), { target: { value: '앱탑' } });
+    fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
+    await vi.waitFor(() => expect(where()).toBe('/matchup/new'));
+    expect(await screen.findByRole('button', { name: '상대 챔피언 다시 고르기' })).toBeDefined();
+    expect(screen.getByRole('button', { name: '플레이할 챔피언 다시 고르기' })).toBeDefined();
+    expect(document.querySelector('.picked-card strong').textContent).toBe('다리우스');
+    expect([...document.querySelectorAll('.picked-card strong')].map((e) => e.textContent)).toEqual(['다리우스', '가렌']);
+  });
+
   test('앱이 꺼져 있다가 딥링크로 켜져도(getLaunchUrl) appUrlOpen과 합쳐 한 번만 교환한다', async () => {
     localStorage.setItem('auth:pending', JSON.stringify({ kind: 'signIn', provider: 'kakao', returnTo: '/', flowId: 'flow-1', at: Date.now() }));
     cap.app.getLaunchUrl.mockResolvedValue({ url: CALLBACK });

@@ -3224,3 +3224,10 @@ RLS 원칙:
 - **고르기**: 창(`ChampionPickDialog`, 홈 검색과 같은 규칙). 비어 있는 카드(전체가 버튼)에서 고르면 그 카드의 상대법으로 이동, 왼쪽 초상·「챔피언 바꾸기」는 이동 없음. 고른 값은 localStorage `home:vsChampion`.
 - **상대법 있음**: `/champion/상대/counter/내것?build=맨 앞 빌드`. **없음**: 안내 화면 `/matchup/missing?target=&mine=` → [작성하러 가기] `/matchup/new?target=&mine=`(로그인 복귀는 기존 `RequireLogin` 흐름).
 - **GA4**: popular_section_view·plus_click·champion_select·champion_change·matchup_open·matchup_missing·write_click. 변수 my_champion·enemy_champion(영문 id).
+
+### 6-178. 앱 1.5.2 빌드 준비 (2026-12-14, 버전 값·테스트·문서만, version.json·go.html·sw.js·vite 설정·codemagic.yaml·서명·운영 DB 변경 없음, 빌드는 사용자가 Codemagic에서 직접)
+- **버전 값(전 → 후)**: Android `versionName` "1.5.1" → "1.5.2", `versionCode`(저장소) 8 → 9, iOS `MARKETING_VERSION` 1.5.1 → 1.5.2(Debug·Release 두 줄). iOS `CURRENT_PROJECT_VERSION`(저장소 2)은 그대로.
+- **실제 빌드 번호(Codemagic)**: Android = `max(BUILD_NUMBER, 저장소 + 1)` → Play 1.5.1이 9라면 **10** 이상. iOS = `max(TestFlight 최신 + 1, BUILD_NUMBER)`.
+- **포함되는 앱 변경**: 6-177 홈 「내 챔피언으로 탑 단골 이기기」. 앱은 웹 번들을 앱 안에 넣는 방식(capacitor.config에 server.url 없음, webDir dist)이라 다시 빌드해야 반영된다.
+- **앱 로그인 복귀 점검**: 앱 로그인은 고정 주소 `com.topsinbyeongja.app://auth-callback`으로 돌아오고, 돌아갈 경로(쿼리 포함)는 localStorage `auth:pending.returnTo`에 둔다 → Supabase 허용 목록 변경 불필요. 「작성하러 가기」 → 구글 → 닉네임 → `/matchup/new?target=&mine=` 흐름을 nativeLogin 테스트로 추가.
+- **출시 노트**: docs/release-notes-1.5.2.md.
