@@ -19,12 +19,12 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const start = (path) => render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>);
 const MATCHUP = '/champion/Darius/counter/Quinn';
 
-test('홈: 제목 "전체 빌드 둘러보기"(6-157), 탭 제목 "탑신병자 - 롤 라인전 공략", 상단 바에 사이트 이름·부제', async () => {
+test('홈: 제목 "전체 빌드 둘러보기"(6-157), 탭 제목 "탑신병자 - 롤 탑 상대법·라인전 공략", 상단 바에 사이트 이름·부제', async () => {
   start('/');
   expect(await screen.findByRole('heading', { level: 1, name: '전체 빌드 둘러보기' })).toBeDefined();
   expect(screen.getByRole('link', { name: '탑신병자' })).toBeDefined();
   expect(screen.getByText('탑은 라인전이 전부')).toBeDefined();
-  await vi.waitFor(() => expect(document.title).toBe('탑신병자 - 롤 라인전 공략'));
+  await vi.waitFor(() => expect(document.title).toBe('탑신병자 - 롤 탑 상대법·라인전 공략'));
 });
 
 test('탑신병자 커뮤니티(예전 이름 노가리방)은 상단 바가 아니라 ☰ 메뉴 안, 마이페이지 다음', async () => {
@@ -43,7 +43,7 @@ test('탑신병자 커뮤니티(예전 이름 노가리방)은 상단 바가 아
 
 test('상대법 화면 순서: 빌드 탭 → (고른 빌드) 한 줄 요약 → 룬·아이템 → 레벨별 딜교법 → 특이사항 → 댓글', async () => {
   start(MATCHUP);
-  await screen.findByRole('heading', { level: 1, name: '퀸으로 다리우스 이기는 법' });
+  await screen.findByRole('heading', { level: 1, name: '퀸 vs 다리우스 상대법' });
   const toc = screen.getByRole('navigation', { name: '목차' });
   expect(within(toc).getAllByRole('link').map((a) => a.textContent)).toEqual(['빌드', '레벨별 딜교법', '특이사항', '댓글']);
   await screen.findByRole('heading', { name: /^댓글$/ });

@@ -1,6 +1,7 @@
 import { useSearchTrack } from '../lib/analytics';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { INFLUENCERS_SEO, seoProps } from '../lib/seo';
 import { getFollowStatus, getInfluencerDirectory } from '../api/follow';
 import FollowButton from '../components/FollowButton';
 import InfluencerRow from '../components/InfluencerRow';
@@ -112,7 +113,7 @@ export default function Influencers() {
   return (
     <article className="influencers-page">
       <div className="section-head">
-        <h1 className="doc-title page-title">장인</h1>
+        <h1 className="doc-title page-title" {...seoProps(INFLUENCERS_SEO)}>장인</h1>
         {shown && <span className="count-badge">{total.toLocaleString()}명</span>}
       </div>
 

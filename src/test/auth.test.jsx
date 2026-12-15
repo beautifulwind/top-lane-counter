@@ -55,7 +55,7 @@ test('카카오 첫 로그인(이메일 없음)도 쓰기 화면에 가면 닉�
 test('닉네임 없음: 읽기는 그대로 + 위에 [닉네임 정하기] 띠, 정하면 원래 페이지로 돌아간다', async () => {
   fakeLogin('u-new');
   start('/champion/Darius');
-  expect(await screen.findByText(/다리우스 상대법/)).toBeDefined();
+  expect(await screen.findByRole('heading', { level: 1, name: '다리우스 상대법' })).toBeDefined();
   expect(where()).toBe('/champion/Darius');
   fireEvent.click(screen.getByRole('link', { name: '닉네임 정하기' }));
   expect(await screen.findByRole('heading', { name: '닉네임 정하기' })).toBeDefined();
@@ -63,7 +63,7 @@ test('닉네임 없음: 읽기는 그대로 + 위에 [닉네임 정하기] 띠, 
 
   fireEvent.change(screen.getByLabelText('닉네임'), { target: { value: '  탑고수 ' } });
   fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
-  expect(await screen.findByText(/다리우스 상대법/)).toBeDefined();
+  expect(await screen.findByRole('heading', { level: 1, name: '다리우스 상대법' })).toBeDefined();
   expect(where()).toBe('/champion/Darius');
   expect(await menuUserText()).toBe('Lv.1 탑고수'); // 칭호 없으면 칭호 자리 없음
 });

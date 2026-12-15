@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TrackView } from '../lib/analytics';
 import { Link, useSearchParams } from 'react-router-dom';
+import { BUILDS_SEO, seoProps } from '../lib/seo';
 import { getAllBuildsPage } from '../api/allBuilds';
 import { getChampionMap, getChampionMapWith } from '../api/ddragon';
 import { isBlocked, useAuth } from '../lib/auth';
@@ -84,7 +85,7 @@ export default function AllBuilds() {
 
   return (
     <article>
-      <h1 className="doc-title page-title"><LayersIcon size={26} className="title-icon" /> 전체 빌드</h1>
+      <h1 className="doc-title page-title" {...seoProps(BUILDS_SEO)}><LayersIcon size={26} className="title-icon" /> 전체 빌드</h1>
       {/* 6-148: 짧은 소개 + [빌드 쓰기] (상대법을 고르는 화면으로 — 이미 있는 상대법이면 그곳에 새 빌드를 더하도록 안내한다) */}
       <div className="builds-intro">
         <p className="lead">{BUILDS_INTRO}</p>

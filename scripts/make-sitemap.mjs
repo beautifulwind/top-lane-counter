@@ -1,15 +1,10 @@
-// public/sitemap.xml 만들기: 홈 + 챔피언 화면(/champion/이름). 챔피언 목록은 Data Dragon에서 받는다.
-// 새 챔피언이 나오면 `npm run sitemap` 한 번 돌리고 커밋한다. (회원·상대법·빌드 상세 주소는 넣지 않는다)
+// public/sitemap.xml 갱신 (`npm run sitemap`). 배포 때는 빌드가 dist/sitemap.xml을 새로 만들고(vite.config.js liveSitemap),
+// 이 파일은 빌드가 상대법을 못 받았을 때 대신 나간다. 가끔 돌려 커밋하면 된다.
 import { writeFileSync } from 'node:fs';
-import { SITE_ORIGIN } from '../src/lib/seo.js';
+import { loadEnv } from 'vite';
+import { makeSitemap } from './sitemap.mjs';
 
-const BASE = 'https://ddragon.leagueoflegends.com';
-const json = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url} ${r.status}`); return r.json(); };
-
-const [version] = await json(`${BASE}/api/versions.json`);
-const { data } = await json(`${BASE}/cdn/${version}/data/ko_KR/champion.json`);
-const ids = Object.keys(data).sort();
-const urls = [`${SITE_ORIGIN}/`, ...ids.map((id) => `${SITE_ORIGIN}/champion/${id}`)];
-const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`;
+const env = loadEnv('production', process.cwd(), 'VITE_');
+const { xml, champions, matchups } = await makeSitemap({ url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY });
 writeFileSync(new URL('../public/sitemap.xml', import.meta.url), xml);
-console.log(`sitemap.xml: ${urls.length}개 (Data Dragon ${version})`);
+console.log(`sitemap.xml: 홈 1 + 챔피언 ${champions} + 상대법 ${matchups} = ${1 + champions + matchups}개`);

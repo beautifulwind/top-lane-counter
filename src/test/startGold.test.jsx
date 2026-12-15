@@ -177,5 +177,5 @@ test('상단 바: 사이트 이름 옆에 부제, 메뉴의 탑신병자 커뮤�
   expect(screen.getByText('탑은 라인전이 전부')).toBeDefined();
   await clickMenu('탑신병자 커뮤니티');
   expect(await screen.findByRole('heading', { name: '탑신병자 커뮤니티' })).toBeDefined();
-  await vi.waitFor(() => expect(document.title).toBe('탑신병자 커뮤니티 - 탑신병자'));
+  await vi.waitFor(() => expect(document.title).toBe('롤 탑 커뮤니티 - 탑신병자'));
 });

@@ -16,6 +16,7 @@ import { SEARCH_WAIT_MS } from '../components/InfluencerSearch';
 import { ChevronIcon, SparklesIcon } from '../components/Icons';
 import NotFound from './NotFound';
 import { josa, matchupTitle } from '../lib/josa';
+import { championSeo, seoProps } from '../lib/seo';
 import { safeImport } from '../lib/chunkRecovery';
 
 const QUERY_MAX = 40;
@@ -145,7 +146,7 @@ export default function Champion() {
         <Link to="/">홈</Link> › {target.name}
       </nav>
       <EnemyCard champ={target}>
-        <h1 className="doc-title">{target.name}</h1>
+        <h1 className="doc-title" {...seoProps(championSeo(target.name, data.q === '' ? view.total : null))}>{target.name} 상대법</h1>
         <p className="doc-sub">{target.title}</p>
       </EnemyCard>
 

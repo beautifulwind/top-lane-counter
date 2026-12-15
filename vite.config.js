@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHAMPION_PATH, MATCHUP_PATH } from './src/lib/mainPagePaths.js';
+import { makeSitemap } from './scripts/sitemap.mjs';
 
 // 빌드 때 public/sw.js의 __BUILD_ID__ 를 이번 빌드 번호로 바꾼다 → 배포마다 sw.js 내용이 달라져 브라우저가 새 버전을 알아챈다
 function swBuildId() {
@@ -17,6 +18,26 @@ function swBuildId() {
       const code = readFileSync(file, 'utf8');
       if (!code.includes('__BUILD_ID__')) throw new Error('sw.js에 __BUILD_ID__ 자리가 없습니다');
       writeFileSync(file, code.replaceAll('__BUILD_ID__', Date.now().toString(36)));
+    },
+  };
+}
+
+// 6-179: 빌드(배포)할 때마다 지금 공개된 상대법으로 dist/sitemap.xml을 새로 만든다.
+// 못 받으면(네트워크·환경 변수 없음) 빌드는 그대로 성공하고, 저장소의 public/sitemap.xml이 나간다.
+export function liveSitemap({ make = makeSitemap } = {}) {
+  let config;
+  return {
+    name: 'live-sitemap',
+    apply: 'build',
+    configResolved(c) { config = c; },
+    async closeBundle() {
+      try {
+        const { xml, champions, matchups } = await make({ url: config.env.VITE_SUPABASE_URL, key: config.env.VITE_SUPABASE_PUBLISHABLE_KEY });
+        writeFileSync(join(config.root, config.build.outDir, 'sitemap.xml'), xml);
+        config.logger.info(`sitemap.xml: 챔피언 ${champions}개, 상대법 ${matchups}개`);
+      } catch (e) {
+        config.logger.warn(`sitemap.xml을 새로 만들지 못해 저장소의 파일을 그대로 씁니다: ${e.message}`);
+      }
     },
   };
 }
@@ -77,7 +98,7 @@ export function dropWoffFallback() {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), swBuildId(), mainPagePreload()],
+  plugins: [react(), swBuildId(), liveSitemap(), mainPagePreload()],
   css: { postcss: { plugins: [dropWoffFallback()] } },
   build: {
     // 작은 글꼴 조각도 CSS 안에 글자 데이터(data:)로 넣지 않고 파일로 둔다 → 그 글자를 쓸 때만 받는다. 다른 파일은 Vite 기본값 (SPEC 6-124)

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { WITHDRAWN_USER } from '../lib/nickname';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { BOARD_SEO, seoProps } from '../lib/seo';
 import { PAGE_SIZE, getBoardPage } from '../api/board';
 import { useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
@@ -48,7 +49,7 @@ export default function Board() {
   return (
     <article className="board">
       <div className="board-head">
-        <h1 className="doc-title page-title"><MessageIcon size={26} className="title-icon" /> 탑신병자 커뮤니티</h1>
+        <h1 className="doc-title page-title" {...seoProps(BOARD_SEO)}><MessageIcon size={26} className="title-icon" /> 탑신병자 커뮤니티</h1>
         {auth.status === 'signedIn' ? (
           <Link to="/board/new" className="btn btn-primary" data-write data-ga-click="cta_click" data-ga-cta="board_write"><PencilIcon size={16} /> 글쓰기</Link>
         ) : (

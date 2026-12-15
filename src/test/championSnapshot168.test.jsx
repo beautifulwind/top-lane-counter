@@ -88,7 +88,7 @@ describe('요약본으로 바로', () => {
   test('챔피언 화면: Data Dragon에 연결할 수 없어도 요약본으로 뜬다', async () => {
     server.offline = true;
     start('/champion/Darius');
-    expect(await screen.findByRole('heading', { level: 1, name: '다리우스' })).toBeDefined();
+    expect(await screen.findByRole('heading', { level: 1, name: '다리우스 상대법' })).toBeDefined();
     expect(screen.getByText('다리우스 칭호')).toBeDefined();
   });
 });
@@ -152,7 +152,7 @@ describe('요약본에 없는 새 챔피언', () => {
     start('/champion/Ambessa');
     expect(screen.queryByText(/찾을 수 없/)).toBeNull();
     stop();
-    expect(await screen.findByRole('heading', { level: 1, name: '암베사' })).toBeDefined();
+    expect(await screen.findByRole('heading', { level: 1, name: '암베사 상대법' })).toBeDefined();
   });
 
   test('새 챔피언 상대법 주소: 두 챔피언 이름으로 제목이 뜬다', async () => {

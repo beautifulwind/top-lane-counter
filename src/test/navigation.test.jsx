@@ -22,7 +22,7 @@ test('홈 → 챔피언 문서 → 매치업 문서를 클릭으로 이동해도
   const darius = await screen.findByText('다리우스');
   await waitFor(() => expect(document.querySelector('.home-inf')).toBeNull()); // 1-B2: 홈의 장인 줄 불러오기가 끝난 뒤에 이동 (장인이 없으면 줄이 사라짐)
   fireEvent.click(darius);
-  expect(await screen.findByText(/다리우스 상대법/)).toBeDefined();
+  expect(await screen.findByRole('heading', { level: 1, name: '다리우스 상대법' })).toBeDefined();
   expect(screen.getByText(RIOT_NOTICE)).toBeDefined();
 
   fireEvent.click(screen.getByText('퀸'));
@@ -31,7 +31,7 @@ test('홈 → 챔피언 문서 → 매치업 문서를 클릭으로 이동해도
   expect(screen.getByText(RIOT_NOTICE)).toBeDefined();
 
   fireEvent.click(screen.getByRole('link', { name: '다리우스' }));
-  expect(await screen.findByText(/다리우스 상대법/)).toBeDefined();
+  expect(await screen.findByRole('heading', { level: 1, name: '다리우스 상대법' })).toBeDefined();
   await act(async () => { fireEvent.click(screen.getByRole('link', { name: '홈' })); }); // 1-B2: 돌아온 홈의 장인 줄 응답도 act 안에서
   expect(await screen.findByRole('combobox')).toBeDefined();
   await waitFor(() => expect(document.querySelector('.home-inf')).toBeNull()); // 1-B2: 홈의 장인 줄 불러오기가 끝난 뒤에 확인 (장인이 없으면 줄이 사라짐)
@@ -42,12 +42,12 @@ test('이동 직후 데이터가 오기 전에는 로딩 문구가 보인다', a
   start('/');
   fireEvent.click(await screen.findByText('다리우스'));
   expect(screen.getByText('불러오는 중…')).toBeDefined();
-  await screen.findByText(/다리우스 상대법/);
+  await screen.findByRole('heading', { level: 1, name: '다리우스 상대법' });
 });
 
 test('예시 데이터는 다리우스 상대 퀸 하나뿐이다', async () => {
   start('/champion/Darius');
-  await screen.findByText(/다리우스 상대법/);
+  await screen.findByRole('heading', { level: 1, name: '다리우스 상대법' });
   const rows = document.querySelectorAll('.counter-row');
   expect([...rows].map((r) => r.querySelector('strong').textContent)).toEqual(['퀸']);
 });
