@@ -17,3 +17,6 @@
 /version.json
   Access-Control-Allow-Origin: *
   Cache-Control: no-cache, no-store, must-revalidate
+# 「아직 상대법이 없습니다」 안내 화면은 검색에 넣지 않는다 (SPEC 6-181). 상대법이 등록되면 이 화면 대신 상대법 화면으로 간다
+/matchup/missing
+  X-Robots-Tag: noindex

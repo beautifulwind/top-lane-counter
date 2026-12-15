@@ -1,5 +1,6 @@
 import { isNativeApp } from './native';
 import { SITE_ORIGIN } from './seo';
+import { AUTH_PARAMS } from './authParams';
 
 // 옛 주소 이전 안내 (SPEC 6-163, 6-156 후보 C 중 안내 띠만). 강제 이동은 없다 — 사용자가 [새 주소로 이동]을 눌러야 간다.
 // 옛 주소와 새 주소는 서로 다른 출처라 로그인·서비스 워커·푸시 구독이 따로다. 그래서 이동하면 로그인을 다시 해야 한다.
@@ -15,9 +16,7 @@ export function isOldDomain(hostname = window.location.hostname, native = isNati
   return !native && String(hostname).toLowerCase() === OLD_HOST;
 }
 
-// 로그인 돌아오기(콜백) 값은 새 주소로 가져가지 않는다 — 옛 주소에서 받은 코드·토큰이 다른 출처로 새면 안 된다
-const AUTH_PARAMS = new Set(['code', 'access_token', 'refresh_token', 'state', 'error', 'error_description', 'error_code', 'provider_token', 'provider_refresh_token', 'token_type', 'expires_in', 'expires_at', 'token_hash', 'type']);
-
+// 로그인 돌아오기(콜백) 값은 새 주소로 가져가지 않는다 — 옛 주소에서 받은 코드·토큰이 다른 출처로 새면 안 된다 (값 목록은 authParams.js)
 /** 새 주소의 같은 화면: 대표 주소 + pathname + search (인증 값은 빼고 utm 등은 유지, hash는 항상 버림) */
 export function newDomainUrl(pathname = window.location.pathname, search = window.location.search) {
   const q = new URLSearchParams(search);

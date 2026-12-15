@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
-    "moduleResolution":   
+    "module": "esnext",
+    "moduleResolution": "bundler"
   }
 }

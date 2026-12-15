@@ -1,10 +1,19 @@
 import { classifyError, useTrackOnce } from '../lib/analytics';
+import { prerenderedFor } from '../lib/prerendered';
+
 export function Loading() {
   return (
     <p className="status" role="status">
       불러오는 중…
     </p>
   );
+}
+
+/** 화면 전체가 첫 데이터를 기다릴 때: 원본 HTML에 본문이 있던 화면이면 그것을 그대로(6-181), 아니면 「불러오는 중…」 */
+export function PageLoading() {
+  const html = prerenderedFor(window.location.pathname);
+  if (html === null) return <Loading />;
+  return <div aria-busy="true" dangerouslySetInnerHTML={{ __html: html }} />; // 우리 서버(src/prerender)가 이스케이프해 만든 HTML
 }
 
 export function ErrorBox({ error, onRetry }) {

@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { Loading } from '../components/Status';
+import { PageLoading } from '../components/Status';
 import { safeImport } from './chunkRecovery';
 
 /**
@@ -11,7 +11,7 @@ export function lazyPage(load) {
   const Page = lazy(() => safeImport(load));
   return function LazyPage(props) {
     return (
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<PageLoading />}>
         <Page {...props} />
       </Suspense>
     );

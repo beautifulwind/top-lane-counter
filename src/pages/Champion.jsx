@@ -5,7 +5,7 @@ import { getChampionMapWith } from '../api/ddragon';
 import { COUNTER_PAGE_SIZE, getCountersFor, getCountersPage, pageCounters } from '../api/content';
 import { rankChampions, tokenize } from '../lib/championSearch';
 import { useAsync } from '../lib/useAsync';
-import { ErrorBox, Loading } from '../components/Status';
+import { ErrorBox, PageLoading } from '../components/Status';
 import { useAuth } from '../lib/auth';
 import NoteForm from '../components/NoteForm';
 import EnemyCard from '../components/EnemyCard';
@@ -133,7 +133,7 @@ export default function Champion() {
   };
 
   if (list.error) return <ErrorBox error={list.error} onRetry={reload} />;
-  if (!data) return <Loading />;
+  if (!data) return <PageLoading />;
   const target = data.champs[id];
   if (!target) return <NotFound />;
   const shown = view.items.filter((c) => data.champs[c.counter_champion]);
