@@ -1,13 +1,24 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { CHAMPION_PATH, MATCHUP_PATH } from './src/lib/mainPagePaths.js';
 import { makeSitemap } from './scripts/sitemap.mjs';
 
-// 빌드 때 public/sw.js의 __BUILD_ID__ 를 이번 빌드 번호로 바꾼다 → 배포마다 sw.js 내용이 달라져 브라우저가 새 버전을 알아챈다
-function swBuildId() {
+// 빌드 결과 파일들의 이름·내용으로 만든 번호 (6-180). sitemap.xml은 매일 바뀔 수 있고 화면과 상관없어 뺀다.
+export function contentBuildId(dir) {
+  const hash = createHash('sha256');
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+    .map((e) => relative(dir, join(e.parentPath, e.name)).replaceAll('\\', '/')).filter((f) => f !== 'sitemap.xml').sort();
+  for (const f of files) hash.update(`${f}\0`).update(readFileSync(join(dir, f))).update('\0');
+  return hash.digest('hex').slice(0, 12);
+}
+
+// 빌드 때 public/sw.js의 __BUILD_ID__ 를 이번 빌드 번호로 바꾼다 → 화면 파일이 바뀐 배포면 sw.js 내용이 달라져 브라우저가 새 버전을 알아챈다.
+// 6-180: 시각 대신 내용으로 정한다 — 하루 한 번 자동 배포처럼 코드가 그대로면 번호도 그대로라 「새 버전이 있습니다」가 뜨지 않는다.
+export function swBuildId() {
   let outDir = 'dist';
   return {
     name: 'sw-build-id',
@@ -17,7 +28,7 @@ function swBuildId() {
       const file = join(outDir, 'sw.js');
       const code = readFileSync(file, 'utf8');
       if (!code.includes('__BUILD_ID__')) throw new Error('sw.js에 __BUILD_ID__ 자리가 없습니다');
-      writeFileSync(file, code.replaceAll('__BUILD_ID__', Date.now().toString(36)));
+      writeFileSync(file, code.replaceAll('__BUILD_ID__', contentBuildId(outDir)));
     },
   };
 }
