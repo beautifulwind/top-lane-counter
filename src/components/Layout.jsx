@@ -18,6 +18,7 @@ import { isGuest, needsNickname, needsNicknameFor, useAuth } from '../lib/auth';
 import { nicknameNudgeTarget } from '../lib/nicknameNudge';
 import { noticeText, startFresh } from '../api/auth';
 import { usePageTitle } from '../lib/pageTitle';
+import { dropPrerendered } from '../lib/prerendered';
 import { SITE_NAME, SITE_TAGLINE } from '../lib/legal';
 import { onOpenPath, stripPushMark } from '../lib/sw';
 import { onPushOpen } from '../lib/nativePush';
@@ -49,6 +50,7 @@ export default function Layout() {
     clearGoTo();
     if (goTo !== pathname + search) navigate(goTo, { replace: true });
   }, [goTo, clearGoTo, navigate, pathname, search]);
+  useEffect(() => { dropPrerendered(pathname); }, [pathname]); // 6-181: 다른 화면으로 가면 원본 본문은 버린다
   usePageTitle(mainRef, pathname); // 탭 제목 = 본문 첫 h1 (SPEC 3장)
   // 로그인했는데 닉네임이 없으면: 읽기는 어디서나, 쓰기 화면·/me에 오면 닉네임 정하기로 (정하면 돌아온다).
   // 막 가입하고 돌아온 때도 한 번 보여 준다 ([나중에 정하기]로 건너뜀)

@@ -3245,3 +3245,15 @@ RLS 원칙:
 - **방식**: `.github/workflows/daily-deploy.yml`이 매일 한국 시간 04:17(UTC 19:17)에 Cloudflare Pages 배포 훅을 POST로 부른다. 수동 실행(`workflow_dispatch`) 가능. 훅 주소는 저장소 시크릿 `CLOUDFLARE_DEPLOY_HOOK_URL`에만 둔다(코드·문서에 적지 않는다).
 - **새 버전 안내**: `sw.js`의 빌드 번호를 시각 대신 빌드 결과의 내용(sitemap.xml 제외)으로 정한다(`contentBuildId`). 코드가 그대로인 자동 배포에서는 「새 버전이 있습니다」가 뜨지 않고 저장된 화면 파일도 그대로 쓴다.
 - **주의**: 공개 저장소는 60일 동안 활동이 없으면 GitHub이 스케줄을 끈다(Actions 화면에서 다시 켠다).
+
+### 6-181. 검색 노출 2차 — 원본 HTML에 페이지별 내용 (2026-12-15, Cloudflare Pages Functions, DB·go.html·version.json·앱 버전·sw.js 변경 없음)
+- **배경**: 모든 주소의 원본 HTML이 같아 구글이 `/champion/Darius`의 표준 URL을 `/champion/Elise`로 골랐다(Search Console, 2026-12-15).
+- **방식**: `functions/`(입구) → `src/prerender/handler.js`·`data.js`·`html.js`. 배포된 `index.html`을 받아 제목·설명·canonical(항상 새 주소, 쿼리 없음)·og·JSON-LD(홈 `WebSite`, 챔피언·상대법 `BreadcrumbList`)와 본문을 넣는다. 문구는 화면과 같은 `src/lib/seoText.js`. 방문자와 검색엔진을 구분하지 않는다.
+- **실행 주소**: `public/_routes.json`의 `/`와 `/champion/*`만. 로그인 콜백 값(`src/lib/authParams.js`)이 있으면 그대로 통과.
+- **응답**: 없는 챔피언이 든 주소·모르는 하위 주소 404, 상대법 없는 챔피언·미등록 상대법 200 + `X-Robots-Tag: noindex`(등록되면 캐시 만료 뒤 저절로 풀림), 작성·수정 화면 noindex, `/matchup/missing`은 `_headers`로 noindex. 요약본에 없는 챔피언은 Data Dragon에서 확인하고, 확인하지 못하면 404로 단정하지 않는다.
+- **장애**: DB 조회가 1.5초를 넘거나 실패하면 제목·canonical만 넣고 본문은 예전 HTML(30초 동안은 다시 묻지 않음). 함수 안에서 오류가 나면 예전 HTML 그대로.
+- **캐시**: 조회 결과만 엣지에 10분(`TTL_SECONDS`). HTML은 저장하지 않는다(배포 뒤 없어진 파일을 가리키지 않게). 운영자가 숨긴 글도 최대 10분 남을 수 있다.
+- **화면 이어받기**: `src/lib/prerendered.js`·`PageLoading` — 첫 데이터가 올 때까지 원본 본문을 보여 준다. 로그인 기록(localStorage `sb-…-auth-token`)이 있으면 원본 본문을 숨긴다(차단한 사람의 글). 처음 연 화면은 h1이 나올 때까지 원본 제목·설명을 바꾸지 않는다.
+- **회원 글**: 모두 이스케이프(`esc`·`jsonForScript`). 한 줄 결론은 본문에만, 설명·og에는 넣지 않는다.
+- **공유 이미지**: `public/og/share.png`(1200×630). 같은 이름·크기로 바꾸면 된다.
+- **환경 변수**: Pages의 `VITE_SUPABASE_URL`·`VITE_SUPABASE_PUBLISHABLE_KEY`(공개 읽기용)를 실행 때도 읽는다. 비밀 키는 쓰지 않는다.

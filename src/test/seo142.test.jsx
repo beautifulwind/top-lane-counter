@@ -85,14 +85,14 @@ test('robots.txt·sitemap.xml은 SPA 대체 규칙에 가려지지 않는다 —
   expect(files).not.toContain('_redirects');
 });
 
-test('대표 도메인은 src에서 seo.js 한 곳에서만 정한다', () => {
+test('대표 도메인은 src에서 seoText.js 한 곳에서만 정한다', () => {
   const found = [];
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).forEach((e) => {
     const p = `${dir}/${e.name}`;
     if (e.isDirectory()) { if (e.name !== 'test') walk(p); } else if (/\.(js|jsx)$/.test(e.name) && !/\.test\./.test(e.name) && readFileSync(p, 'utf8').includes('topsinbyeongja.com')) found.push(p);
   });
   walk('src');
-  expect(found).toEqual(['src/lib/seo.js']);
+  expect(found).toEqual(['src/lib/seoText.js']);
 });
 
 test('canonical: 도메인 + 경로, 쿼리·해시·끝의 / 는 없다', () => {

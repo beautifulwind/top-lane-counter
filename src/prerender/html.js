@@ -1,0 +1,167 @@
+// 원본 HTML 조각 (SPEC 6-181). 화면(React)과 같은 문구·같은 class를 쓴다. 회원이 쓴 글은 모두 esc를 거친다.
+import { SITE_NAME, SITE_SEO_NAME, SITE_TAGLINE } from '../lib/legal.js';
+import { matchupTitle } from '../lib/josa.js';
+import { DEFAULT_DESCRIPTION, SITE_ORIGIN, canonicalUrl, championSeo, matchupHeading, matchupSeo } from '../lib/seoText.js';
+import { iconUrl } from './data.js';
+
+export const SHARE_IMAGE = `${SITE_ORIGIN}/og/share.png`;
+export const NOT_FOUND_TITLE = '문서를 찾을 수 없습니다';
+const REQUIRED_LEVELS = new Set([1, 2, 3, 6]); // lib/docContent.js와 같다 (강조 모양만)
+
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ENTITIES[c]);
+/** <script> 안에 넣는 JSON: 태그를 닫거나 주석을 열 수 있는 글자를 \u 표기로 */
+export const jsonForScript = (v) => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
+const icon = (id, size) => `<img src="${esc(iconUrl(id))}" alt="" width="${size}" height="${size}">`;
+const withSite = (title) => `${title} - ${SITE_NAME}`;
+const one = (v) => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+/** h1 + 화면 쪽 usePageTitle이 읽는 값 (lib/seoText.js seoProps) */
+const h1 = (text, seo) => `<h1 class="doc-title"${seo ? ` data-page-title="${esc(seo.title)}" data-page-desc="${esc(seo.description)}"` : ''}>${esc(text)}</h1>`;
+
+const breadcrumb = (items) => ({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [['홈', '/'], ...items].map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: canonicalUrl(path) })),
+});
+
+// ---------------- 화면별: { title, description, path, jsonLd, body, noindex } — body가 null이면 본문은 원본 그대로 ----------------
+
+/** counts = [[챔피언 id, 상대법 수]] | null(못 받음), champs = Map */
+export function homePage(counts, champs) {
+  const rows = (counts ?? []).filter(([id]) => champs.has(id))
+    .sort((a, b) => b[1] - a[1] || champs.get(a[0]).name.localeCompare(champs.get(b[0]).name, 'ko'));
+  return {
+    title: SITE_SEO_NAME,
+    description: DEFAULT_DESCRIPTION,
+    path: '/',
+    jsonLd: { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, alternateName: SITE_SEO_NAME, url: canonicalUrl('/'), inLanguage: 'ko' },
+    body: rows.length === 0 ? null : '<div class="home-title-row"><h1 class="doc-title home-title"><a href="/builds" class="home-title-link">전체 빌드 둘러보기</a></h1></div>'
+      + '<section class="section"><div class="section-head"><h2 class="section-title">상대 챔피언</h2></div>'
+      + '<p class="lead home-champ-lead">라인에서 만난 상대를 고르면, 그 챔피언을 이기는 상대법과 공략을 볼 수 있습니다.</p>'
+      + `<ul class="champ-grid">${rows.map(([id]) => `<li><a href="/champion/${esc(id)}" class="champ-cell">${icon(id, 56).replace('<img', '<img loading="lazy"')}<span>${esc(champs.get(id).name)}</span></a></li>`).join('')}</ul></section>`,
+  };
+}
+
+/** list = { total, items } | null(못 받음) */
+export function championPage(champ, list, champs) {
+  const seo = championSeo(champ.name, list ? list.total : null);
+  const path = `/champion/${champ.id}`;
+  const items = (list?.items ?? []).filter((c) => champs.has(c.counter_champion));
+  const rows = items.map((c) => {
+    const top = c.rank <= 3;
+    return `<li class="counter-card${c.rank === 1 ? ' first' : ''}"><div class="counter-item"><a class="counter-row" href="${path}/counter/${esc(c.counter_champion)}">`
+      + `<span class="rank${top ? ' top' : ''}">${esc(c.rank)}</span>${icon(c.counter_champion, 48)}`
+      + `<span class="counter-text"><span class="counter-name"><strong>${esc(champs.get(c.counter_champion).name)}</strong>${c.top_influencer ? '<span class="inf-build-tag">장인 빌드</span>' : ''}</span>`
+      + `<span class="counter-summary">${esc(c.summary || '공략 문서가 아직 비어 있습니다.')}</span></span></a></div></li>`;
+  }).join('');
+  return {
+    title: withSite(seo.title),
+    description: seo.description,
+    path,
+    noindex: list?.total === 0,
+    jsonLd: breadcrumb([[`${champ.name} 상대법`, path]]),
+    body: list && `<article><nav class="crumbs"><a href="/">홈</a> › ${esc(champ.name)}</nav>`
+      + `<header class="enemy-card"><p class="enemy-label">상대 챔피언</p><div class="enemy-body">${icon(champ.id, 64).replace('<img', '<img class="enemy-portrait"')}`
+      + `<div class="enemy-text">${h1(`${champ.name} 상대법`, seo)}<p class="doc-sub">${esc(champ.title)}</p></div></div></header>`
+      + `<section class="section"><div class="section-head"><h2 class="section-title"><span class="num">1.</span> ${esc(champ.name)} 상대법</h2><span class="count-badge">${esc(list.total)}개</span></div>`
+      + (list.total === 0
+        ? '<div class="invite-card"><p class="invite-title">아직 비어 있습니다. 첫 기여자가 되어 주세요.</p></div>'
+        : `<ol class="counter-list cards">${rows}</ol>`)
+      + '</section></article>',
+  };
+}
+
+/** 화면과 같은 순서로 첫 빌드, ?build=가 있으면 그 빌드 (lib/buildContent.js compareBuilds: 추천 → 점수 → 최신) */
+export function pickBuild(builds, wanted) {
+  const up = (b) => b.up_count ?? 0;
+  const score = (b) => up(b) - (b.down_count ?? 0);
+  const sorted = [...(builds ?? [])].sort((a, b) => up(b) - up(a) || score(b) - score(a) || String(b.created_at).localeCompare(String(a.created_at)));
+  const index = Math.max(0, sorted.findIndex((b) => b.id === wanted));
+  return { build: sorted[index] ?? null, index };
+}
+
+/** row = 공개 상대법 | null(미등록) | undefined(못 받음) */
+export function matchupPage(target, mine, row, wanted = null) {
+  const path = `/champion/${target.id}/counter/${mine.id}`;
+  const heading = matchupHeading(mine.name, target.name);
+  const { build, index } = pickBuild(row?.builds, wanted);
+  const known = row === undefined || build !== null; // 못 받았으면 등록된 것으로 본다 (noindex를 붙이지 않는다)
+  const seo = known ? matchupSeo(mine.name, target.name) : null;
+  const top = `<article><nav class="crumbs"><a href="/">홈</a> › <a href="/champion/${esc(target.id)}">${esc(target.name)}</a> › ${esc(mine.name)}</nav>`;
+  const sub = `<p class="doc-sub">${esc(matchupTitle(mine.name, target.name))}</p>`;
+  let body = null;
+  if (row === null) body = `${top}${h1(heading)}${sub}<p class="empty">아직 등록되지 않은 상대법입니다. 지금 등록하면 바로 공개됩니다.</p></article>`;
+  else if (row) {
+    const side = (c, cls, role) => `<div class="vs-side ${cls}">${icon(c.id, 64)}<span class="vs-role">${role}</span><strong>${esc(c.name)}</strong></div>`;
+    body = `${top}<header class="vs-card">${side(mine, 'mine', '플레이할 챔피언')}<span class="vs" aria-hidden="true">VS</span>${side(target, 'enemy', '상대')}</header>`
+      + `<div class="title-row"><div>${h1(heading, seo)}${sub}</div></div>${build ? buildHtml(build, index, one(row.matchup_docs)) : '<p class="empty">공개된 빌드가 없습니다.</p>'}</article>`;
+  }
+  return {
+    title: withSite(seo ? seo.title : heading),
+    description: seo ? seo.description : DEFAULT_DESCRIPTION,
+    path,
+    noindex: row === null,
+    jsonLd: breadcrumb([[`${target.name} 상대법`, `/champion/${target.id}`], [heading, path]]),
+    body,
+  };
+}
+
+function buildHtml(build, index, doc) {
+  const label = build.name || `빌드 ${build.seq ?? index + 1}`;
+  const tag = one(build.author)?.influencer ? '<span class="inf-build-tag">장인 빌드</span> ' : '';
+  const summary = build.summary ?? doc?.summary;
+  const levels = Object.entries(build.level_notes ?? doc?.level_notes ?? {}).map(([lv, text]) => [Number(lv), text]).sort((a, b) => a[0] - b[0]);
+  const cautions = build.lane_cautions ?? doc?.lane_cautions;
+  const section = (num, title, html) => `<section class="section"><div class="section-head"><h2 class="section-title"><span class="num">${num}.</span> ${title}</h2></div>${html || '<p class="empty">아직 작성된 내용이 없습니다.</p>'}</section>`;
+  return `<h3 class="build-name">${tag}${esc(build.name || !tag ? label : '')}</h3>`
+    + (summary ? `<div class="summary-box"><p class="summary-label">한 줄 결론</p><p class="doc-summary">${esc(summary)}</p></div>` : '')
+    + section(2, '레벨별 딜교법', levels.length > 0 && `<dl class="level-list">${levels.map(([lv, text]) => `<div class="level${REQUIRED_LEVELS.has(lv) ? ' req' : ''}"><dt>${lv}레벨</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>`)
+    + section(3, '특이사항', cautions && `<div class="prose caution-box">${esc(cautions)}</div>`);
+}
+
+export const notFoundPage = () => ({
+  title: withSite(NOT_FOUND_TITLE),
+  description: DEFAULT_DESCRIPTION,
+  status: 404,
+  body: `<div class="status"><h1 class="doc-title">${NOT_FOUND_TITLE}</h1><p><a href="/">홈으로 돌아가기</a></p></div>`,
+});
+
+// ---------------- index.html에 넣기 ----------------
+
+// 로그인 기록이 있으면(Supabase 기본 저장 이름 sb-…-auth-token) 본문을 숨기고 예전처럼 「불러오는 중…」: 차단한 사람의 글이 잠깐 보이지 않게
+export const SESSION_SCRIPT = "try{for(var i=0;i<localStorage.length;i++)if(/^sb-.+-auth-token$/.test(localStorage.key(i))){document.documentElement.classList.add('has-session');break}}catch(e){}";
+const STYLE = '.has-session [data-prerender]{display:none}html:not(.has-session) #root>p{display:none}';
+
+const shell = (body) => '<div class="app" data-prerender><header class="topbar"><nav class="top-nav" aria-label="사이트"><span class="brand-wrap">'
+  + `<a href="/" class="brand">${SITE_NAME}</a><span class="tagline">${SITE_TAGLINE}</span></span></nav></header><main class="content">${body}</main></div>`;
+
+function swap(html, pattern, text) {
+  if (!pattern.test(html)) throw new Error(`index.html에 ${pattern}이 없습니다`);
+  return html.replace(pattern, () => text); // 함수로 넣어 글 안의 $& 같은 글자가 바뀌지 않게
+}
+
+export function fillHtml(html, page) {
+  const title = esc(page.title);
+  const description = esc(page.description);
+  const head = [];
+  if (page.path) {
+    const url = esc(canonicalUrl(page.path));
+    head.push(`<link rel="canonical" href="${url}" />`,
+      '<meta property="og:type" content="website" />', `<meta property="og:site_name" content="${SITE_NAME}" />`, '<meta property="og:locale" content="ko_KR" />',
+      `<meta property="og:title" content="${title}" />`, `<meta property="og:description" content="${description}" />`, `<meta property="og:url" content="${url}" />`,
+      `<meta property="og:image" content="${SHARE_IMAGE}" />`, '<meta property="og:image:width" content="1200" />', '<meta property="og:image:height" content="630" />',
+      '<meta name="twitter:card" content="summary_large_image" />');
+  }
+  if (page.jsonLd) head.push(`<script type="application/ld+json">${jsonForScript(page.jsonLd)}</script>`);
+  if (page.body) head.push(`<style>${STYLE}</style>`, `<script>${SESSION_SCRIPT}</script>`);
+  let out = swap(html, /<title>[^<]*<\/title>/, `<title>${title}</title>\n    ${head.join('\n    ')}`);
+  out = swap(out, /<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${description}" />`);
+  if (page.body) {
+    const root = /(<div id="root"><p[^>]*>[^<]*<\/p>)(<\/div>)/;
+    const found = out.match(root);
+    if (!found) throw new Error('index.html에 #root 자리가 없습니다');
+    out = out.replace(root, () => `${found[1]}${shell(page.body)}${found[2]}`);
+  }
+  return out;
+}

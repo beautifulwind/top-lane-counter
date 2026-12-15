@@ -1,7 +1,7 @@
 // sitemap.xml 내용 (SPEC 6-179): 홈 + 공개 상대법이 있는 챔피언 화면 + 공개 상대법 화면. 주소는 canonical과 같다(?build= 없음).
 // 빌드할 때(vite.config.js의 liveSitemap)와 `npm run sitemap`(public/sitemap.xml 갱신)이 같이 쓴다.
 // 비로그인도 읽는 공개 줄만 읽는다(anon 키 + RLS). 쓰기는 하지 않는다.
-import { canonicalUrl } from '../src/lib/seo.js';
+import { canonicalUrl } from '../src/lib/seoText.js';
 
 export const PAGE = 1000; // Supabase 한 번 응답 상한
 const ID = /^[A-Za-z0-9]+$/; // 챔피언 id (Data Dragon)

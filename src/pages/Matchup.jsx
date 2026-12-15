@@ -9,7 +9,7 @@ import { useAsync } from '../lib/useAsync';
 import { TrackBuildDirect, trackBuildOpen } from '../lib/analytics';
 import { canModerate, isBlocked, useAuth } from '../lib/auth';
 import { blockMenuItem } from '../lib/blocks';
-import { ErrorBox, Loading } from '../components/Status';
+import { ErrorBox, Loading, PageLoading } from '../components/Status';
 import BuildCard from '../components/BuildCard';
 import NoteForm from '../components/NoteForm';
 import MoreMenu from '../components/MoreMenu';
@@ -121,7 +121,7 @@ export default function Matchup() {
     return () => { alive = false; };
   }, [loadedBuilds, userId]);
 
-  if (loading) return <Loading />;
+  if (loading) return <PageLoading />;
   if (error) return <ErrorBox error={error} onRetry={retry} />;
   const target = data.champs[targetId];
   const counter = data.champs[counterId];
