@@ -13,7 +13,8 @@ export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ENTITIES[c]
 /** <script> 안에 넣는 JSON: 태그를 닫거나 주석을 열 수 있는 글자를 \u 표기로 */
 export const jsonForScript = (v) => JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-const icon = (id, size) => `<img src="${esc(iconUrl(id))}" alt="" width="${size}" height="${size}">`;
+// loading="lazy": CSS보다 먼저 받기 시작해 첫 화면을 늦추지 않게
+const icon = (id, size) => `<img loading="lazy" src="${esc(iconUrl(id))}" alt="" width="${size}" height="${size}">`;
 const withSite = (title) => `${title} - ${SITE_NAME}`;
 const one = (v) => (Array.isArray(v) ? v[0] ?? null : v ?? null);
 /** h1 + 화면 쪽 usePageTitle이 읽는 값 (lib/seoText.js seoProps) */
@@ -27,6 +28,7 @@ const breadcrumb = (items) => ({
 
 // ---------------- 화면별: { title, description, path, jsonLd, body, noindex } — body가 null이면 본문은 원본 그대로 ----------------
 
+// 홈 격자의 그림은 자리만 둔다 — 화면이 바로 이어서 다른 섹션부터 그리므로 미리 받으면 그만큼 늦어진다
 /** counts = [[챔피언 id, 상대법 수]] | null(못 받음), champs = Map */
 export function homePage(counts, champs) {
   const rows = (counts ?? []).filter(([id]) => champs.has(id))
@@ -39,7 +41,7 @@ export function homePage(counts, champs) {
     body: rows.length === 0 ? null : '<div class="home-title-row"><h1 class="doc-title home-title"><a href="/builds" class="home-title-link">전체 빌드 둘러보기</a></h1></div>'
       + '<section class="section"><div class="section-head"><h2 class="section-title">상대 챔피언</h2></div>'
       + '<p class="lead home-champ-lead">라인에서 만난 상대를 고르면, 그 챔피언을 이기는 상대법과 공략을 볼 수 있습니다.</p>'
-      + `<ul class="champ-grid">${rows.map(([id]) => `<li><a href="/champion/${esc(id)}" class="champ-cell">${icon(id, 56).replace('<img', '<img loading="lazy"')}<span>${esc(champs.get(id).name)}</span></a></li>`).join('')}</ul></section>`,
+      + `<ul class="champ-grid">${rows.map(([id]) => `<li><a href="/champion/${esc(id)}" class="champ-cell"><i class="pre-icon"></i><span>${esc(champs.get(id).name)}</span></a></li>`).join('')}</ul></section>`,
   };
 }
 
@@ -131,10 +133,11 @@ export const notFoundPage = () => ({
 
 // 로그인 기록이 있으면(Supabase 기본 저장 이름 sb-…-auth-token) 본문을 숨기고 예전처럼 「불러오는 중…」: 차단한 사람의 글이 잠깐 보이지 않게
 export const SESSION_SCRIPT = "try{for(var i=0;i<localStorage.length;i++)if(/^sb-.+-auth-token$/.test(localStorage.key(i))){document.documentElement.classList.add('has-session');break}}catch(e){}";
-const STYLE = '.has-session [data-prerender]{display:none}html:not(.has-session) #root>p{display:none}';
+const STYLE = '.has-session [data-prerender]{display:none}html:not(.has-session) #root>p{display:none}.pre-icon{display:block;width:56px;height:56px;border-radius:12px;background:var(--placeholder)}';
 
-const shell = (body) => '<div class="app" data-prerender><header class="topbar"><nav class="top-nav" aria-label="사이트"><span class="brand-wrap">'
-  + `<a href="/" class="brand">${SITE_NAME}</a><span class="tagline">${SITE_TAGLINE}</span></span></nav></header><main class="content">${body}</main></div>`;
+// 뒤로 가기·로고는 자리만 (화면이 그릴 때 사이트 이름이 옆으로 밀리지 않게)
+const shell = (body, home) => `<div class="app" data-prerender><header class="topbar"><nav class="top-nav" aria-label="사이트">${home ? '' : '<span class="back-btn" aria-hidden="true"></span>'}<span class="brand-wrap">`
+  + `<a href="/" class="brand"><span class="brand-logo"></span>${SITE_NAME}</a><span class="tagline">${SITE_TAGLINE}</span></span></nav></header><main class="content">${body}</main></div>`;
 
 function swap(html, pattern, text) {
   if (!pattern.test(html)) throw new Error(`index.html에 ${pattern}이 없습니다`);
@@ -161,7 +164,7 @@ export function fillHtml(html, page) {
     const root = /(<div id="root"><p[^>]*>[^<]*<\/p>)(<\/div>)/;
     const found = out.match(root);
     if (!found) throw new Error('index.html에 #root 자리가 없습니다');
-    out = out.replace(root, () => `${found[1]}${shell(page.body)}${found[2]}`);
+    out = out.replace(root, () => `${found[1]}${shell(page.body, page.path === '/')}${found[2]}`);
   }
   return out;
 }
