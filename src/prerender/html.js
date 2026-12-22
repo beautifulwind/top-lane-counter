@@ -1,7 +1,7 @@
 // 원본 HTML 조각 (SPEC 6-181). 화면(React)과 같은 문구·같은 class를 쓴다. 회원이 쓴 글은 모두 esc를 거친다.
 import { SITE_NAME, SITE_SEO_NAME, SITE_TAGLINE } from '../lib/legal.js';
 import { matchupTitle } from '../lib/josa.js';
-import { DEFAULT_DESCRIPTION, SITE_ORIGIN, canonicalUrl, championSeo, matchupHeading, matchupSeo } from '../lib/seoText.js';
+import { DEFAULT_DESCRIPTION, SITE_ORIGIN, canonicalUrl, championSeo, matchupHeading, matchupSeo, championAliasLine, matchupAliasLine } from '../lib/seoText.js';
 import { iconUrl } from './data.js';
 
 export const SHARE_IMAGE = `${SITE_ORIGIN}/og/share.png`;
@@ -18,6 +18,7 @@ const icon = (id, size) => `<img loading="lazy" src="${esc(iconUrl(id))}" alt=""
 const withSite = (title) => `${title} - ${SITE_NAME}`;
 const one = (v) => (Array.isArray(v) ? v[0] ?? null : v ?? null);
 /** h1 + 화면 쪽 usePageTitle이 읽는 값 (lib/seoText.js seoProps) */
+const aliasP = (line) => (line ? `<p class="doc-sub champ-alias">${esc(line)}</p>` : '');
 const h1 = (text, seo) => `<h1 class="doc-title"${seo ? ` data-page-title="${esc(seo.title)}" data-page-desc="${esc(seo.description)}"` : ''}>${esc(text)}</h1>`;
 
 const breadcrumb = (items) => ({
@@ -65,7 +66,7 @@ export function championPage(champ, list, champs) {
     jsonLd: breadcrumb([[`${champ.name} 상대법`, path]]),
     body: list && `<article><nav class="crumbs"><a href="/">홈</a> › ${esc(champ.name)}</nav>`
       + `<header class="enemy-card"><p class="enemy-label">상대 챔피언</p><div class="enemy-body">${icon(champ.id, 64).replace('<img', '<img class="enemy-portrait"')}`
-      + `<div class="enemy-text">${h1(`${champ.name} 상대법`, seo)}<p class="doc-sub">${esc(champ.title)}</p></div></div></header>`
+      + `<div class="enemy-text">${h1(`${champ.name} 상대법`, seo)}<p class="doc-sub">${esc(champ.title)}</p>${aliasP(championAliasLine(champ))}</div></div></header>`
       + `<section class="section"><div class="section-head"><h2 class="section-title"><span class="num">1.</span> ${esc(champ.name)} 상대법</h2><span class="count-badge">${esc(list.total)}개</span></div>`
       + (list.total === 0
         ? '<div class="invite-card"><p class="invite-title">아직 비어 있습니다. 첫 기여자가 되어 주세요.</p></div>'
@@ -91,7 +92,7 @@ export function matchupPage(target, mine, row, wanted = null) {
   const known = row === undefined || build !== null; // 못 받았으면 등록된 것으로 본다 (noindex를 붙이지 않는다)
   const seo = known ? matchupSeo(mine.name, target.name) : null;
   const top = `<article><nav class="crumbs"><a href="/">홈</a> › <a href="/champion/${esc(target.id)}">${esc(target.name)}</a> › ${esc(mine.name)}</nav>`;
-  const sub = `<p class="doc-sub">${esc(matchupTitle(mine.name, target.name))}</p>`;
+  const sub = `<p class="doc-sub">${esc(matchupTitle(mine.name, target.name))}</p>${aliasP(matchupAliasLine(mine, target))}`;
   let body = null;
   if (row === null) body = `${top}${h1(heading)}${sub}<p class="empty">아직 등록되지 않은 상대법입니다. 지금 등록하면 바로 공개됩니다.</p></article>`;
   else if (row) {

@@ -13,3 +13,14 @@ export const CHAMP_ALIASES = {
   Graves: ['그브'],
   Volibear: ['볼베'],
 };
+
+// 본문 노출용 줄임말 (SPEC 6-183). 위 검색용 CHAMP_ALIASES와 따로 둔다 — 검색 동작은 그대로.
+// 챔피언마다 가장 흔한 것 1개만. 없는 챔피언은 적지 않는다(억지로 만들지 않는다). 제목·설명·og에는 쓰지 않고 본문에만 쓴다.
+export const BODY_ALIASES = {
+  Gangplank: '갱플', Mordekaiser: '모데', Vladimir: '블라디', Leblanc: '르블',
+  MasterYi: '마이', MissFortune: '미포', TwistedFate: '트페', Blitzcrank: '블크', AurelionSol: '아우솔',
+  Graves: '그브', Volibear: '볼베', Heimerdinger: '하딩', Fiddlesticks: '피들',
+  Malphite: '말파', Malzahar: '말자', Cassiopeia: '카시', JarvanIV: '자르반', DrMundo: '문도',
+  KogMaw: '코그', Nautilus: '노틸', Kassadin: '카사', Lissandra: '리산', Aphelios: '아펠',
+  XinZhao: '신짜오', LeeSin: '리신', Tristana: '트타나', TahmKench: '탐켄', Chogath: '초가',
+};

@@ -1,7 +1,8 @@
 // 검색 노출 (SPEC 6-142): 대표 주소(canonical)와 화면별 제목·설명. React를 쓰지 않아 화면(seo.js)·사이트맵·원본 HTML(src/prerender)이 같이 쓴다.
 // 대표 도메인은 여기 한 곳에서만 정한다.
 // (public/robots.txt·sitemap.xml은 정적 파일이라 같은 값을 적어 두고, seo.test.js가 이 값과 같은지 검사한다.)
-import { josa } from './josa.js'; // 확장자를 적는다 — scripts/sitemap.mjs가 node에서 바로 가져온다
+import { josa, josaOf } from './josa.js';
+import { BODY_ALIASES } from './champAliases.js'; // 확장자를 적는다 — scripts/sitemap.mjs가 node에서 바로 가져온다
 
 export const SITE_ORIGIN = 'https://topsinbyeongja.com';
 /** index.html의 기본 설명과 같은 문구 (홈·그 밖의 화면) */
@@ -39,3 +40,19 @@ export const matchupSeo = (mine, target) => ({
 export const BUILDS_SEO = { title: '롤 탑 상대별 빌드 모음', description: '상대 챔피언에 맞춘 룬과 템트리를 모았습니다. 추천순과 최신순으로 볼 수 있습니다.' };
 export const INFLUENCERS_SEO = { title: '롤 탑 장인 빌드·공략', description: '인증된 탑 장인이 올린 상대별 빌드와 라인전 공략을 모았습니다.' };
 export const BOARD_SEO = { title: '롤 탑 커뮤니티', description: '탑 라이너가 공략과 경험을 나누는 커뮤니티입니다.' };
+
+// 본문 줄임말 문장 (SPEC 6-183). 화면(React)과 원본 HTML(src/prerender)이 같이 쓴다. 제목·설명·og에는 쓰지 않는다.
+/** 챔피언 화면 부제 아래 한 줄. 줄임말이 없는 챔피언은 '' (아무것도 넣지 않는다) */
+export function championAliasLine(champ) {
+  const alias = BODY_ALIASES[champ?.id];
+  if (!alias) return '';
+  return `${alias}${josaOf(alias, '이/가') === '이' ? '이' : ''}라고도 부르는 ${champ.name} 상대법을 정리했습니다.`;
+}
+
+/** 상대법 화면 한 줄: "갱플 vs 모데 상대법을 정리했습니다." 한쪽만 줄임말이 있으면 있는 쪽만 바꾼다. 둘 다 없으면 '' */
+export function matchupAliasLine(mine, target) {
+  const a = BODY_ALIASES[mine?.id];
+  const b = BODY_ALIASES[target?.id];
+  if (!a && !b) return '';
+  return `${a ?? mine.name} vs ${b ?? target.name} 상대법을 정리했습니다.`;
+}

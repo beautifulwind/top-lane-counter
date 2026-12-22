@@ -21,6 +21,7 @@ import { AlertIcon, LayersIcon, ThumbIcon, TrendingUpIcon } from '../components/
 import NotFound from './NotFound';
 import { matchupTitle } from '../lib/josa';
 import { matchupHeading, matchupSeo, seoProps } from '../lib/seo';
+import { matchupAliasLine } from '../lib/seoText';
 import { patchMinor } from '../lib/buildContent';
 import { buildTitleText } from '../lib/wikiBuild';
 import BuildTitle from '../components/BuildTitle';
@@ -127,6 +128,7 @@ export default function Matchup() {
   const counter = data.champs[counterId];
   if (!target || !counter) return <NotFound />;
   const title = matchupTitle(counter.name, target.name);
+  const aliasLine = matchupAliasLine(counter, target); // 6-183: 줄임말 본문 한 줄 (없으면 '')
   const heading = matchupHeading(counter.name, target.name); // 6-179: 화면 제목은 「세트 vs 피오라 상대법」, 예전 제목(title)은 부제
   const path = `/champion/${targetId}/counter/${counterId}`;
 
@@ -142,6 +144,7 @@ export default function Matchup() {
         {crumbs}
         <h1 className="doc-title">{heading}</h1>
         <p className="doc-sub">{title}</p>
+        {aliasLine && <p className="doc-sub champ-alias">{aliasLine}</p>}
         <p className="empty">아직 등록되지 않은 상대법입니다. 지금 등록하면 바로 공개됩니다.</p>
         <div className="actions">
           <Link to={`/matchup/new?target=${targetId}&mine=${counterId}`} className="btn" data-write>+ 상대법 등록</Link>
@@ -212,6 +215,7 @@ export default function Matchup() {
         <div>
           <h1 className="doc-title" {...(data.builds.length > 0 ? seoProps(matchupSeo(counter.name, target.name)) : {})}>{heading}</h1>
           <p className="doc-sub">{title}</p>
+          {aliasLine && <p className="doc-sub champ-alias">{aliasLine}</p>}
         </div>
         <MoreMenu items={matchupMenu} label="상대법 더보기" />
       </div>

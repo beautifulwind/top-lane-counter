@@ -17,6 +17,7 @@ import { ChevronIcon, SparklesIcon } from '../components/Icons';
 import NotFound from './NotFound';
 import { josa, matchupTitle } from '../lib/josa';
 import { championSeo, seoProps } from '../lib/seo';
+import { championAliasLine } from '../lib/seoText';
 import { safeImport } from '../lib/chunkRecovery';
 
 const QUERY_MAX = 40;
@@ -148,6 +149,7 @@ export default function Champion() {
       <EnemyCard champ={target}>
         <h1 className="doc-title" {...seoProps(championSeo(target.name, data.q === '' ? view.total : null))}>{target.name} 상대법</h1>
         <p className="doc-sub">{target.title}</p>
+        {championAliasLine(target) && <p className="doc-sub champ-alias">{championAliasLine(target)}</p>}
       </EnemyCard>
 
       {done && <p className="notice" role="status">{done}</p>}

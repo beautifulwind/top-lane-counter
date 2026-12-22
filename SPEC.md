@@ -3257,3 +3257,11 @@ RLS 원칙:
 - **회원 글**: 모두 이스케이프(`esc`·`jsonForScript`). 한 줄 결론은 본문에만, 설명·og에는 넣지 않는다.
 - **공유 이미지**: `public/og/share.png`(1200×630). 같은 이름·크기로 바꾸면 된다.
 - **환경 변수**: Pages의 `VITE_SUPABASE_URL`·`VITE_SUPABASE_PUBLISHABLE_KEY`(공개 읽기용)를 실행 때도 읽는다. 비밀 키는 쓰지 않는다.
+
+### 6-183. 챔피언 줄임말 본문 한 줄 (2026-12-22, 화면·Cloudflare Functions만, DB·go.html·version.json·앱 버전·sw.js 변경 없음)
+- **목적**: 「갱플 모데 상대법」처럼 줄임말로 찾는 사람이 사이트 글자와 만나게. 제목·설명·og에는 넣지 않고 **본문에만** 넣는다.
+- **데이터**: `src/lib/champAliases.js`의 `BODY_ALIASES`(챔피언 id → 줄임말 1개, 28명). 검색용 `CHAMP_ALIASES`와 홈 검색 동작은 그대로. 없는 챔피언은 적지 않는다(억지로 만들지 않는다).
+- **문장**(`lib/seoText.js`, 화면과 원본 HTML이 같은 함수): 챔피언 = 「갱플이라고도 부르는 갱플랭크 상대법을 정리했습니다.」(받침 없으면 「미포라고도」). 상대법 = 「갱플 vs 모데 상대법을 정리했습니다.」 — 한쪽만 있으면 있는 쪽만 줄임말, 없는 쪽은 정식 이름. 둘 다 없으면 아무것도 넣지 않는다.
+- **자리**: 챔피언 h1 아래 부제 다음, 상대법 부제(`doc-sub`) 다음 (`p.doc-sub.champ-alias`). `Champion.jsx`·`Matchup.jsx`(등록 안 된 상대법 포함)·`prerender/html.js`.
+- **바뀌지 않는 것**: title·description·og·canonical·noindex·sitemap.
+- 시험: `champAlias183.test.jsx`.
