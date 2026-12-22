@@ -65,7 +65,7 @@ export default function WikiBuildForm({
       // 6-153: 등록은 로그인한 사람만 (DB도 막는다). 쓴 내용을 남기고 로그인으로 — 돌아오면 이 화면이 채워 둔다
       saveDraft(gaForm, draftScope, { value, difficulty: withDifficulty ? difficulty : null });
       trackEvent('write_login_prompt', { form: gaForm });
-      navigate('/login', { state: { from: `${location.pathname}${location.search}`, draft: true } });
+      navigate('/login', { state: { steps: 1, from: `${location.pathname}${location.search}`, draft: true } });
       return;
     }
     setBusy(true);

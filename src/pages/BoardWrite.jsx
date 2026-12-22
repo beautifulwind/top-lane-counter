@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BODY_MAX, TITLE_MAX, beginEdit, createNotice, createPost, editPost, getPost } from '../api/board';
 import { fmtTime } from '../lib/editWindow';
 import { isGuest, useAuth } from '../lib/auth';
@@ -12,6 +12,8 @@ import GuestHint from '../components/GuestHint';
 import { MediaGallery, MediaPicker, mediaToItems, sameMedia, useMediaRules } from '../components/Media';
 import { PencilIcon } from '../components/Icons';
 import { offerPushNudge } from '../lib/pushNudge';
+import { BackLink } from '../components/BackButton';
+import { leaveTo } from '../lib/historyNav';
 
 /**
  * 글쓰기 (/board/new) · 고치기 (/board/:id/edit). 로그인 + 닉네임 필요 (닉네임은 Layout이 먼저 보낸다)
@@ -47,7 +49,7 @@ function WriteOrEdit() {
       <article>
         <h1 className="doc-title">글 고치기</h1>
         <p className="empty">{data.closed ?? '고칠 수 있는 내 글이 아닙니다.'}</p>
-        <p><Link to={data.closed ? `/board/${id}` : '/board'}>← {data.closed ? '글로 돌아가기' : '탑신병자 커뮤니티'}</Link></p>
+        <p><BackLink fallback={data.closed ? `/board/${id}` : '/board'}>← {data.closed ? '글로 돌아가기' : '탑신병자 커뮤니티'}</BackLink></p>
       </article>
     );
   }
@@ -56,6 +58,7 @@ function WriteOrEdit() {
 
 function PostForm({ post = null, deadline = null }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const auth = useAuth();
   const guest = isGuest(auth);
   const rules = useMediaRules();
@@ -83,13 +86,14 @@ function PostForm({ post = null, deadline = null }) {
       const paths = await finishMedia(media, auth.user.id);
       if (post) {
         await editPost(post.id, title, body, sameMedia(media, post.media) ? null : paths);
-        navigate(`/board/${post.id}`, { replace: true, state: { done: '글을 고쳤습니다.' } });
+        // 고치기 화면이 기록에 남지 않게: 바로 아래가 그 글이면 뒤로 가서 안내만, 아니면 이 기록을 글로 바꾼다 (lib/historyNav.js)
+        leaveTo(navigate, location, `/board/${post.id}`, { done: '글을 고쳤습니다.' });
       } else {
         const newId = notice ? await createNotice(title, body, paths, notify) : await createPost(title, body, paths);
         const done = !notice ? '글을 올렸습니다.'
           : notify ? '공지를 올렸습니다. 가입자에게 알림을 차례로 보냅니다.' : '공지를 올렸습니다. 알림은 보내지 않았습니다.';
         if (!notice) offerPushNudge('post'); // 6-151: 글을 올린 직후
-        navigate(`/board/${newId}`, { replace: true, state: { done } });
+        leaveTo(navigate, location, `/board/${newId}`, { done }); // 새 글: 글쓰기 기록을 새 글로 바꾼다 (목록 기록은 그대로 아래에)
       }
     } catch (err) {
       setError(err.message);
@@ -99,7 +103,7 @@ function PostForm({ post = null, deadline = null }) {
 
   return (
     <article>
-      <nav className="crumbs"><Link to={post ? `/board/${post.id}` : '/board'}>← {post ? '글로 돌아가기' : '탑신병자 커뮤니티'}</Link></nav>
+      <nav className="crumbs"><BackLink fallback={post ? `/board/${post.id}` : '/board'}>← {post ? '글로 돌아가기' : '탑신병자 커뮤니티'}</BackLink></nav>
       <h1 className="doc-title page-title"><PencilIcon size={24} className="title-icon" /> {post ? '글 고치기' : '글쓰기'}</h1>
       <p className="lead">
         승인 없이 바로 올라갑니다. 욕설·혐오·비하·신상 공개·도배는 운영진이 숨길 수 있습니다. 자세한 건 <Link to="/terms">이용약관</Link>을 봐 주세요.
@@ -153,7 +157,7 @@ function PostForm({ post = null, deadline = null }) {
           <button type="submit" className="btn btn-primary" data-write disabled={!ready || busy}>
             {busy ? (post ? '저장하는 중…' : '올리는 중…') : post ? '고친 내용 저장' : notice ? '공지 올리기' : '글 올리기'}
           </button>
-          <Link to={post ? `/board/${post.id}` : '/board'} className="btn">취소</Link>
+          <BackLink fallback={post ? `/board/${post.id}` : '/board'} className="btn">취소</BackLink>
         </div>
       </form>
     </article>

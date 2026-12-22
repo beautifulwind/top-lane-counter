@@ -108,11 +108,11 @@ export default function CommentThread({
         <GuestHint what="댓글을 달" />
       ) : auth.status === 'signedIn' ? (
         <p className="hint">
-          <Link to="/welcome" state={{ from: returnPath }}>닉네임을 정하면</Link> 댓글을 달 수 있습니다.
+          <Link to="/welcome" state={{ steps: 1, from: returnPath }}>닉네임을 정하면</Link> 댓글을 달 수 있습니다.
         </p>
       ) : (
         <p className="hint">
-          <Link to="/login" state={{ from: returnPath }}>로그인</Link>하면 댓글을 달 수 있습니다.
+          <Link to="/login" state={{ steps: 1, from: returnPath }}>로그인</Link>하면 댓글을 달 수 있습니다.
         </p>
       ))}
     </section>
@@ -241,7 +241,7 @@ function Comment({
               canHide && !mine && ops.staffRemove && { label: '운영진 삭제', op: true, danger: true, onSelect: () => setMode('staffDelete') },
               // 061: 남의 댓글·답글 [이 사용자 차단] — 로그인 전이면 로그인으로
               blockMenuItem(auth, c.author_id, c.author, {
-                onLogin: () => navigate('/login', { state: { from: `${location.pathname}${location.search}` } }),
+                onLogin: () => navigate('/login', { state: { steps: 1, from: `${location.pathname}${location.search}` } }),
                 onDone,
               }),
             ]}

@@ -1,4 +1,5 @@
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { leaveTo } from '../lib/historyNav';
 import { getChampionMap } from '../api/ddragon';
 import { getMatchup } from '../api/content';
 import { createBuild, getBuildGame, getBuilds, getMyBuild, saveDifficultyAfterCreate } from '../api/builds';
@@ -33,6 +34,7 @@ function BuildNewForm() {
   const fromId = Number(search.get('from')) || null;
   const auth = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const userId = auth.user?.id ?? null; // 6-153: 스위치가 켜지면 로그인 전에도 이 화면이 열린다
   const { data, error, loading, retry } = useAsync(async () => {
     const [champs, matchup, game] = await Promise.all([getChampionMap(), getMatchup(targetId, counterId), getBuildGame()]);
@@ -82,7 +84,7 @@ function BuildNewForm() {
           const id = await createBuild(data.matchup.counter.id, v, data.game.latest);
           // 등록은 끝났다. 별점 저장만 실패하면 등록을 실패로 보이게 하지 않고 안내만 한다 (6-104)
           const saved = await saveDifficultyAfterCreate(id, difficulty);
-          navigate(`${path}?build=${id}`, { state: { done: saved ? '새 빌드를 등록했습니다.' : DIFFICULTY_SAVE_FAILED } });
+          leaveTo(navigate, location, `${path}?build=${id}`, { done: saved ? '새 빌드를 등록했습니다.' : DIFFICULTY_SAVE_FAILED });
         }}
       />
     </article>

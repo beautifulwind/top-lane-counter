@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { leaveTo } from '../lib/historyNav';
 import { getChampionMap } from '../api/ddragon';
 import { getMatchup } from '../api/content';
 import { BUILD_CONFLICT, editBuild, getBuildCautionUps, getBuildGame, getBuilds, setBuildDifficulty } from '../api/builds';
@@ -33,6 +34,7 @@ function BuildEditForm() {
   const id = Number(buildId);
   const auth = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [reloaded, setReloaded] = useState(false);
   const { data, error, loading, retry } = useAsync(async () => {
     const [champs, matchup, game, cautionUps] = await Promise.all([
@@ -115,12 +117,12 @@ function BuildEditForm() {
               // 내용이 바뀌었을 때만 수정 함수 → 별점이 바뀌었으면 그다음 별점 저장 (별점만 바뀌면 수정 함수는 부르지 않는다)
               if (contentChanged) await editBuild(build, v, data.game.latest);
               if (!difficultyChanged) {
-                navigate(backTo, { state: { done: '빌드를 수정했습니다.' } });
+                leaveTo(navigate, location, backTo, { done: '빌드를 수정했습니다.' });
                 return;
               }
               if (!contentChanged) {
                 await setBuildDifficulty(build.id, difficulty); // 실패하면 아무것도 바뀌지 않았으므로 오류를 그대로 보여 준다
-                navigate(backTo, { state: { done: '난이도를 저장했습니다.' } });
+                leaveTo(navigate, location, backTo, { done: '난이도를 저장했습니다.' });
                 return;
               }
               let saved = true;
@@ -129,7 +131,7 @@ function BuildEditForm() {
               } catch {
                 saved = false; // 내용 수정은 이미 끝났다 — 수정을 실패로 보이게 하지 않고 안내만 한다
               }
-              navigate(backTo, { state: { done: saved ? '빌드를 수정했습니다.' : DIFFICULTY_EDIT_SAVE_FAILED } });
+              leaveTo(navigate, location, backTo, { done: saved ? '빌드를 수정했습니다.' : DIFFICULTY_EDIT_SAVE_FAILED });
             }}
             errorExtra={(err) => err.code === BUILD_CONFLICT && (
               <div className="row-actions">

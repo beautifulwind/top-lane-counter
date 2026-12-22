@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { WITHDRAWN_USER } from '../lib/nickname';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { BOARD_SEO, seoProps } from '../lib/seo';
 import { PAGE_SIZE, getBoardPage } from '../api/board';
 import { useAuth } from '../lib/auth';
+import { useArrivalNotice } from '../lib/historyNav';
 import { useAsync } from '../lib/useAsync';
 import { fmtDateTime } from '../lib/format';
 import { ErrorBox, Loading } from '../components/Status';
@@ -12,6 +13,7 @@ import { ChevronIcon, ImageIcon, MessageIcon, PencilIcon, SearchIcon, ThumbIcon 
 
 /**
  * 자유게시판 목록 (/board): 최신순 20개씩, 제목·본문 검색. 검색어·쪽은 주소(?q=&page=)에 남는다.
+ * 쪽·검색을 바꿔도 기록은 쌓지 않는다(replace).
  * 읽기는 누구나, 글쓰기는 로그인 + 닉네임 (승인 없이 바로 올라감, SPEC 6-5)
  * 051: 공지는 [공지] 표시. 1쪽(검색 없음)에는 최근 공지 3개를 목록 위에 따로 고정한다(6-97: 아래 목록에서는 뺀다).
  */
@@ -20,7 +22,7 @@ export default function Board() {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1);
-  const done = useLocation().state?.done;
+  const [done, setDone] = useArrivalNotice(); // 글을 지운 뒤 안내 등 — 한 번만 (기록의 state에서 지운다)
   const { data, error, loading, retry } = useAsync(() => getBoardPage(q, page), [q, page]);
   const [draft, setDraft] = useState(q);
   const [lastQ, setLastQ] = useState(q);
@@ -34,7 +36,8 @@ export default function Board() {
     const next = {};
     if (nextQ) next.q = nextQ;
     if (nextPage > 1) next.page = String(nextPage);
-    setParams(next);
+    setParams(next, { replace: true }); // 리뷰 반영: 쪽·검색은 기록을 쌓지 않는다 (뒤로가기 한 번에 게시판을 벗어난다)
+    setDone(null);
   };
   const search = (e) => {
     e.preventDefault();
@@ -53,7 +56,7 @@ export default function Board() {
         {auth.status === 'signedIn' ? (
           <Link to="/board/new" className="btn btn-primary" data-write data-ga-click="cta_click" data-ga-cta="board_write"><PencilIcon size={16} /> 글쓰기</Link>
         ) : (
-          <Link to="/login" state={{ from: '/board/new' }} className="btn">로그인하고 글쓰기</Link>
+          <Link to="/login" state={{ steps: 1, from: '/board/new' }} className="btn">로그인하고 글쓰기</Link>
         )}
       </div>
       {done && <p className="notice" role="status">{done}</p>}

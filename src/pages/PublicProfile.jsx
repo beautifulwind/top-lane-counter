@@ -138,7 +138,7 @@ function Profile({ data, me, signedIn, notice, onDone }) {
           <div className="inf-hero-actions">
             <ProfileMenu
               auth={auth} profile={profile} onMode={setPhotoMode}
-              onLogin={() => navigate('/login', { state: { from: location.pathname } })} onDone={onDone}
+              onLogin={() => navigate('/login', { state: { steps: 1, from: location.pathname } })} onDone={onDone}
             />
           </div>
         </div>

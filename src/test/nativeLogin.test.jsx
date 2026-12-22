@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 
 // 앱(Capacitor)에서 구글·카카오 로그인 (SPEC 6-57): 시스템 브라우저 → com.topsinbyeongja.app://auth-callback → code 교환
 const cap = vi.hoisted(() => {
@@ -25,6 +25,7 @@ const { fakeFetch } = await import('./fakeDdragon');
 const { clickMenu } = await import('./menu');
 const { signIn, startNativeLogin } = await import('../api/auth');
 const { NATIVE_REDIRECT, claimCode, listenAuthCallbacks, parseAuthCallback, resetNativeAuthForTest } = await import('../lib/nativeAuth');
+const { resetHistoryTrackForTest } = await import('../lib/historyNav');
 
 const CALLBACK = `${NATIVE_REDIRECT}?code=code-1`;
 let exchange;
@@ -39,6 +40,7 @@ beforeEach(() => {
   cap.browser.open.mockClear();
   cap.browser.close.mockClear();
   resetNativeAuthForTest();
+  resetHistoryTrackForTest();
   localStorage.removeItem('auth:pending');
   const auth = db().auth;
   vi.spyOn(auth, 'signInWithOAuth').mockImplementation(async (args) => {
@@ -63,8 +65,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname}</output>; }
+let nav = null;
+function Where() { const l = useLocation(); nav = useNavigate(); return <output data-testid="where">{l.pathname}</output>; }
 const start = (path) => render(<MemoryRouter initialEntries={[path]}><AppRoutes /><Where /></MemoryRouter>);
+/** 하드웨어·브라우저 뒤로가기 한 번 (history.back과 같은 한 걸음) */
+const back = async () => { await act(async () => { nav(-1); }); };
 const where = () => screen.getByTestId('where').textContent;
 const openUrl = async (url) => { await act(async () => { cap.fire('appUrlOpen', { url }); await new Promise((r) => setTimeout(r, 0)); }); };
 
@@ -117,9 +122,11 @@ describe('웹 / 앱 분기', () => {
 });
 
 describe('앱 로그인 화면', () => {
-  test('구글: 시스템 브라우저로 열고 → 돌아온 code를 한 번만 교환 → 닉네임 정하기 → 원래 페이지', async () => {
+  test('구글: 시스템 브라우저로 열고 → 돌아온 code를 한 번만 교환 → 닉네임 정하기 → 원래 페이지 (뒤로가기에 같은 화면·로그인 화면이 남지 않는다)', async () => {
     startNativeLogin();
-    start('/champion/Darius');
+    start('/');
+    await act(async () => { nav('/champion/Darius'); });
+    await screen.findByRole('heading', { level: 1, name: '다리우스 상대법' });
     await clickMenu('로그인 · 가입');
     expect(where()).toBe('/login');
     fireEvent.click(screen.getByRole('button', { name: '구글로 시작하기' }));
@@ -145,6 +152,9 @@ describe('앱 로그인 화면', () => {
     fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
     await vi.waitFor(() => expect(where()).toBe('/champion/Darius'));
     expect(screen.queryByRole('alert')).toBeNull();
+    // 리뷰 반영: 메뉴에서 로그인으로 왔으면(steps 1) 원래 화면 기록으로 돌아간다 → 뒤로 한 번에 그 전 화면(홈)
+    await back();
+    expect(where()).toBe('/');
   });
 
   test('6-177 홈 「작성하러 가기」(로그인 전): 구글 → 닉네임 정하기 → 조합이 채워진 /matchup/new?target=&mine=로 돌아온다 (쿼리는 auth:pending에)', async () => {
@@ -165,6 +175,9 @@ describe('앱 로그인 화면', () => {
     expect(screen.getByRole('button', { name: '플레이할 챔피언 다시 고르기' })).toBeDefined();
     expect(document.querySelector('.picked-card strong').textContent).toBe('다리우스');
     expect([...document.querySelectorAll('.picked-card strong')].map((e) => e.textContent)).toEqual(['다리우스', '가렌']);
+    // 작성 화면(로그인 벽 = replace)으로 돌아왔으므로 기록은 [안내, 작성] — 뒤로 한 번에 안내 화면 (로그인·닉네임 화면이 남지 않는다)
+    await back();
+    expect(where()).toBe('/matchup/missing');
   });
 
   test('앱이 꺼져 있다가 딥링크로 켜져도(getLaunchUrl) appUrlOpen과 합쳐 한 번만 교환한다', async () => {

@@ -102,7 +102,7 @@ function ProfileCard({ auth, rewards, loading }) {
       {!auth.profile.nickname && (
         // 6-161: 닉네임 없는 정식 회원도 마이페이지에 들어온다 (계정 설정·알림·탈퇴)
         <p className="hint me-nick-hint">
-          <Link to="/welcome" state={{ from: '/me' }}>닉네임 정하기</Link> — 닉네임을 정하면 글과 추천을 남길 수 있습니다.
+          <Link to="/welcome" state={{ steps: 1, from: '/me' }}>닉네임 정하기</Link> — 닉네임을 정하면 글과 추천을 남길 수 있습니다.
         </p>
       )}
       {auth.isOperatorAccount ? (

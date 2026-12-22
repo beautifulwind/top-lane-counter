@@ -166,7 +166,7 @@ test('지키는 것: 로그인·비회원·Turnstile 흐름 코드, 서비스 �
   const login = readFileSync('src/pages/Login.jsx', 'utf8');
   expect(login).toContain('if (await signIn(provider, from)) setBusy(null);');
   expect(login).toContain('await signInAsGuest(token);');
-  expect(login).toContain("navigate('/welcome', { replace: true, state: { from } });");
+  expect(login).toContain("navigate('/welcome', { replace: true, state: { from, steps: location.state?.steps } });"); // 리뷰 반영: 몇 걸음 왔는지(steps)도 넘긴다
   expect(readFileSync('public/sw.js', 'utf8')).not.toMatch(/writeDraft|tlc\.writeDraft/);
 });
 

@@ -33,7 +33,7 @@ export default function NicknameNudge() {
       <p className="nick-nudge-title">{NICK_NUDGE_TITLE}</p>
       <p className="nick-nudge-body">{NICK_NUDGE_BODY}</p>
       <div className="nick-nudge-actions">
-        <Link to="/welcome" state={{ from: '/' }} className="btn btn-primary" onClick={() => { markNickNudgeFlow(); ga('start'); }}>닉네임 정하기</Link>
+        <Link to="/welcome" state={{ steps: 1, from: '/' }} className="btn btn-primary" onClick={() => { markNickNudgeFlow(); ga('start'); }}>닉네임 정하기</Link>
         <button type="button" className="btn" onClick={later}>나중에</button>
       </div>
     </section>

@@ -6,7 +6,8 @@ import { NICK_NUDGE_TRIGGER, takeNickNudgeFlow } from '../lib/nicknameNudge';
 import { NICKNAME_CHANGE_DAYS, NICKNAME_MAX, getNicknameChangeDays, nicknameProblem, saveNickname } from '../api/auth';
 import { useAuth } from '../lib/auth';
 import { ErrorBox, Loading } from '../components/Status';
-import { safePath } from './Login';
+import { LeaveLogin, safePath } from './Login';
+import { leaveLogin } from '../lib/historyNav';
 import { isGuest } from '../lib/auth';
 import DeleteAccount from '../components/DeleteAccount';
 import { APPLE_ONLY_TEXT, isAppleOnly, userProviders } from '../lib/appleAuth';
@@ -15,7 +16,8 @@ import { APPLE_ONLY_TEXT, isAppleOnly, userProviders } from '../lib/appleAuth';
 export default function Welcome() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const from = safePath(useLocation().state?.from);
+  const location = useLocation();
+  const from = safePath(location.state?.from);
   const [nickname, setNickname] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -32,9 +34,10 @@ export default function Welcome() {
   if (auth.status === 'signedOut') return <Navigate to="/login" replace />;
   if (auth.profileError) return <ErrorBox error={auth.profileError} />;
   if (auth.profile === undefined) return <Loading />;
-  if (auth.profile?.nickname) return <Navigate to={from} replace />;
+  if (auth.profile?.nickname) return <LeaveLogin to={from} />; // push로 왔으면(steps 1) 한 걸음 뒤로, 아니면 replace (lib/historyNav.js)
 
   const length = [...nickname.trim()].length;
+  const later = needsNicknameFor(from.split(/[?#]/)[0], isGuest(auth)) ? '/' : from; // [나중에 정하기]: 쓰기 화면이면 홈으로
   const submit = async (e) => {
     e.preventDefault();
     const problem = nicknameProblem(nickname);
@@ -45,7 +48,7 @@ export default function Welcome() {
       const profile = await saveNickname(auth.user.id, nickname);
       auth.setProfile(profile);
       if (takeNickNudgeFlow()) trackEvent('nickname_prompt', { step: 'done', trigger: NICK_NUDGE_TRIGGER, screen: '/' }); // 6-161: 홈 카드에서 시작한 흐름만
-      navigate(from, { replace: true });
+      leaveLogin(navigate, location, from);
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -83,7 +86,7 @@ export default function Welcome() {
       )}
       <p className="hint">
         닉네임 없이도 둘러볼 수 있습니다.{' '}
-        <Link to={needsNicknameFor(from.split(/[?#]/)[0], isGuest(auth)) ? '/' : from}>나중에 정하기</Link>
+        <Link to={later} onClick={(e) => { e.preventDefault(); leaveLogin(navigate, location, later); }}>나중에 정하기</Link>
       </p>
       {isGuest(auth) && (
         <>

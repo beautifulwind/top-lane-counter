@@ -36,7 +36,7 @@ export default function MyLists() {
       {auth.status !== 'signedIn' ? (
         <p className="notice" role="status">
           로그인하면 저장한 빌드와 팔로우한 사람을 모아 볼 수 있습니다.{' '}
-          <Link to="/login" state={{ from: `${location.pathname}${location.search}` }}>로그인</Link>
+          <Link to="/login" state={{ steps: 1, from: `${location.pathname}${location.search}` }}>로그인</Link>
         </p>
       ) : (
         <>

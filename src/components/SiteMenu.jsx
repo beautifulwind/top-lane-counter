@@ -216,7 +216,7 @@ function MenuAccount({ auth, kind, from, onGo }) {
   if (kind === 'signedOut') {
     return (
       <div className="menu-account">
-        <Link to="/login" state={{ from }} className="btn btn-primary menu-login" onClick={onGo}>로그인 · 가입</Link>
+        <Link to="/login" state={{ steps: 1, from }} className="btn btn-primary menu-login" onClick={onGo}>로그인 · 가입</Link>
       </div>
     );
   }
@@ -224,7 +224,7 @@ function MenuAccount({ auth, kind, from, onGo }) {
     return (
       <div className="menu-account">
         <p className="menu-account-note">닉네임을 아직 정하지 않았습니다.</p>
-        <Link to="/welcome" state={{ from }} className="btn btn-primary menu-login" onClick={onGo}>닉네임 정하기</Link>
+        <Link to="/welcome" state={{ steps: 1, from }} className="btn btn-primary menu-login" onClick={onGo}>닉네임 정하기</Link>
       </div>
     );
   }

@@ -62,7 +62,7 @@ export default function FollowButton({ id, nickname, following = false, onChange
       </button>
       {msg?.kind === 'login' && (
         <span className="follow-msg hint" role="status">
-          로그인하면 팔로우할 수 있습니다. <Link to="/login" state={{ from: `${location.pathname}${location.search}` }}>로그인</Link>
+          로그인하면 팔로우할 수 있습니다. <Link to="/login" state={{ steps: 1, from: `${location.pathname}${location.search}` }}>로그인</Link>
         </span>
       )}
       {msg?.kind === 'guest' && (

@@ -10,6 +10,7 @@ import { useAuth } from '../lib/auth';
 import NoteForm from '../components/NoteForm';
 import EnemyCard from '../components/EnemyCard';
 import SectionHead from '../components/SectionHead';
+import { useArrivalNotice } from '../lib/historyNav';
 import SearchField from '../components/SearchField';
 import Pagination, { clampPage } from '../components/Pagination';
 import { SEARCH_WAIT_MS } from '../components/InfluencerSearch';
@@ -46,7 +47,7 @@ export default function Champion() {
   const { isOperator, status } = auth;
   const [hiding, setHiding] = useState(null); // 숨기기 사유 입력창을 연 카운터 id
   const location = useLocation();
-  const [done, setDone] = useState(location.state?.done ?? null); // 숨긴 뒤 안내 (매치업 문서에서 숨기고 온 경우 포함)
+  const [done, setDone] = useArrivalNotice(); // 숨긴 뒤 안내 — 한 번만 (기록의 state에서 지운다) (매치업 문서에서 숨기고 온 경우 포함)
   const [params, setParams] = useSearchParams();
   const query = (params.get('q') ?? '').trim().slice(0, QUERY_MAX);
   const wantPage = Math.max(1, Number.parseInt(params.get('page') ?? '', 10) || 1);
@@ -180,7 +181,7 @@ export default function Champion() {
               <>
                 <p className="hint">상대법을 등록하려면 로그인해 주세요.</p>
                 <div className="actions">
-                  <Link to="/login" state={{ from: `/matchup/new?target=${id}` }} className="btn btn-primary" data-ga-click="cta_click" data-ga-cta="champion_new_matchup">로그인하고 상대법 등록</Link>
+                  <Link to="/login" state={{ steps: 1, from: `/matchup/new?target=${id}` }} className="btn btn-primary" data-ga-click="cta_click" data-ga-cta="champion_new_matchup">로그인하고 상대법 등록</Link>
                 </div>
               </>
             )}

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { leaveTo } from '../lib/historyNav';
 import { freshGameData, getChampions } from '../api/ddragon';
 import { createMatchup, getBuildGame, saveDifficultyAfterCreate } from '../api/builds';
 import { getCountersFor } from '../api/content';
@@ -34,6 +35,7 @@ function MatchupNewForm() {
   const [params, setParams] = useSearchParams();
   const auth = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const targetId = params.get('target');
   const mineId = params.get('mine');
   const fromId = Number(params.get('from')) || null;
@@ -139,8 +141,9 @@ function MatchupNewForm() {
               const made = await createMatchup(target.id, mine.id, v, data.game.latest);
               // 등록은 끝났다. 별점 저장만 실패하면 등록을 실패로 보이게 하지 않고 안내만 한다 (6-104)
               const saved = await saveDifficultyAfterCreate(made.build_id, difficulty);
-              navigate(`/champion/${target.id}/counter/${mine.id}?build=${made.build_id}`, {
-                state: { done: saved ? '새 상대법을 등록했습니다.' : DIFFICULTY_SAVE_FAILED },
+              // 리뷰 반영: 작성 화면이 기록에 남지 않게 (lib/historyNav.js — 보통은 이 기록을 상대법 화면으로 바꾼다)
+              leaveTo(navigate, location, `/champion/${target.id}/counter/${mine.id}?build=${made.build_id}`, {
+                done: saved ? '새 상대법을 등록했습니다.' : DIFFICULTY_SAVE_FAILED,
               });
             }}
           />

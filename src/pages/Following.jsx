@@ -48,7 +48,7 @@ export default function Following() {
       {auth.status !== 'signedIn' ? (
         <p className="notice" role="status">
           로그인하면 팔로우한 장인의 빌드를 모아 볼 수 있습니다.{' '}
-          <Link to="/login" state={{ from: `${location.pathname}${location.search}` }}>로그인</Link>
+          <Link to="/login" state={{ steps: 1, from: `${location.pathname}${location.search}` }}>로그인</Link>
         </p>
       ) : (
         <>

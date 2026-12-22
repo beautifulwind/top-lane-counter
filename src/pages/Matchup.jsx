@@ -17,6 +17,7 @@ import ContributorsDialog from '../components/ContributorsDialog';
 import WikiReportBox from '../components/WikiReport';
 import { LevelList, SummaryBox } from '../components/DocView';
 import SectionHead from '../components/SectionHead';
+import { useArrivalNotice } from '../lib/historyNav';
 import { AlertIcon, LayersIcon, ThumbIcon, TrendingUpIcon } from '../components/Icons';
 import NotFound from './NotFound';
 import { matchupTitle } from '../lib/josa';
@@ -78,7 +79,8 @@ export default function Matchup() {
   const seenBuilds = useRef(new Set()); // 6-147: 이 화면 진입에서 이미 센 빌드 열람 (build_open 중복 방지)
   const [hiding, setHiding] = useState(null); // 'matchup' | 빌드 id
   const [reporting, setReporting] = useState(null); // 오류 신고 칸: 'matchup' | 빌드 id (043)
-  const [notice, setNotice] = useState(location.state?.done ?? null);
+  const [notice, setNotice] = useArrivalNotice(); // 등록·수정 뒤 안내 — 한 번만 (기록의 state에서 지운다)
+  const [arrivedDone] = useState(() => location.state?.done != null); // 6-147: 방금 등록·수정하고 온 진입인가 (안내를 지운 뒤에도 그대로)
   const { data, error, loading, retry } = useAsync(
     async ({ background = false } = {}) => {
       // 6-168: 챔피언 지도(요약본으로 바로 — 주소의 두 챔피언이 요약본에 없을 때만 Data Dragon 확인을 기다림)와 상대법 문서를 함께 시작하고,
@@ -176,7 +178,7 @@ export default function Matchup() {
     write: !!user,
     onSelect: () => {
       if (!user) {
-        navigate('/login', { state: { from: `${location.pathname}${location.search}` } });
+        navigate('/login', { state: { steps: 1, from: `${location.pathname}${location.search}` } });
         return;
       }
       setHiding(null);
@@ -261,7 +263,7 @@ export default function Matchup() {
         )}
       </section>
 
-      {wanted && selected && !location.state?.done && <TrackBuildDirect id={selected.id} seen={seenBuilds.current} champion={targetId} />}{/* 6-147: 주소로 바로 진입 (내가 방금 등록해 온 경우는 제외) */}
+      {wanted && selected && !arrivedDone && <TrackBuildDirect id={selected.id} seen={seenBuilds.current} champion={targetId} />}{/* 6-147: 주소로 바로 진입 (내가 방금 등록해 온 경우는 제외) */}
       {selected && (
         <BuildPanel
           key={selected.id}
@@ -286,7 +288,7 @@ export default function Matchup() {
           setHiding={(v) => { setReporting(null); setHiding(v); }}
           reportItem={reportItem(selected.id)}
           blockItem={blockMenuItem(auth, selected.author_id, selected.author, {
-            onLogin: () => navigate('/login', { state: { from: `${location.pathname}${location.search}` } }),
+            onLogin: () => navigate('/login', { state: { steps: 1, from: `${location.pathname}${location.search}` } }),
             onDone: (message) => { setNotice(message); setHiding(null); setReporting(null); },
           })}
           reportBox={reporting === selected.id && (

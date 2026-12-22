@@ -167,7 +167,7 @@ function BuildActions({ build, onVoted }) {
   const goAfterNotice = (text, to) => {
     showNotice({ kind: 'info', text });
     if (going.current) return; // 이미 이동하는 중
-    going.current = setTimeout(() => navigate(to, { state: { from: location.pathname + '#builds' } }), GO_DELAY_MS);
+    going.current = setTimeout(() => navigate(to, { state: { steps: 1, from: location.pathname + '#builds' } }), GO_DELAY_MS);
   };
 
   const vote = async (value) => {

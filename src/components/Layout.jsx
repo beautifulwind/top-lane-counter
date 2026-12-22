@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import BackButton from './BackButton';
 import ErrorBoundary from './ErrorBoundary';
 import { ShieldIcon } from './Icons';
@@ -22,12 +22,16 @@ import { dropPrerendered } from '../lib/prerendered';
 import { SITE_NAME, SITE_TAGLINE } from '../lib/legal';
 import { onOpenPath, stripPushMark } from '../lib/sw';
 import { onPushOpen } from '../lib/nativePush';
+import { isSettling, leaveLogin, recordLocation, useSettleAfterBack } from '../lib/historyNav';
 
 export const RIOT_NOTICE =
   '이 사이트는 Riot Games가 보증하거나 후원하지 않으며, Riot Games 또는 League of Legends 제작·관리에 공식적으로 관여한 사람의 견해를 반영하지 않습니다. League of Legends 및 Riot Games는 Riot Games, Inc.의 상표 또는 등록 상표입니다.';
 
 export default function Layout() {
-  const { pathname, search, state } = useLocation();
+  const location = useLocation();
+  const { pathname, search, state } = location;
+  recordLocation(location, useNavigationType()); // 바로 아래 기록이 어느 화면인지 따라간다 (lib/historyNav.js, 같은 key면 그대로)
+  useSettleAfterBack();
   const siteNotice = typeof state?.siteNotice === 'string' ? state.siteNotice : null; // 예: 탈퇴한 뒤 홈에서 한 번
   const auth = useAuth();
   const mainRef = useRef(null);
@@ -43,13 +47,16 @@ export default function Layout() {
     const stop = onPushOpen((path) => { trackEvent('push_open', { kind: pushKindFromPath(path), channel: 'app_push' }); navigate(path); });
     return stop;
   }, [navigate]);
-  // 앱(6-57): 시스템 브라우저에서 로그인을 마치면 웹에서 돌아왔을 경로로 (로그인 화면이면 Login이 원래 페이지로 보낸다)
+  // 앱(6-57): 시스템 브라우저에서 로그인을 마치면 웹에서 돌아왔을 경로로.
+  // 로그인 화면에 push로 왔고(steps 1) 바로 아래가 그 화면이면 한 걸음 뒤로 — 같은 화면이 두 번 쌓이지 않게 (리뷰 반영)
   const { goTo, clearGoTo } = auth;
   useEffect(() => {
     if (!goTo) return;
     clearGoTo();
-    if (goTo !== pathname + search) navigate(goTo, { replace: true });
-  }, [goTo, clearGoTo, navigate, pathname, search]);
+    if (goTo === pathname + search) return;
+    if (pathname === '/login') leaveLogin(navigate, location, goTo);
+    else navigate(goTo, { replace: true });
+  }, [goTo, clearGoTo, navigate, pathname, search]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { dropPrerendered(pathname); }, [pathname]); // 6-181: 다른 화면으로 가면 원본 본문은 버린다
   usePageTitle(mainRef, pathname); // 탭 제목 = 본문 첫 h1 (SPEC 3장)
   // 로그인했는데 닉네임이 없으면: 읽기는 어디서나, 쓰기 화면·/me에 오면 닉네임 정하기로 (정하면 돌아온다).
@@ -126,14 +133,14 @@ export default function Layout() {
         <div className="login-notice nickname-band" role="status">
           <p>닉네임을 정하면 제안·빌드·투표·글·댓글을 쓸 수 있습니다. 둘러보기는 지금도 됩니다.</p>
           <div className="login-error-actions">
-            <Link to="/welcome" state={{ from: pathname + search }} className="btn">닉네임 정하기</Link>
+            <Link to="/welcome" state={{ steps: 1, from: pathname + search }} className="btn">닉네임 정하기</Link>
           </div>
         </div>
       )}
       <main className="content" ref={mainRef}>
         {/* 페이지마다 새 경계: 한 페이지에서 오류가 나도 머리말·고지 문구는 남고, 이동하면 초기화 */}
         <ErrorBoundary key={pathname}>
-          <Outlet />
+          {isSettling(location) ? null : <Outlet />}
         </ErrorBoundary>
       </main>
       <footer className="footer">

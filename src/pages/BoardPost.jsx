@@ -17,6 +17,8 @@ import CommentThread from '../components/CommentThread';
 import MoreMenu from '../components/MoreMenu';
 import { MediaGallery, useMediaRules } from '../components/Media';
 import { ThumbIcon } from '../components/Icons';
+import { BackLink } from '../components/BackButton';
+import { leaveTo, useArrivalNotice } from '../lib/historyNav';
 
 /**
  * 글 보기 (/board/:id): 본문, 추천(밖에 둠), ⋮ 메뉴 — 내 글이면 [고치기][지우기], 남의 글이면 [신고],
@@ -31,7 +33,7 @@ export default function BoardPost() {
   const userId = auth.user?.id ?? null;
   const location = useLocation();
   const mediaRules = useMediaRules();
-  const [done, setDone] = useState(location.state?.done ?? null);
+  const [done, setDone] = useArrivalNotice(); // 완료 안내는 한 번만 (기록의 state에서 지운다)
   const { data, error, loading, retry } = useAsync(
     async () => {
       if (auth.status === 'loading') return new Promise(() => {});
@@ -56,7 +58,7 @@ export default function BoardPost() {
       <article>
         <h1 className="doc-title">글을 찾지 못했습니다</h1>
         <p className="empty">지워졌거나 운영진이 숨긴 글입니다.</p>
-        <p><Link to="/board">← 탑신병자 커뮤니티</Link></p>
+        <p><BackLink fallback="/board">← 탑신병자 커뮤니티</BackLink></p>
       </article>
     );
   }
@@ -65,7 +67,7 @@ export default function BoardPost() {
   if (isBlocked(auth, post.author_id)) {
     return (
       <article className="board-post">
-        <nav className="crumbs"><Link to="/board">← 탑신병자 커뮤니티</Link></nav>
+        <nav className="crumbs"><BackLink fallback="/board">← 탑신병자 커뮤니티</BackLink></nav>
         {done && <p className="notice" role="status">{done}</p>}
         <h1 className="doc-title">{BLOCKED_POST}</h1>
         <p className="empty">
@@ -78,7 +80,7 @@ export default function BoardPost() {
   const mine = userId != null && post.author_id === userId;
   return (
     <article className="board-post">
-      <nav className="crumbs"><Link to="/board">← 탑신병자 커뮤니티</Link></nav>
+      <nav className="crumbs"><BackLink fallback="/board">← 탑신병자 커뮤니티</BackLink></nav>
       {done && <p className="notice" role="status">{done}</p>}
       {post.status === 'hidden' && <HiddenBand row={post} what="글" onRestore={(note) => restorePost(post.id, note)} onDone={finished} />}
 
@@ -122,7 +124,7 @@ function PostActions({ post, mine, auth, onDone }) {
   const goAfterNotice = (text, to) => {
     showNotice({ kind: 'info', text });
     if (going.current) return;
-    going.current = setTimeout(() => navigate(to, { state: { from: location.pathname } }), GO_DELAY_MS);
+    going.current = setTimeout(() => navigate(to, { state: { steps: 1, from: location.pathname } }), GO_DELAY_MS);
   };
   const toggleVote = async () => {
     if (vote.busy || going.current) return;
@@ -171,7 +173,7 @@ function PostActions({ post, mine, auth, onDone }) {
             canHide && !mine && { label: '운영진 삭제', op: true, danger: true, onSelect: () => setMode('staffDelete') },
             // 061: [이 사용자 차단] — 차단하면 이 글이 바로 "차단한 사용자의 글입니다."로 바뀐다
             blockMenuItem(auth, post.author_id, post.author, {
-              onLogin: () => navigate('/login', { state: { from: location.pathname } }),
+              onLogin: () => navigate('/login', { state: { steps: 1, from: location.pathname } }),
               onDone: (message) => onDone(message, { reload: false }),
             }),
           ]}
@@ -187,7 +189,7 @@ function PostActions({ post, mine, auth, onDone }) {
           onCancel={() => setMode(null)}
           onConfirm={async () => {
             await deleteMyPost(post.id);
-            navigate('/board', { replace: true, state: { done: '글을 지웠습니다.' } });
+            leaveTo(navigate, location, '/board', { done: '글을 지웠습니다.' }); // 바로 아래가 목록이면 뒤로 (목록이 두 번 쌓이지 않게)
           }}
         />
       )}
@@ -200,7 +202,7 @@ function PostActions({ post, mine, auth, onDone }) {
           onCancel={() => setMode(null)}
           onSubmit={async (note) => {
             await staffDeletePost(post.id, note);
-            navigate('/board', { replace: true, state: { done: '글을 삭제했습니다. 작성자에게 알림이 갔습니다.' } });
+            leaveTo(navigate, location, '/board', { done: '글을 삭제했습니다. 작성자에게 알림이 갔습니다.' }); // 바로 아래가 목록이면 뒤로 (목록이 두 번 쌓이지 않게)
           }}
         />
       )}

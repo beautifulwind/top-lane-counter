@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { loginProviders, signIn, signInAsGuest } from '../api/auth';
 import { isGuest, useAuth } from '../lib/auth';
 import { guestNotice } from '../lib/guest';
@@ -14,6 +14,7 @@ import { ShieldIcon, UserIcon } from '../components/Icons';
 import { IN_APP_GOOGLE_NOTICE, isInAppBrowser } from '../lib/inAppBrowser';
 import { loginReturnHint } from '../lib/writeGate';
 import { WRITE_GATE_ENABLED } from '../lib/features';
+import { leaveLogin } from '../lib/historyNav';
 
 export default function Login() {
   const auth = useAuth();
@@ -31,7 +32,8 @@ export default function Login() {
 
   if (auth.status === 'loading') return <Loading />;
   // 이미 로그인했으면 원래 페이지로 (닉네임이 없으면 Layout이 /welcome으로 보낸다). 비회원은 여기서 구글·카카오를 연결할 수 있다
-  if (auth.status === 'signedIn' && !guest && busy !== 'guest') return <Navigate to={from} replace />;
+  // 리뷰 반영: push로 왔으면(state.steps 1) 원래 화면이 바로 아래일 때 한 걸음 뒤로 — 같은 화면이 두 번 쌓이지 않게 (lib/historyNav.js)
+  if (auth.status === 'signedIn' && !guest && busy !== 'guest') return <LeaveLogin to={from} />;
 
   const start = async (provider) => {
     if (guest) {
@@ -103,7 +105,7 @@ export default function Login() {
               setError(null);
               try {
                 await signInAsGuest(token);
-                navigate('/welcome', { replace: true, state: { from } }); // 닉네임은 지금 정하거나 나중에
+                navigate('/welcome', { replace: true, state: { from, steps: location.state?.steps } }); // 닉네임은 지금 정하거나 나중에 (몇 걸음 왔는지도 넘긴다)
               } catch (e) {
                 setError(e.message);
                 setBusy(null);
@@ -186,4 +188,12 @@ export function busyLabel(provider, name) {
 /** 외부 주소로 튕겨 나가지 않게, 우리 사이트 안의 경로만 허용 */
 export function safePath(p) {
   return typeof p === 'string' && p.startsWith('/') && !p.startsWith('//') ? p : '/';
+}
+
+/** 로그인을 마친 뒤 원래 화면으로 (그리는 것은 없음) */
+export function LeaveLogin({ to }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => { leaveLogin(navigate, location, to); }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
