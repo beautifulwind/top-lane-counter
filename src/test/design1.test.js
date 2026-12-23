@@ -1,0 +1,74 @@
+// design-1 A·B: 새 디자인 기준 (바탕 4단, 그림자 없음, 모서리, 높이 48, 입력칸 초점 주황 2px, 줄 목록, 필터 칩, 대비 4.5:1)
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+
+const tokens = readFileSync('src/styles/tokens.css', 'utf8');
+const css = readFileSync('src/index.css', 'utf8');
+const token = (name) => tokens.match(new RegExp(`--${name}:\\s*([^;]+);`))[1].trim();
+const rule = (selector) => {
+  const at = css.indexOf(`${selector} {`);
+  expect(at, selector).toBeGreaterThanOrEqual(0);
+  return css.slice(at, css.indexOf('}', at));
+};
+const lum = (c) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255)
+    .map((s) => (s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+test('바탕 4단: 바탕 #0a0a0a(그대로) / 카드 #141414 / 입력·눌림 #1c1c1c / 보조 버튼 #262626', () => {
+  expect(token('bg')).toBe('#0a0a0a');
+  expect(token('paper')).toBe('#141414');
+  expect(token('field')).toBe('#1c1c1c');
+  expect(token('pressed')).toBe('#1c1c1c');
+  expect(token('raised')).toBe('#262626');
+});
+
+test('보조 글자까지 네 바탕 모두에서 4.5:1 이상, 입력칸 테두리는 3:1 이상', () => {
+  for (const bg of ['bg', 'paper', 'field', 'raised']) {
+    for (const fg of ['text', 'text-soft', 'muted', 'brand-dark', 'warn']) {
+      expect(contrast(token(fg), token(bg)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(token('line-strong'), token(bg)), `line-strong on ${bg}`).toBeGreaterThanOrEqual(3);
+  }
+});
+
+test('카드 그림자 없음, 모서리 카드 12·버튼 10·태그 4, 높이 48', () => {
+  expect(token('shadow-card')).toBe('none');
+  expect(token('radius')).toBe('12px');
+  expect(token('radius-sm')).toBe('10px');
+  expect(token('radius-tag')).toBe('4px');
+  expect(token('control-h')).toBe('48px');
+  expect(rule('.btn')).toContain('min-height: var(--control-h)');
+  expect(rule('.topbar')).not.toContain('box-shadow');
+  expect(rule('.topbar')).toContain('border-bottom: 1px solid var(--line)');
+  expect(rule('.topbar')).toContain('height: calc(56px + env(safe-area-inset-top))');
+});
+
+test('글자 입력칸 초점: 주황 2px 테두리', () => {
+  expect(css).toMatch(/textarea, select\):focus \{ outline: 2px solid var\(--brand\); outline-offset: -2px; border-color: var\(--brand\); \}/);
+  expect(rule('.post-form :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select)')).toContain('min-height: var(--control-h)');
+});
+
+test('게시판 목록은 카드 없이 투명 + 줄 사이 1px 선, 누르면 한 단계 밝게', () => {
+  const list = rule('.post-list');
+  expect(list).toContain('background: transparent');
+  expect(list).not.toMatch(/border-radius|box-shadow/);
+  expect(rule('.post-row + .post-row')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('.post-link:active')).toContain('background: var(--pressed)');
+});
+
+test('매치업: 레벨별 딜교는 줄 + 선, 빌드 탭은 필터 칩, 머리 카드·한 줄 결론은 그라데이션 없이', () => {
+  expect(rule('.level')).not.toContain('background');
+  expect(rule('.level + .level')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('.build-tab')).toContain('border-radius: var(--radius-pill)');
+  expect(rule('.build-tab.on')).toContain('background: var(--text); color: var(--bg)');
+  expect(rule('.vs-card')).not.toContain('gradient');
+  expect(rule('.summary-box')).not.toContain('gradient');
+});
+
+test('굵기는 토큰 500/700/900(+제목 글꼴 400)만, 원값 굵기 없음', () => {
+  expect(css).not.toMatch(/font-weight:\s*\d/);
+  expect([token('fw-medium'), token('fw-bold'), token('fw-black'), token('fw-display')]).toEqual(['500', '700', '900', '400']);
+});

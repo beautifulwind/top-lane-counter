@@ -2,16 +2,17 @@
  * 디자인 토큰: 사이트의 모든 색·모서리·그림자·글꼴·글자 크기는 여기서만 정한다. index.css와 컴포넌트는 var(--이름)만 쓴다.
  * 디자인을 바꿀 때는 이 파일의 값만 고치면 된다.
  *
- * 다크 테마 하나 — 예전 롤 보조 앱(design-reference.png) 그대로 (1.5단계, 2026-11-04):
- * 순수 검정 바탕, 그 위 카드(#171717), 카드 안 칸은 다시 검정(안으로 파인 느낌), 주 색 주황·호박(Tailwind amber), 위험·상대는 빨강.
+ * 다크 테마 하나 — 새 디자인(design-1 B, 2026-12-23): 바탕 4단(바탕 #0a0a0a < 카드 #141414 < 입력·눌림 #1c1c1c < 보조 버튼 #262626),
+ * 그림자 대신 1px 선으로 깊이, 주 색 주황·호박(주요 버튼·순위·점수·링크에만), 위험·상대는 빨강.
  * 글자 대비는 WCAG AA(본문 4.5:1 이상), 입력칸 테두리는 3:1 이상. 옆 주석의 숫자 = 카드 바탕(#171717) 위 대비.
  * 반투명 색(rgba)은 카드 위에 얹었을 때 기준으로 계산했다 (카드 안 칸 위에서는 더 진해진다).
  */
 :root {
-  /* 바탕 3단: 페이지·카드 안 칸 < 카드 < 보조 버튼 */
-  --bg: #0a0a0a;             /* 페이지 바탕 (푸른 기 없는 검정) */
-  --paper: #171717;          /* 카드 */
-  --field: #0a0a0a;          /* 카드 안 칸·입력칸 (카드보다 어둡게) */
+  /* 바탕 4단: 페이지 < 카드 < 입력·눌림 < 보조 버튼 */
+  --bg: #0a0a0a;             /* 페이지 바탕 (푸른 기 없는 검정) — 앱 스플래시·manifest와 같은 값, 바꾸지 않는다 */
+  --paper: #141414;          /* 카드 */
+  --field: #1c1c1c;          /* 입력칸·카드 안 칸 (카드보다 한 단계 밝게) */
+  --pressed: #1c1c1c;        /* 목록 줄을 누르거나 마우스를 올렸을 때 (바탕보다 한 단계 밝게) */
   --raised: #262626;         /* 보조 버튼·2위 아래 순위·키 표시 — 위 보조 글자 5.9 */
   --raised-hover: #404040;   /* 보조 버튼에 마우스를 올렸을 때 — 위 본문 글자 9.5 */
 
@@ -29,10 +30,10 @@
   --placeholder: #262626;    /* 그림이 아직 안 뜬 자리 */
   --icon-bg: #0a0a0a;        /* 아이템·룬 아이콘 바탕 */
   --shadow: rgba(0, 0, 0, .6);
-  --shadow-card: 0 4px 10px -2px rgba(0, 0, 0, .5), 0 2px 4px -2px rgba(0, 0, 0, .5);
+  --shadow-card: none;       /* 새 디자인: 카드는 그림자 없이 1px 선 (떠 있는 창만 --shadow-pop) */
   --shadow-pop: 0 20px 25px -5px rgba(0, 0, 0, .6), 0 8px 10px -6px rgba(0, 0, 0, .6);
-  --shadow-float-sm: 0 1px 3px var(--shadow);  /* 떠 있는 작은 것 (손잡이 등) */
-  --shadow-float: 0 2px 8px var(--shadow);
+  --shadow-float-sm: none;   /* 새 디자인: 작은 것도 그림자 없이 */
+  --shadow-float: none;
   --shadow-float-lg: 0 4px 12px var(--shadow);
   --glow-brand: 0 0 12px var(--brand-ring);    /* 1위 순위 등 주황 빛 */
   --glow-brand-lg: 0 0 16px var(--brand-ring);
@@ -106,10 +107,6 @@
   --influencer-soft: #3d1a22;    /* "장인" 태그·"장인 빌드" 바탕 */
   --influencer-line: rgba(255, 79, 109, .8);
 
-  /* 홈 인기 빌드 카드 (SPEC 6-158 시안 A): 카드 바탕·한 줄 결론 회색 */
-  --home-card: #141414;
-  --home-card-muted: #9a9a9a;    /* 카드 바탕 위 6.9 */
-
   /* 카카오 디자인 가이드: 배경 #FEE500, 글자·심볼 검정(85%) — 다크에서도 그대로 */
   --kakao: #FEE500;
   --kakao-hover: #F5DC00;
@@ -125,15 +122,16 @@
   --on-store-pill: #111;
 
   /* 모서리 */
-  --radius: 16px;            /* 카드 */
-  --radius-sm: 12px;         /* 버튼·입력칸·초상화·카드 안 칸 */
+  --radius: 12px;            /* 카드 (새 디자인 16 → 12) */
+  --radius-sm: 10px;         /* 버튼·입력칸·초상화·카드 안 칸 (12 → 10) */
   --radius-xs: 8px;          /* 작은 칸 */
-  --radius-tag: 6px;         /* 태그 (칭호·상태·비회원) */
+  --radius-tag: 4px;         /* 태그·배지 (칭호·상태·비회원·공지·개수, 6 → 4) */
   --radius-2xs: 4px;         /* 아주 작은 칸 (키 표시·작은 점) */
   --radius-pill: 999px;      /* 알약 모양 (배지·칩·알약 버튼) */
 
   /* 누르는 칸 최소 크기 (폰 손가락 기준): ⋮ 메뉴·빌드 탭 등 새 화면부터 이 값을 쓴다 */
   --tap-min: 44px;
+  --control-h: 48px;         /* 버튼·입력칸 높이 (새 디자인) */
 
   /* 글꼴: 제목은 굵은 게임 느낌(Black Han Sans), 본문은 Pretendard — 둘 다 사이트 안에 넣어 쓴다 (src/index.jsx) */
   --font-body: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR',
