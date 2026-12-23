@@ -18,7 +18,7 @@ import { ChevronIcon, SparklesIcon } from '../components/Icons';
 import NotFound from './NotFound';
 import { josa, matchupTitle } from '../lib/josa';
 import { championSeo, seoProps } from '../lib/seo';
-import { championAliasLine } from '../lib/seoText';
+import { CHAMPION_HUB_LINK, championAliasLine } from '../lib/seoText';
 import { safeImport } from '../lib/chunkRecovery';
 
 const QUERY_MAX = 40;
@@ -251,6 +251,7 @@ export default function Champion() {
           {isOperator && <Link to={`/admin/order/${id}`} className="btn btn-op">순서 변경</Link>}
         </div>
       </section>
+      <p className="hub-back"><Link to="/" className="hub-back-link">{CHAMPION_HUB_LINK}</Link></p>{/* 6-186: 홈(허브)으로 */}
     </article>
   );
 }

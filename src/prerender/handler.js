@@ -3,6 +3,7 @@
 import { hasAuthParams } from '../lib/authParams.js';
 import { dataSource } from './data.js';
 import { championPage, fillHtml, homePage, matchupPage, notFoundPage } from './html.js';
+import { relatedIds } from '../lib/seoText.js';
 
 /** 주소 → 화면 종류 */
 export function route(pathname) {
@@ -22,9 +23,10 @@ const orNull = (p) => p.catch(() => null);
 async function pageFor(r, url, data) {
   if (r.kind === 'missing') return notFoundPage();
   if (r.kind === 'home') {
-    const counts = await orNull(data.counts());
-    const champs = counts ? await orNull(data.champions(counts.map(([id]) => id))) : null;
-    return homePage(champs && counts, champs ?? new Map());
+    const [counts, popular] = await Promise.all([orNull(data.counts()), orNull(data.popularMatchups())]);
+    const ids = [...(counts ?? []).map(([id]) => id), ...(popular ?? []).flatMap((m) => [m.target, m.mine])];
+    const champs = ids.length ? await orNull(data.champions([...new Set(ids)])) : null;
+    return homePage(champs && counts, champs ?? new Map(), champs && popular);
   }
   // 있는 챔피언인지 먼저 본다 (보통 내장 목록이라 기다리지 않는다) → 아무 글자나 넣은 주소로는 DB를 부르지 않는다
   const ids = r.kind === 'champion' ? [r.id] : [r.id, r.mine];
@@ -36,8 +38,11 @@ async function pageFor(r, url, data) {
     const others = list ? await orNull(data.champions(list.items.map((c) => c.counter_champion))) : null;
     return championPage(champ, others && list, others ?? new Map());
   }
-  const row = await data.matchup(r.id, r.mine).catch(() => undefined);
-  return matchupPage(champs.get(r.id), champs.get(r.mine), row, Number(url.searchParams.get('build')) || null);
+  // 6-186: 같은 상대를 이기는 다른 챔피언(챔피언 화면 첫 쪽, 엣지 10분 저장)도 함께 — 실패하면 목록 없이 링크만
+  const [row, list] = await Promise.all([data.matchup(r.id, r.mine).catch(() => undefined), orNull(data.counters(r.id))]);
+  const others = list ? await orNull(data.champions(list.items.map((c) => c.counter_champion))) : null;
+  const related = others ? relatedIds(list.items, r.mine, (id) => others.has(id)).map((id) => others.get(id)) : [];
+  return matchupPage(champs.get(r.id), champs.get(r.mine), row, Number(url.searchParams.get('build')) || null, related);
 }
 
 export async function onRequest(context, deps = {}) {

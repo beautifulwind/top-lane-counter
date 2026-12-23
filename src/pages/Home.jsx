@@ -15,10 +15,14 @@ import { CHAMP_ORDER_WAIT_MS, CHAMP_VISIBLE_ROWS, HOME_SECTIONS, gridColumnCount
 import { useAsync } from '../lib/useAsync';
 import { ErrorBox, Loading } from '../components/Status';
 import SectionHead from '../components/SectionHead';
+import HomeMatchups from '../components/HomeMatchups';
+import HomeFaq from '../components/HomeFaq';
 import { ChevronIcon, CrosshairIcon } from '../components/Icons';
+import { HOME_BUILDS_LINK, HOME_H1, HOME_HUB_TITLE, HOME_LEAD } from '../lib/seoText';
 
-export const HOME_TITLE = '전체 빌드 둘러보기';
-export const HOME_LEAD = '라인에서 만난 상대를 고르면, 그 챔피언을 이기는 상대법과 공략을 볼 수 있습니다.';
+// 6-186: h1은 검색용 「롤 탑 상대법」, 예전 제목 「전체 빌드 둘러보기 ›」는 h1 바로 아래 /builds 링크(GA cta=home_title 그대로)
+export const HOME_TITLE = HOME_H1;
+export { HOME_BUILDS_LINK, HOME_HUB_TITLE, HOME_LEAD };
 
 /**
  * 격자 순서용 상대법 수 (6-157): CHAMP_ORDER_WAIT_MS 안에 오면 그 수, 아니면(느림·실패) null = 가나다순.
@@ -64,10 +68,11 @@ export default function Home() {
   const champions = useLiveChampions(loaded);
   const [query, setQuery] = useState('');
   // 등록된 빌드 수 (6-78): 챔피언 격자를 기다리지 않고 따로 받는다. 실패·0개면 조용히 숨긴다
-  const [buildCount, setBuildCount] = useState(0);
+  // 6-186: 받는 동안(null)은 알약 크기 빈 자리 — 좁은 폰에서 알약이 아랫줄로 내려가며 밀리지 않게 (원본 HTML도 같다)
+  const [buildCount, setBuildCount] = useState(null);
   useEffect(() => {
     let live = true;
-    getPublicBuildCount().then((n) => { if (live) setBuildCount(n); }, () => {});
+    getPublicBuildCount().then((n) => { if (live) setBuildCount(n); }, () => { if (live) setBuildCount(0); });
     return () => { live = false; };
   }, []);
 
@@ -110,10 +115,10 @@ export default function Home() {
 
   const sections = {
     popular: <HomePopularBuilds key="popular" />,
-    vsRegulars: <HomeVsRegulars key="vsRegulars" champions={champions} />,
+    vsRegulars: <HomeVsRegulars key="vsRegulars" champions={champions} pending={!champions && !error} />,
     champions: (champions || !error) ? (
       <section className="section" key="champions">
-        <SectionHead icon={CrosshairIcon} count={gridReady && !(tokens.length >= 2 && filtered.length === 0) ? filtered.length : undefined}>상대 챔피언</SectionHead>
+        <SectionHead icon={CrosshairIcon} count={gridReady && !(tokens.length >= 2 && filtered.length === 0) ? filtered.length : undefined}>{HOME_HUB_TITLE}</SectionHead>
         <p className="lead home-champ-lead">{HOME_LEAD}</p>
         <BuildSearch champions={champions ?? []} value={query} onChange={setQuery} />
         {gridReady && !(tokens.length >= 2 && filtered.length === 0) && (filtered.length === 0 ? (
@@ -145,19 +150,22 @@ export default function Home() {
     ) : (
       <div key="champions">{error && <ErrorBox error={error} onRetry={retry} />}</div>
     ),
+    matchups: <HomeMatchups key="matchups" />,
     influencers: <HomeInfluencers key="influencers" />,
+    faq: <HomeFaq key="faq" />,
   };
 
-  // 6-157: 제목 줄 전체(알약 빼고)가 /builds 링크 — 제목 링크를 줄 전체로 늘리고(.home-title-link::after), 알약은 그 위에 따로 있는 링크
+  // 6-157: 링크 줄 전체(알약 빼고)가 /builds 링크 — 링크를 줄 전체로 늘리고(.home-title-link::after), 알약은 그 위에 따로 있는 링크
+  // 6-186: h1은 링크 줄 위 (원본 HTML src/prerender/html.js homePage와 같은 순서·class)
   return (
     <>
       <NicknameNudge /> {/* 6-161: 닉네임 없는 정식 회원만 (홈에서는 Layout의 띠 대신) */}
+      <h1 className="doc-title home-title">{HOME_TITLE}</h1>
       <div className="home-title-row">
-        <h1 className="doc-title home-title">
-          <Link to="/builds" className="home-title-link" data-ga-click="cta_click" data-ga-cta="home_title">
-            {HOME_TITLE}<ChevronIcon size={22} className="home-title-go" />
-          </Link>
-        </h1>
+        <Link to="/builds" className="home-title-link" data-ga-click="cta_click" data-ga-cta="home_title">
+          {HOME_BUILDS_LINK}<ChevronIcon size={20} className="home-title-go" />
+        </Link>
+        {buildCount === null && <span className="build-count-hold" aria-hidden="true" />}
         {buildCount > 0 && <BuildCountBadge count={buildCount} gaCta="home_pill" />}
       </div>
       {HOME_SECTIONS.map((k) => sections[k])}
