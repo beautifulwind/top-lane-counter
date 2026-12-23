@@ -211,16 +211,16 @@ test('인기 빌드(6-158): 「전체 보기」·「빌드 N개 모두 보기」
 
 test('CSS(6-158 시안 A): 인기 카드는 왼쪽 색 띠 없이 0.5px 테두리·12px 모서리·12px 여백·8px 간격, 흰 제목 500, 아이콘 40px 원형 12px 겹침, 장인 배지 기존 .inf-build-tag·flex none, 결론 회색 12px 한 줄', () => {
   const rule = (sel) => { const i = css.indexOf(`${sel} {`); expect(i).toBeGreaterThan(-1); return css.slice(i, css.indexOf('}', i)); };
-  expect(rule('ul.build-cards.home-pop-list')).toMatch(/gap: 8px;/);
+  expect(rule('ul.build-cards.home-pop-list')).toMatch(/gap: var\(--gap-sm\);/);
   const card = rule('ul.build-cards.home-pop-list > li.build-card, ul.build-cards.home-pop-list > li.build-card.is-influencer');
-  expect(card).toMatch(/border: \.5px solid var\(--line\); border-radius: 12px; background: var\(--home-card\);/); // border 한 번에 → 왼쪽 4px 띠 덮어씀
-  expect(rule('.home-pop-card')).toMatch(/min-height: var\(--tap-min\);[\s\S]*padding: 12px;/);
-  expect(rule('.home-pop-matchup')).toMatch(/color: var\(--text\); font-weight: 500;/);
+  expect(card).toMatch(/border: \.5px solid var\(--line\); border-radius: var\(--radius-sm\); background: var\(--home-card\);/); // border 한 번에 → 왼쪽 4px 띠 덮어씀
+  expect(rule('.home-pop-card')).toMatch(/min-height: var\(--tap-min\);[\s\S]*padding: var\(--gap-md\);/);
+  expect(rule('.home-pop-matchup')).toMatch(/color: var\(--text\); font-weight: var\(--fw-medium\);/);
   expect(rule('.home-pop-ico')).toMatch(/width: 40px; height: 40px; border-radius: 50%;[\s\S]*border: 2px solid var\(--home-card\);/);
   expect(rule('.home-pop-champs .home-pop-ico + .home-pop-ico')).toMatch(/margin-left: -12px;/);
   expect(rule('.home-pop-top .inf-build-tag')).toMatch(/flex: none;/);
   expect(css).not.toContain('.home-pop-tag');
-  expect(rule('.home-pop-summary')).toMatch(/color: var\(--home-card-muted\); font-size: 12px;[\s\S]*text-overflow: ellipsis; white-space: nowrap;/);
+  expect(rule('.home-pop-summary')).toMatch(/color: var\(--home-card-muted\); font-size: var\(--fs-xs\);[\s\S]*text-overflow: ellipsis; white-space: nowrap;/);
   const tokens = readFileSync('src/styles/tokens.css', 'utf8');
   expect(tokens).toMatch(/--home-card: #141414;/);
   expect(tokens).toMatch(/--home-card-muted: #9a9a9a;/);

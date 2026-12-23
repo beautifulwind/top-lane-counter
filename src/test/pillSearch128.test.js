@@ -8,7 +8,7 @@ const body = (selector) => css.split('\n').find((l) => l.startsWith(`${selector}
 test('알약 검색창 입력칸: 투명 배경 · 오른쪽 둥근 모양 · 네모 테두리 없음, 전역 규칙보다 높은 우선순위(#)', () => {
   const rule = body('.pill-search input:not(#_)');
   expect(rule).toContain('background: transparent;');
-  expect(rule).toContain('border-radius: 0 999px 999px 0;');
+  expect(rule).toContain('border-radius: 0 var(--radius-pill) var(--radius-pill) 0;');
   expect(rule).toContain('outline: 2px solid transparent;');
 });
 

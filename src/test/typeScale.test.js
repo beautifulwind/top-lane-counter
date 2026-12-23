@@ -22,10 +22,11 @@ test('글자 단계: 페이지 제목 28(넓은 화면 32) > 섹션 제목 20 > 
   expect(tokens).toMatch(/--fs-3xl:\s*32px/);
   expect(tokens).toMatch(/--fs-section:\s*20px/);
   expect(tokens).toMatch(/--fs-xl:\s*22px/);
+  expect(tokens).toMatch(/--fw-bold:\s*700/);
   expect(rule('.doc-title')).toContain('font-size: var(--fs-2xl)');
   expect(rule('.section-title')).toContain('font-size: var(--fs-section)');
   for (const sel of ['.build-name', '.sub-head h2', '.sub-head h3']) {
-    expect(rule(sel), sel).toMatch(/font-family: var\(--font-body\); font-weight: 700; font-size: var\(--fs-lg\)/);
+    expect(rule(sel), sel).toMatch(/font-family: var\(--font-body\); font-weight: var\(--fw-bold\); font-size: var\(--fs-lg\)/);
   }
   expect(rule('.brand')).toContain('font-size: var(--fs-lg)'); // 상단 바 사이트 이름 18px
 });
