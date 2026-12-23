@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
+import HomeVsRegulars from '../components/HomeVsRegulars';
 import { homePage, matchupPage } from '../prerender/html';
 import { pickPopularMatchups } from '../lib/popularMatchups';
 import { CHAMPION_HUB_LINK, DEFAULT_DESCRIPTION, HOME_FAQ, HOME_H1, homeJsonLd, relatedIds } from '../lib/seoText';
@@ -92,4 +93,17 @@ test('상대법 화면: 「다리우스를 이기는 다른 챔피언」(지금 
   const preSec = pre.querySelector('section.related-matchups');
   expect(classesOf(preSec)).toEqual(classesOf(sec));
   expect([...preSec.querySelectorAll('a.hub-link')].map((a) => [a.getAttribute('href'), a.textContent])).toEqual(links);
+});
+
+test('CLS 빈 자리: 단골 칸은 챔피언 목록을 받는 동안만 같은 높이 빈 자리(원본 HTML과 같은 모양), 못 받으면 없음. 알약은 받는 동안 빈 자리, 0개면 없음', async () => {
+  const one = render(<MemoryRouter><HomeVsRegulars champions={null} pending /></MemoryRouter>);
+  expect(one.container.innerHTML).toBe('<section class="section rg-regulars" aria-hidden="true"><div class="rg-hold"></div></section>');
+  one.unmount();
+  const two = render(<MemoryRouter><HomeVsRegulars champions={null} /></MemoryRouter>);
+  expect(two.container.innerHTML).toBe('');
+  two.unmount();
+  const { container } = start('/');
+  expect(container.querySelector('.home-title-row .build-count-hold')).not.toBeNull();
+  await waitFor(() => expect(container.querySelector('a.build-count')).not.toBeNull());
+  expect(container.querySelector('.build-count-hold')).toBeNull();
 });

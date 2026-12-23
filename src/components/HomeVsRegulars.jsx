@@ -38,7 +38,7 @@ function useSectionView(ref, ready) {
  * 비어 있으면 카드 전체가 고르기 버튼(왼쪽 점선 원 +). 고른 뒤에는 카드 = 링크, 왼쪽 초상 = 따로 있는 「내 챔피언 바꾸기」 버튼
  * (링크 안에 넣지 않고 위에 겹쳐 놓아 눌러도 이동하지 않는다).
  */
-export default function HomeVsRegulars({ champions }) {
+export default function HomeVsRegulars({ champions, pending = false }) {
   const navigate = useNavigate();
   const auth = useAuth();
   const [stored, setStored] = useState(loadVsChampion);
@@ -64,7 +64,8 @@ export default function HomeVsRegulars({ champions }) {
     return () => { live = false; };
   }, [mine]);
 
-  if (!ready) return null;
+  // 6-186: 챔피언 목록을 받는 동안은 같은 높이 빈 자리(원본 HTML src/prerender/html.js와 같은 모양) — 홈 첫 화면 CLS. 못 받으면 섹션 없음
+  if (!ready) return pending ? <section className="section rg-regulars" aria-hidden="true"><div className="rg-hold" /></section> : null;
 
   const name = (id) => byId[id]?.name ?? id;
   const current = found.mine === mine ? found : null;

@@ -34,10 +34,12 @@ const breadcrumb = (items) => ({
 // ---------------- 화면별: { title, description, path, jsonLd, body, noindex } — body가 null이면 본문은 원본 그대로 ----------------
 
 // 홈 격자의 그림은 자리만 둔다 — 화면이 바로 이어서 다른 섹션부터 그리므로 미리 받으면 그만큼 늦어진다
-// 6-186: 화면(Home.jsx)과 같은 순서·class — h1 → /builds 링크 줄 → 인기 빌드 빈 자리(HomePopularBuilds 받는 중과 같은 모양, CLS) → 허브 → 많이 찾는 상대법 → FAQ
+// 6-186: 화면(Home.jsx)과 같은 순서·class — h1 → /builds 링크 줄(+ 알약 빈 자리) → 인기 빌드·단골 칸 빈 자리(화면이 받는 중과 같은 모양, CLS) → 허브 → 많이 찾는 상대법 → FAQ
 const sectionHead = (title, id) => `<div class="section-head"><h2 class="section-title"${id ? ` id="${id}"` : ''}>${esc(title)}</h2></div>`;
 const hubLinks = (links) => `<ul class="hub-links">${links.map(([href, label]) => `<li><a href="${esc(href)}" class="hub-link">${esc(label)}</a></li>`).join('')}</ul>`;
 const hubBack = (href, label) => `<p class="hub-back"><a href="${esc(href)}" class="hub-back-link">${esc(label)}</a></p>`;
+/** 「내 챔피언으로 탑 단골 이기기」 빈 자리 (HomeVsRegulars가 챔피언 목록을 받는 동안과 같은 모양) */
+export const REGULARS_HOLD = '<section class="section rg-regulars" aria-hidden="true"><div class="rg-hold"></div></section>';
 export const POPULAR_HOLD = '<section class="section home-pop" aria-hidden="true"><div class="section-head"><span class="home-pop-hold-head"></span></div><div class="home-pop-hold"></div></section>';
 export const faqHtml = () => `<section class="section home-faq" aria-labelledby="home-faq-title">${sectionHead(HOME_FAQ_TITLE, 'home-faq-title')}`
   + `<dl class="faq-list">${HOME_FAQ.map(([q, a]) => `<div class="faq-item"><dt class="faq-q">${esc(q)}</dt><dd class="faq-a">${esc(a)}</dd></div>`).join('')}</dl></section>`;
@@ -54,8 +56,8 @@ export function homePage(counts, champs, popular = null) {
     path: '/',
     jsonLd: homeJsonLd(SITE_NAME, SITE_SEO_NAME),
     body: rows.length === 0 ? null : `<h1 class="doc-title home-title">${esc(HOME_H1)}</h1>`
-      + `<div class="home-title-row"><a href="/builds" class="home-title-link">${esc(HOME_BUILDS_LINK)}</a></div>`
-      + POPULAR_HOLD
+      + `<div class="home-title-row"><a href="/builds" class="home-title-link">${esc(HOME_BUILDS_LINK)}</a><span class="build-count-hold" aria-hidden="true"></span></div>`
+      + POPULAR_HOLD + REGULARS_HOLD
       + `<section class="section">${sectionHead(HOME_HUB_TITLE)}`
       + `<p class="lead home-champ-lead">${esc(HOME_LEAD)}</p>`
       + `<ul class="champ-grid">${rows.map(([id]) => `<li><a href="/champion/${esc(id)}" class="champ-cell"><i class="pre-icon"></i><span>${esc(champs.get(id).name)}</span></a></li>`).join('')}</ul></section>`

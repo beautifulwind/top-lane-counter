@@ -83,14 +83,16 @@ test('홈: WebSite, 상대법이 있는 챔피언 링크 (많은 순)', async ()
   expect(ld['@graph'][1].mainEntity.map((e) => [e.name, e.acceptedAnswer.text])).toEqual(HOME_FAQ);
   expect([...doc.querySelectorAll('.champ-cell')].map((a) => a.getAttribute('href'))).toEqual(['/champion/Fiora', '/champion/Darius']);
   expect([...doc.querySelectorAll('.champ-cell')].map((a) => a.textContent)).toEqual(['피오라', '다리우스']); // 격자는 이름만
-  // 6-186: 화면과 같은 순서 — h1 → /builds 링크 줄 → 인기 빌드 빈 자리 → 허브 → 많이 찾는 상대법 → FAQ
+  // 6-186: 화면과 같은 순서 — h1 → /builds 링크 줄(+ 알약 빈 자리) → 인기 빌드·단골 칸 빈 자리 → 허브 → 많이 찾는 상대법 → FAQ
   const main = doc.querySelector('main');
-  expect([...main.children].map((e) => e.className)).toEqual(['doc-title home-title', 'home-title-row', 'section home-pop', 'section', 'section home-matchups', 'section home-faq']);
+  expect([...main.children].map((e) => e.className)).toEqual(['doc-title home-title', 'home-title-row', 'section home-pop', 'section rg-regulars', 'section', 'section home-matchups', 'section home-faq']);
   expect(main.querySelector('h1').textContent).toBe(HOME_H1);
   expect(main.querySelector('.home-title-row a.home-title-link').getAttribute('href')).toBe('/builds');
   expect(main.querySelector('.home-pop .home-pop-hold')).not.toBeNull();
-  expect(main.children[3].querySelector('h2').textContent).toBe(HOME_HUB_TITLE);
-  expect(main.children[3].querySelector('.lead').textContent).toBe(HOME_LEAD);
+  expect(main.querySelector('.rg-regulars .rg-hold')).not.toBeNull();
+  expect(main.querySelector('.home-title-row .build-count-hold')).not.toBeNull();
+  expect(main.children[4].querySelector('h2').textContent).toBe(HOME_HUB_TITLE);
+  expect(main.children[4].querySelector('.lead').textContent).toBe(HOME_LEAD);
   expect([...main.querySelectorAll('.home-matchups a.hub-link')].map((a) => [a.getAttribute('href'), a.textContent])).toEqual([
     ['/champion/Fiora/counter/Sett', '세트 vs 피오라 상대법'], ['/champion/Darius/counter/Fiora', '피오라 vs 다리우스 상대법']]);
   expect([...main.querySelectorAll('.faq-item')].map((e) => [e.querySelector('dt').textContent, e.querySelector('dd').textContent])).toEqual(HOME_FAQ);

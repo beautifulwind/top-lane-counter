@@ -68,10 +68,11 @@ export default function Home() {
   const champions = useLiveChampions(loaded);
   const [query, setQuery] = useState('');
   // 등록된 빌드 수 (6-78): 챔피언 격자를 기다리지 않고 따로 받는다. 실패·0개면 조용히 숨긴다
-  const [buildCount, setBuildCount] = useState(0);
+  // 6-186: 받는 동안(null)은 알약 크기 빈 자리 — 좁은 폰에서 알약이 아랫줄로 내려가며 밀리지 않게 (원본 HTML도 같다)
+  const [buildCount, setBuildCount] = useState(null);
   useEffect(() => {
     let live = true;
-    getPublicBuildCount().then((n) => { if (live) setBuildCount(n); }, () => {});
+    getPublicBuildCount().then((n) => { if (live) setBuildCount(n); }, () => { if (live) setBuildCount(0); });
     return () => { live = false; };
   }, []);
 
@@ -114,7 +115,7 @@ export default function Home() {
 
   const sections = {
     popular: <HomePopularBuilds key="popular" />,
-    vsRegulars: <HomeVsRegulars key="vsRegulars" champions={champions} />,
+    vsRegulars: <HomeVsRegulars key="vsRegulars" champions={champions} pending={!champions && !error} />,
     champions: (champions || !error) ? (
       <section className="section" key="champions">
         <SectionHead icon={CrosshairIcon} count={gridReady && !(tokens.length >= 2 && filtered.length === 0) ? filtered.length : undefined}>{HOME_HUB_TITLE}</SectionHead>
@@ -164,6 +165,7 @@ export default function Home() {
         <Link to="/builds" className="home-title-link" data-ga-click="cta_click" data-ga-cta="home_title">
           {HOME_BUILDS_LINK}<ChevronIcon size={20} className="home-title-go" />
         </Link>
+        {buildCount === null && <span className="build-count-hold" aria-hidden="true" />}
         {buildCount > 0 && <BuildCountBadge count={buildCount} gaCta="home_pill" />}
       </div>
       {HOME_SECTIONS.map((k) => sections[k])}
