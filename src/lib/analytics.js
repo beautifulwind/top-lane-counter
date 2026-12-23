@@ -358,6 +358,7 @@ export const GA_EVENTS = {
   screen_leave: ['screen', 'engaged_seconds', 'max_scroll_pct', 'transport_type'],
   not_found_view: ['view_path'],
   load_error_view: ['screen'],
+  chunk_poisoned: ['file', 'count', 'screen'], // 6-185: 엣지에 잘못 저장된 화면 파일(file = 파일 이름 하나, count = 그런 파일 수)
   api_error: ['screen', 'error_kind'],
   slow_load: ['screen', 'bucket'],
   login_wall_view: ['screen', 'in_app'],

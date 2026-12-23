@@ -1,0 +1,68 @@
+# 배포 뒤 점검 (SPEC 6-185): 실제 주소의 HTML이 가리키는 /assets/ 파일과 진입 JS 안의 화면 파일이
+# JS·CSS로 오는지 본다. 배포 순간 index.html이 화면 파일 이름으로 엣지에 1년 저장되는 문제를 몇 분 안에 알아채기 위해서다.
+# 이상이 있으면 파일 이름·cf-cache-status·age와 Purge 안내를 출력하고 실패로 끝난다(GitHub이 메일로 알린다). 자동 Purge는 하지 않는다.
+# - main 푸시: 그 커밋의 Cloudflare Pages 체크가 끝나길 기다린 뒤, 모든 엣지에 퍼질 시간을 더 기다리고 점검한다.
+# - 하루 한 번 자동 배포(daily-deploy.yml): 배포 훅에는 커밋 체크가 없어 정해진 시간을 기다린 뒤 점검한다.
+# - 수동 실행: 기다리지 않고 바로 점검한다(Purge 뒤 확인용).
+name: Post-deploy check
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      wait_seconds:
+        description: 점검 전에 기다릴 시간(초)
+        type: number
+        default: 0
+  workflow_call:
+    inputs:
+      wait_seconds:
+        type: number
+        default: 420
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: post-deploy-check-${{ github.sha }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cloudflare Pages 배포가 끝나길 기다림 (main 푸시)
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 80); do
+            state=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/check-runs" \
+              --jq '[.check_runs[] | select(.app.slug == "cloudflare-workers-and-pages")][0] | (.status // "") + " " + (.conclusion // "")' 2>/dev/null || true)
+            echo "Cloudflare Pages: ${state:-아직 없음}"
+            case "$state" in
+              "completed success") exit 0 ;;
+              completed*) echo "::error::Cloudflare Pages 배포가 성공하지 않았습니다 ($state). 사이트는 이전 배포 그대로일 수 있습니다."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::20분 안에 Cloudflare Pages 배포가 끝나지 않았습니다."
+          exit 1
+
+      - name: 모든 엣지에 새 파일이 퍼질 때까지 기다림
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then wait=180; else wait="${{ inputs.wait_seconds }}"; fi
+          echo "${wait:-0}초 기다립니다."
+          sleep "${wait:-0}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 화면 파일 점검
+        run: node scripts/check-deployed-assets.mjs https://topsinbyeongja.com

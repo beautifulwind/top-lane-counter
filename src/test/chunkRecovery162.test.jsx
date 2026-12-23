@@ -54,6 +54,8 @@ beforeEach(async () => {
   sessionStorage.clear();
   Object.defineProperty(window, 'location', { configurable: true, value: { ...realLocation, reload } });
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  // 6-185: 새로고침 전 파일 다시 받기 — 기본은 정상 파일이 온다(엣지 오염 없음)
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 200, headers: { 'content-type': 'application/javascript' } })));
   await freshPage();
 });
 afterEach(() => {
@@ -61,6 +63,7 @@ afterEach(() => {
   mods?.recovery.resetChunkRecoveryForTest();
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
   if (realSW) Object.defineProperty(navigator, 'serviceWorker', realSW);
   else delete navigator.serviceWorker;
@@ -89,6 +92,7 @@ test('기다리는 워커가 넘겨받지 않으면 3초 뒤 일반 새로고침
   await withWorker(true);
   vi.useFakeTimers({ toFake: ['setTimeout'] });
   expect(mods.recovery.recoverFromChunkError()).toBe(true);
+  await mods.recovery.recoverySettledForTest(); // 6-185: 다시 받기가 끝난 뒤 새로고침
   expect(postMessage).toHaveBeenCalledTimes(1);
   expect(reload).not.toHaveBeenCalled();
   vi.advanceTimersByTime(mods.recovery.SW_SWAP_FALLBACK_MS);
@@ -123,6 +127,7 @@ test('vite:preloadError는 같은 복구를 부르고, 새로고침을 시작했
   expect(mods.recovery.startChunkRecovery(false)).toBe(false); // 한 번만 등록
   const e = preloadError();
   expect(e.defaultPrevented).toBe(true);
+  await mods.recovery.recoverySettledForTest();
   expect(reload).toHaveBeenCalledTimes(1);
   expect(Number(sessionStorage.getItem(mods.recovery.CHUNK_RECOVERY_KEY))).toBe(clock);
 });
@@ -131,6 +136,7 @@ test('vite:preloadError + 기다리는 워커 → SKIP_WAITING 경로', async ()
   await withWorker(true);
   mods.recovery.startChunkRecovery(false);
   expect(preloadError().defaultPrevented).toBe(true);
+  await mods.recovery.recoverySettledForTest();
   expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
 });
 
@@ -185,6 +191,7 @@ test('다른 화면이 성공해도 시각은 지워지지 않는다 → 60초 �
 test('기기 시계가 뒤로 간 값(미래 시각 저장)은 막지 않는다 — 한 번 복구하고 그 시각으로 다시 막는다', async () => {
   sessionStorage.setItem(mods.recovery.CHUNK_RECOVERY_KEY, String(clock + 3_600_000));
   expect(mods.recovery.recoverFromChunkError()).toBe(true);
+  await mods.recovery.recoverySettledForTest();
   await freshPage();
   expect(mods.recovery.recoverFromChunkError()).toBe(false);
   expect(reload).toHaveBeenCalledTimes(1);
@@ -198,6 +205,7 @@ const PATHS = {
   preloadError: async () => { mods.recovery.startChunkRecovery(false); preloadError(); },
   directCall: async () => { mods.recovery.recoverFromChunkError(); },
 };
+const settle = async () => { await mods.recovery.recoverySettledForTest(); }; // 6-185: 다시 받기가 끝날 때까지(그 화면을 닫기 전에)
 for (const [name, fail] of Object.entries(PATHS)) {
   test(`무한 새로고침 없음 — ${name}: 계속 실패해도 60초마다 최대 1번`, async () => {
     const at = [];
@@ -205,6 +213,7 @@ for (const [name, fail] of Object.entries(PATHS)) {
     for (let s = 0; s < 300; s += 1) {
       await freshPage();
       await fail();
+      await settle();
       cleanup();
       clock += 1000;
     }
@@ -303,7 +312,7 @@ test('조각 오류 화면: [다시 시도] 없이 [새로고침]만 — 같은 
   expect(screen.getByText(/새 버전이 배포되었거나 연결이 불안정할 수 있습니다/)).toBeDefined();
   expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '새로고침' }));
-  expect(reload).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1)); // 6-185: 정리·다시 받기 뒤 새로고침
 });
 
 test('MIME 오류 문구도 조각 오류로 본다', () => {
@@ -316,7 +325,7 @@ test('조각 오류 화면 [새로고침] + 기다리는 워커 → SKIP_WAITING
   await withWorker(true);
   showError(new TypeError('Failed to fetch dynamically imported module'));
   fireEvent.click(screen.getByRole('button', { name: '새로고침' }));
-  expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+  await vi.waitFor(() => expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })); // 6-185: 정리·다시 받기 뒤
   expect(reload).not.toHaveBeenCalled();
   swHandlers.controllerchange();
   expect(reload).toHaveBeenCalledTimes(1);

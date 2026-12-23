@@ -107,6 +107,11 @@ export function applyUpdate() {
   else window.location.reload();
 }
 
+/** 6-185: 서비스 워커 새 버전이 있는지 지금 확인한다(오류 화면 [새로고침]). 등록 전·앱에서는 아무것도 하지 않는다. 등록 해제는 하지 않는다 */
+export function checkForUpdate() {
+  return registration ? registration.update().then(() => {}) : Promise.resolve();
+}
+
 /** 6-162: 기다리는 새 워커가 있는가 (조각 복구·오류 화면 버튼이 교체 새로고침을 고를 때). 등록 전·앱에서는 false */
 export const hasWaitingWorker = () => Boolean(registration?.waiting);
 

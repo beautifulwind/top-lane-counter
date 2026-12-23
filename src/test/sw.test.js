@@ -67,11 +67,50 @@ describe('서비스 워커 캐시 규칙', () => {
     const { handlers } = load();
     expect(run(handlers, 'https://site.test/assets/a.js', { method: 'POST' }).handled).toBe(false);
   });
-  it('HTML이 돌아오면(없는 파일에 index.html) 저장하지 않는다', async () => {
+  it('HTML이 돌아오면(없는 파일에 index.html) 저장하지 않는다 — 원본에도 없으면(옛 파일) 처음 응답 그대로', async () => {
     const { handlers, cache, fetchMock } = load();
-    fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } }));
-    await run(handlers, 'https://site.test/assets/old-chunk.js').promise;
+    fetchMock.mockImplementation(async () => new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } }));
+    const res = await run(handlers, 'https://site.test/assets/old-chunk.js').promise;
     expect(cache.put).not.toHaveBeenCalled();
+    expect(res.headers.get('content-type')).toBe('text/html');
+    expect(fetchMock).toHaveBeenCalledTimes(2); // 6-185: 쿼리를 붙여 원본을 한 번 더 확인
+  });
+  it('6-185: 화면 파일 자리에 HTML(엣지에 잘못 저장)이 오면 쿼리 붙인 주소로 원본을 받아 돌려주고, 원래 주소로 저장한다', async () => {
+    const { handlers, cache, fetchMock } = load();
+    fetchMock
+      .mockResolvedValueOnce(new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } }))
+      .mockResolvedValueOnce(new Response('export default 1', { status: 200, headers: { 'content-type': 'application/javascript' } }));
+    const res = await run(handlers, 'https://site.test/assets/DocView-abc.js').promise;
+    expect(await res.text()).toBe('export default 1');
+    expect(res.headers.get('content-type')).toBe('application/javascript');
+    expect(res.url).toBe(''); // 새 Response — 모듈 기준 주소는 원래 요청 주소
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toMatch(/^https:\/\/site\.test\/assets\/DocView-abc\.js\?tlc_r=[0-9a-z]+$/);
+    expect(init).toMatchObject({ cache: 'no-store', credentials: 'same-origin' });
+    expect(cache.put).toHaveBeenCalledTimes(1);
+    expect(cache.put.mock.calls[0][0].url).toBe('https://site.test/assets/DocView-abc.js');
+  });
+  it('6-185: 원본 다시 받기가 실패하면(연결 끊김) 처음 응답 그대로, 저장하지 않는다', async () => {
+    const { handlers, cache, fetchMock } = load();
+    fetchMock
+      .mockResolvedValueOnce(new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } }))
+      .mockRejectedValueOnce(new TypeError('offline'));
+    const res = await run(handlers, 'https://site.test/assets/a-1.js').promise;
+    expect(res.headers.get('content-type')).toBe('text/html');
+    expect(cache.put).not.toHaveBeenCalled();
+  });
+  it('6-185: HTML이 아닌 오류 응답(404 등)은 다시 받지 않는다', async () => {
+    const { handlers, fetchMock } = load();
+    fetchMock.mockResolvedValueOnce(new Response('no', { status: 404, headers: { 'content-type': 'text/plain' } }));
+    await run(handlers, 'https://site.test/assets/missing.js').promise;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it('6-185: chunkRecovery의 쿼리 이름과 같다', async () => {
+    const { BYPASS_PARAM } = await import('../lib/chunkRecovery');
+    expect(code).toContain(`searchParams.set('${BYPASS_PARAM}'`);
+  });
+  it('6-185: 서비스 워커는 스스로 등록을 해제하지 않는다(웹 푸시 구독 유지)', () => {
+    expect(code).not.toMatch(/unregister/);
   });
   it('오류 응답은 저장하지 않는다', async () => {
     const { handlers, cache, fetchMock } = load();

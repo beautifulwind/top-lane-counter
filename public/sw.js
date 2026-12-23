@@ -31,6 +31,21 @@ function isStaticFile(url) {
   return url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/');
 }
 
+function isHtml(res) {
+  return (res.headers.get('content-type') || '').includes('text/html');
+}
+
+/** 6-185: 엣지 저장과 다른 주소(쿼리 tlc_r — src/lib/chunkRecovery.js BYPASS_PARAM과 같다)로 원본을 받는다. 파일이 오면 원래 주소의 응답처럼 만들어 돌려주고, 아니면 null */
+function fetchBypass(req) {
+  const url = new URL(req.url);
+  url.searchParams.set('tlc_r', Date.now().toString(36));
+  return fetch(url.toString(), { cache: 'no-store', credentials: 'same-origin' }).then((res) => {
+    if (!res.ok || isHtml(res)) return null;
+    // 새 Response로 감싸 주소(response.url)를 비운다 — 모듈의 기준 주소·식별이 원래 주소 그대로가 되게
+    return res.blob().then((body) => new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers }));
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -52,9 +67,18 @@ self.addEventListener('fetch', (event) => {
       if (hit) return hit;
       return fetch(req).then((res) => {
         // 정상 응답이면서 HTML이 아닐 때만 저장 (없는 파일에 index.html이 200으로 오는 경우를 막는다)
-        const type = res.headers.get('content-type') || '';
-        if (res.ok && !type.includes('text/html')) cache.put(req, res.clone());
-        return res;
+        if (res.ok && !isHtml(res)) {
+          cache.put(req, res.clone());
+          return res;
+        }
+        // 6-185: 화면 파일 자리에 HTML이 오면(배포 순간 엣지·브라우저에 잘못 저장된 응답) 쿼리를 붙여 원본을 한 번 더 받는다.
+        // 원본에 파일이 있으면 그것을 원래 주소의 응답으로 돌려주고 저장한다. 원본에도 없으면(옛 파일) 처음 응답 그대로 → 화면의 조각 복구
+        if (!isHtml(res)) return res;
+        return fetchBypass(req).then((fresh) => {
+          if (!fresh) return res;
+          cache.put(req, fresh.clone());
+          return fresh;
+        }, () => res);
       });
     })),
   );

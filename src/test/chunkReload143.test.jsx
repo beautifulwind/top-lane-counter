@@ -14,8 +14,10 @@ beforeEach(() => {
   resetChunkRecoveryForTest();
   Object.defineProperty(window, 'location', { configurable: true, value: { ...realLocation, reload } });
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  // 6-185: 새로고침 전 파일 다시 받기 — 정상 파일이 온다
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 200, headers: { 'content-type': 'application/javascript' } })));
 });
-afterEach(() => { cleanup(); Object.defineProperty(window, 'location', { configurable: true, value: realLocation }); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); Object.defineProperty(window, 'location', { configurable: true, value: realLocation }); vi.restoreAllMocks(); });
 
 const failing = () => lazyPage(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module')));
 const okPage = () => lazyPage(() => Promise.resolve({ default: () => <p>불러왔습니다</p> }));

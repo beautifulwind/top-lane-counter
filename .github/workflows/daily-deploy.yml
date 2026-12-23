@@ -1,6 +1,7 @@
 # 하루 한 번 Cloudflare Pages를 다시 배포한다 (SPEC 6-180).
 # 빌드가 공개 상대법으로 sitemap.xml을 새로 만들기 때문에, 푸시가 없는 날에도 새 상대법이 사이트맵에 들어간다.
 # 배포 훅 주소는 아는 사람이면 누구나 배포할 수 있는 비밀 값이라 저장소 시크릿에만 둔다.
+# 6-185: 배포를 요청한 뒤 post-deploy-check.yml로 화면 파일이 JS·CSS로 오는지 점검한다(빌드·전파 시간을 기다린 뒤).
 name: Daily deploy
 
 on:
@@ -32,3 +33,12 @@ jobs:
             exit 1
           fi
           echo "배포를 요청했습니다. 결과는 Cloudflare Pages의 Deployments에서 확인합니다."
+
+  check:
+    needs: deploy
+    permissions:
+      contents: read
+      checks: read
+    uses: ./.github/workflows/post-deploy-check.yml
+    with:
+      wait_seconds: 420 # 빌드(보통 2~3분) + 엣지 전파 여유
