@@ -1,7 +1,11 @@
 // 원본 HTML 조각 (SPEC 6-181). 화면(React)과 같은 문구·같은 class를 쓴다. 회원이 쓴 글은 모두 esc를 거친다.
 import { SITE_NAME, SITE_SEO_NAME, SITE_TAGLINE } from '../lib/legal.js';
 import { matchupTitle } from '../lib/josa.js';
-import { DEFAULT_DESCRIPTION, SITE_ORIGIN, canonicalUrl, championSeo, matchupHeading, matchupSeo, championAliasLine, matchupAliasLine } from '../lib/seoText.js';
+import {
+  DEFAULT_DESCRIPTION, SITE_ORIGIN, canonicalUrl, championSeo, matchupHeading, matchupSeo, championAliasLine, matchupAliasLine,
+  CHAMPION_HUB_LINK, HOME_BUILDS_LINK, HOME_FAQ, HOME_FAQ_TITLE, HOME_H1, HOME_HUB_TITLE, HOME_LEAD, HOME_MATCHUPS_TITLE, homeJsonLd, relatedMore, relatedTitle,
+} from '../lib/seoText.js';
+import { matchupHref } from '../lib/popularMatchups.js';
 import { iconUrl } from './data.js';
 
 export const SHARE_IMAGE = `${SITE_ORIGIN}/og/share.png`;
@@ -30,20 +34,41 @@ const breadcrumb = (items) => ({
 // ---------------- 화면별: { title, description, path, jsonLd, body, noindex } — body가 null이면 본문은 원본 그대로 ----------------
 
 // 홈 격자의 그림은 자리만 둔다 — 화면이 바로 이어서 다른 섹션부터 그리므로 미리 받으면 그만큼 늦어진다
-/** counts = [[챔피언 id, 상대법 수]] | null(못 받음), champs = Map */
-export function homePage(counts, champs) {
+// 6-186: 화면(Home.jsx)과 같은 순서·class — h1 → /builds 링크 줄 → 인기 빌드 빈 자리(HomePopularBuilds 받는 중과 같은 모양, CLS) → 허브 → 많이 찾는 상대법 → FAQ
+const sectionHead = (title, id) => `<div class="section-head"><h2 class="section-title"${id ? ` id="${id}"` : ''}>${esc(title)}</h2></div>`;
+const hubLinks = (links) => `<ul class="hub-links">${links.map(([href, label]) => `<li><a href="${esc(href)}" class="hub-link">${esc(label)}</a></li>`).join('')}</ul>`;
+const hubBack = (href, label) => `<p class="hub-back"><a href="${esc(href)}" class="hub-back-link">${esc(label)}</a></p>`;
+export const POPULAR_HOLD = '<section class="section home-pop" aria-hidden="true"><div class="section-head"><span class="home-pop-hold-head"></span></div><div class="home-pop-hold"></div></section>';
+export const faqHtml = () => `<section class="section home-faq" aria-labelledby="home-faq-title">${sectionHead(HOME_FAQ_TITLE, 'home-faq-title')}`
+  + `<dl class="faq-list">${HOME_FAQ.map(([q, a]) => `<div class="faq-item"><dt class="faq-q">${esc(q)}</dt><dd class="faq-a">${esc(a)}</dd></div>`).join('')}</dl></section>`;
+
+/** counts = [[챔피언 id, 상대법 수]] | null(못 받음), champs = Map, popular = [{ target, mine }] | null */
+export function homePage(counts, champs, popular = null) {
   const rows = (counts ?? []).filter(([id]) => champs.has(id))
     .sort((a, b) => b[1] - a[1] || champs.get(a[0]).name.localeCompare(champs.get(b[0]).name, 'ko'));
+  const matchups = (popular ?? []).filter((m) => champs.has(m.target) && champs.has(m.mine))
+    .map((m) => [matchupHref(m.target, m.mine), matchupHeading(champs.get(m.mine).name, champs.get(m.target).name)]);
   return {
     title: SITE_SEO_NAME,
     description: DEFAULT_DESCRIPTION,
     path: '/',
-    jsonLd: { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, alternateName: SITE_SEO_NAME, url: canonicalUrl('/'), inLanguage: 'ko' },
-    body: rows.length === 0 ? null : '<div class="home-title-row"><h1 class="doc-title home-title"><a href="/builds" class="home-title-link">전체 빌드 둘러보기</a></h1></div>'
-      + '<section class="section"><div class="section-head"><h2 class="section-title">상대 챔피언</h2></div>'
-      + '<p class="lead home-champ-lead">라인에서 만난 상대를 고르면, 그 챔피언을 이기는 상대법과 공략을 볼 수 있습니다.</p>'
-      + `<ul class="champ-grid">${rows.map(([id]) => `<li><a href="/champion/${esc(id)}" class="champ-cell"><i class="pre-icon"></i><span>${esc(champs.get(id).name)}</span></a></li>`).join('')}</ul></section>`,
+    jsonLd: homeJsonLd(SITE_NAME, SITE_SEO_NAME),
+    body: rows.length === 0 ? null : `<h1 class="doc-title home-title">${esc(HOME_H1)}</h1>`
+      + `<div class="home-title-row"><a href="/builds" class="home-title-link">${esc(HOME_BUILDS_LINK)}</a></div>`
+      + POPULAR_HOLD
+      + `<section class="section">${sectionHead(HOME_HUB_TITLE)}`
+      + `<p class="lead home-champ-lead">${esc(HOME_LEAD)}</p>`
+      + `<ul class="champ-grid">${rows.map(([id]) => `<li><a href="/champion/${esc(id)}" class="champ-cell"><i class="pre-icon"></i><span>${esc(champs.get(id).name)}</span></a></li>`).join('')}</ul></section>`
+      + (matchups.length ? `<section class="section home-matchups" aria-labelledby="home-matchups-title">${sectionHead(HOME_MATCHUPS_TITLE, 'home-matchups-title')}${hubLinks(matchups)}</section>` : '')
+      + faqHtml(),
   };
+}
+
+/** 상대법 화면 맨 아래 (6-186, 화면 RelatedMatchups와 같은 모양). related = 챔피언 목록 [{ id, name }] */
+function relatedHtml(target, related) {
+  const list = related.length === 0 ? ''
+    : sectionHead(relatedTitle(target.name), 'related-title') + hubLinks(related.map((c) => [matchupHref(target.id, c.id), matchupHeading(c.name, target.name)]));
+  return `<section class="section related-matchups"${related.length ? ' aria-labelledby="related-title"' : ''}>${list}${hubBack(`/champion/${target.id}`, relatedMore(target.name))}</section>`;
 }
 
 /** list = { total, items } | null(못 받음) */
@@ -71,7 +96,7 @@ export function championPage(champ, list, champs) {
       + (list.total === 0
         ? '<div class="invite-card"><p class="invite-title">아직 비어 있습니다. 첫 기여자가 되어 주세요.</p></div>'
         : `<ol class="counter-list cards">${rows}</ol>`)
-      + '</section></article>',
+      + `</section>${hubBack('/', CHAMPION_HUB_LINK)}</article>`,
   };
 }
 
@@ -85,7 +110,7 @@ export function pickBuild(builds, wanted) {
 }
 
 /** row = 공개 상대법 | null(미등록) | undefined(못 받음) */
-export function matchupPage(target, mine, row, wanted = null) {
+export function matchupPage(target, mine, row, wanted = null, related = []) {
   const path = `/champion/${target.id}/counter/${mine.id}`;
   const heading = matchupHeading(mine.name, target.name);
   const { build, index } = pickBuild(row?.builds, wanted);
@@ -94,11 +119,11 @@ export function matchupPage(target, mine, row, wanted = null) {
   const top = `<article><nav class="crumbs"><a href="/">홈</a> › <a href="/champion/${esc(target.id)}">${esc(target.name)}</a> › ${esc(mine.name)}</nav>`;
   const sub = `<p class="doc-sub">${esc(matchupTitle(mine.name, target.name))}</p>${aliasP(matchupAliasLine(mine, target))}`;
   let body = null;
-  if (row === null) body = `${top}${h1(heading)}${sub}<p class="empty">아직 등록되지 않은 상대법입니다. 지금 등록하면 바로 공개됩니다.</p></article>`;
+  if (row === null) body = `${top}${h1(heading)}${sub}<p class="empty">아직 등록되지 않은 상대법입니다. 지금 등록하면 바로 공개됩니다.</p>${relatedHtml(target, related)}</article>`;
   else if (row) {
     const side = (c, cls, role) => `<div class="vs-side ${cls}">${icon(c.id, 64)}<span class="vs-role">${role}</span><strong>${esc(c.name)}</strong></div>`;
     body = `${top}<header class="vs-card">${side(mine, 'mine', '플레이할 챔피언')}<span class="vs" aria-hidden="true">VS</span>${side(target, 'enemy', '상대')}</header>`
-      + `<div class="title-row"><div>${h1(heading, seo)}${sub}</div></div>${build ? buildHtml(build, index, one(row.matchup_docs)) : '<p class="empty">공개된 빌드가 없습니다.</p>'}</article>`;
+      + `<div class="title-row"><div>${h1(heading, seo)}${sub}</div></div>${build ? buildHtml(build, index, one(row.matchup_docs)) : '<p class="empty">공개된 빌드가 없습니다.</p>'}${relatedHtml(target, related)}</article>`;
   }
   return {
     title: withSite(seo ? seo.title : heading),

@@ -3290,3 +3290,14 @@ RLS 원칙:
 - **오류 화면 [새로고침]** (`cleanRefresh`, 조각 오류·엣지 오염 화면만): 서비스 워커 저장소(`tlc-static-*`)에서 `/assets/` 파일만 지우고(오프라인 화면·아이콘 유지) → 서비스 워커 새 버전 확인(`checkForUpdate`, 등록 해제 없음) → 파일 다시 받기 → 새로고침(기다리는 워커가 있으면 교체). 5초가 지나면 기다리지 않고 새로고침. 자동 복구 시각은 바꾸지 않는다. 일반 오류 화면의 [새로고침]은 그대로.
 - **앱(Capacitor)**: 화면 파일이 앱 안에 있어(`webDir: dist`) 엣지와 무관 — `isNativeApp()`이면 다시 받기·저장소 정리를 모두 건너뛰고 지금처럼 바로 새로고침. 앱은 다음 빌드에 코드가 들어가도 동작은 같다.
 - **확인**: `chunkRecovery185.test.jsx`, `sw.test.js`(원본 다시 받기), `postDeployCheck185.test.js`(스크립트·워크플로), 기존 `chunkRecovery162`·`chunkReload143`은 새로고침이 다시 받기 뒤로 미뤄진 만큼만 기다리게 고쳤다.
+
+### 6-186. 검색 노출 3차 — 홈 h1·허브·많이 찾는 상대법·FAQ, 챔피언·상대법 내부 링크 (2026-12-23, 화면·Cloudflare Functions만, DB·Edge Function·go.html·version.json·앱 버전·sw.js·_headers·_routes.json·sitemap·옛 주소 동작 변경 없음)
+- **목적**: 「롤 상대법」·「롤 상대법 사이트」·「롤 탑 상대법」 검색. 홈 title은 그대로(`SITE_SEO_NAME`), h1·본문·설명만 바꾼다. 문구는 모두 `src/lib/seoText.js` 한 곳(화면과 `src/prerender/html.js`가 같이 쓴다).
+- **설명**(`DEFAULT_DESCRIPTION`, index.html도 같음): 「탑신병자는 롤 탑 상대법 사이트입니다. 상대에 맞춘 룬과 템트리, 레벨별 딜교법, 카운터 챔피언을 챔피언별로 확인할 수 있습니다.」 챔피언 화면 설명은 「롤 탑에서 {챔}을 이기는 법을 정리했습니다. …」(title 그대로).
+- **홈 순서**(화면·원본 HTML 같은 class): h1 `.doc-title.home-title` 「롤 탑 상대법」(링크 아님) → `.home-title-row` 「전체 빌드 둘러보기 ›」 /builds 링크(GA cta=home_title 그대로, 줄 전체 48px) + 빌드 수 알약 → 인기 빌드(원본은 받는 중과 같은 빈 자리 `.home-pop-hold` 218px) → 내 챔피언 vs 단골(화면만) → 허브 h2 「챔피언별 롤 탑 상대법 모음」 + 소개 문장 + 검색(화면만) + 격자(이름만) → `.home-matchups` 「많이 찾는 상대법」 → 장인 줄(화면만) → `.home-faq` 「자주 묻는 질문」 4개.
+- **많이 찾는 상대법** (`lib/popularMatchups.js`): 공개 빌드를 추천 많은 순 → 최신 → id 큰 순으로 60개 받아, 처음 나오는 상대법만 최대 8개. 링크 글자 「{내 챔} vs {상대} 상대법」, 주소에 `?build=` 없음. 검색 횟수 기록은 없어서 추천 수로 정한다. 링크만 만들므로 차단한 사람의 빌드도 거르지 않는다(누가 보든 같은 목록). 화면은 받는 동안 8줄 빈 자리, 실패·0개면 섹션 숨김. GA cta=home_hub_matchup.
+- **FAQ**: 화면에 보이는 질문·답과 FAQPage JSON-LD가 같은 배열(`HOME_FAQ`). 홈 JSON-LD는 `@graph` = WebSite(description 추가) + FAQPage. 구글은 2023년부터 FAQ 리치 결과를 정부·의료 사이트에만 보여 준다 — 효과는 본문 문장이 주다.
+- **챔피언 화면**: 맨 아래 `p.hub-back` 「롤 탑 상대법 전체 보기 ›」 → `/`.
+- **상대법 화면**(등록 안 된 상대법 포함): 맨 아래 `section.related-matchups` = 「{상대}을/를 이기는 다른 챔피언」 최대 5개(챔피언 화면 첫 쪽 순위순, 지금 챔피언 빼고, `?build=` 없음) + 「{상대} 상대법 더 보기 ›」. 화면은 본문과 따로 받고(실패하면 목록 없이 링크만), 원본 HTML은 `data.counters`(엣지 10분 저장, 챔피언 화면과 같은 키)를 같이 읽는다.
+- **바뀌지 않는 것**: 홈·챔피언·상대법 title, canonical, noindex, sitemap(213개), og 이미지, 격자 링크, 옛 주소 동작. 앱 화면에도 h1·FAQ·링크가 나오므로 다음 앱 빌드부터 반영된다(앱 버전은 그대로).
+- 시험: `seo186.test.jsx`, 기존 home157·homeHub·homeSearch·buildCount·rename·headerBack·seo142·prerender181은 새 h1·문구에 맞췄다.

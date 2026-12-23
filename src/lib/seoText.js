@@ -5,8 +5,50 @@ import { josa, josaOf } from './josa.js';
 import { BODY_ALIASES } from './champAliases.js'; // 확장자를 적는다 — scripts/sitemap.mjs가 node에서 바로 가져온다
 
 export const SITE_ORIGIN = 'https://topsinbyeongja.com';
-/** index.html의 기본 설명과 같은 문구 (홈·그 밖의 화면) */
-export const DEFAULT_DESCRIPTION = '롤 탑 챔피언별 상대법과 카운터를 정리했습니다. 상대에 맞춘 룬, 템트리, 레벨별 딜교법을 확인할 수 있습니다.';
+/** index.html의 기본 설명과 같은 문구 (홈·그 밖의 화면). 6-186: 「롤 탑 상대법 사이트」 */
+export const DEFAULT_DESCRIPTION = '탑신병자는 롤 탑 상대법 사이트입니다. 상대에 맞춘 룬과 템트리, 레벨별 딜교법, 카운터 챔피언을 챔피언별로 확인할 수 있습니다.';
+
+// ---------------- 홈 검색용 구조 (SPEC 6-186). 화면(Home.jsx)과 원본 HTML(src/prerender/html.js)이 같은 문구를 쓴다 ----------------
+/** 홈 h1 — 탭 제목은 그대로 SITE_SEO_NAME (lib/pageTitle.js) */
+export const HOME_H1 = '롤 탑 상대법';
+/** h1 아래 /builds 링크 (GA cta=home_title) */
+export const HOME_BUILDS_LINK = '전체 빌드 둘러보기';
+/** 챔피언 격자 섹션 (허브) */
+export const HOME_HUB_TITLE = '챔피언별 롤 탑 상대법 모음';
+export const HOME_LEAD = '탑에서 자주 만나는 챔피언의 상대법을 모았습니다. 라인에서 만난 상대를 고르면, 그 챔피언을 이기는 룬과 템트리, 레벨별 딜교법을 볼 수 있습니다.';
+/** 허브 아래 매치업 링크 목록: 공개 빌드 추천 많은 순으로 겹치지 않는 상대법 (lib/popularMatchups.js) */
+export const HOME_MATCHUPS_TITLE = '많이 찾는 상대법';
+export const HOME_FAQ_TITLE = '자주 묻는 질문';
+/** 홈 맨 아래 FAQ — 화면에 보이는 문장과 FAQPage JSON-LD가 같다 */
+export const HOME_FAQ = [
+  ['롤 탑 상대법은 어떻게 찾습니까?', '홈의 챔피언별 상대법 모음에서 라인에서 만난 상대 챔피언을 고르면, 그 챔피언을 이기는 챔피언 목록과 매치업별 공략을 볼 수 있습니다.'],
+  ['상대법에는 어떤 내용이 있습니까?', '상대에 맞춘 룬과 템트리, 스킬 순서, 레벨별 딜교법, 라인전에서 주의할 점을 정리합니다.'],
+  ['상대법과 빌드는 누가 씁니까?', '탑 라이너들이 직접 등록합니다. 빌드는 추천을 많이 받은 순서로 먼저 보이고, 인증된 장인이 쓴 빌드는 장인 빌드로 표시합니다.'],
+  ['원하는 상대법이 없으면 어떻게 합니까?', '로그인한 뒤 직접 등록할 수 있습니다. 등록한 상대법은 바로 공개됩니다.'],
+];
+/** 홈 JSON-LD: WebSite(설명 포함) + FAQPage */
+export function homeJsonLd(name, alternateName) {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', name, alternateName, url: canonicalUrl('/'), description: DEFAULT_DESCRIPTION, inLanguage: 'ko' },
+      {
+        '@type': 'FAQPage',
+        mainEntity: HOME_FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+      },
+    ],
+  };
+}
+
+/** 챔피언 화면 맨 아래 홈 링크 */
+export const CHAMPION_HUB_LINK = '롤 탑 상대법 전체 보기';
+/** 상대법 화면 아래: 같은 상대를 이기는 다른 챔피언 수 */
+export const RELATED_COUNT = 5;
+export const relatedTitle = (target) => `${josa(target, '을/를')} 이기는 다른 챔피언`;
+export const relatedMore = (target) => `${target} 상대법 더 보기`;
+/** 같은 상대의 상대법 첫 쪽(순위순) → 지금 챔피언을 빼고 RELATED_COUNT개 id */
+export const relatedIds = (items, mine, known = () => true) => (items ?? [])
+  .map((c) => c.counter_champion).filter((id) => id !== mine && known(id)).slice(0, RELATED_COUNT);
 
 /** 현재 경로의 대표 주소: 도메인 + 경로 (쿼리·해시 없음, 끝의 / 는 홈 말고 뗀다) */
 export function canonicalUrl(pathname) {
@@ -22,11 +64,11 @@ export const seoProps = ({ title, description }) => ({ 'data-page-title': title,
 export function championSeo(name, count = null) {
   if (count === 0) return {
     title: `${name} 상대법`,
-    description: `${name} 상대법은 아직 등록되지 않았습니다. ${josa(name, '을/를')} 이기는 챔피언과 공략을 직접 등록할 수 있습니다.`,
+    description: `${name} 상대법은 아직 등록되지 않았습니다. 롤 탑에서 ${josa(name, '을/를')} 이기는 챔피언과 공략을 직접 등록할 수 있습니다.`,
   };
   return {
     title: `${name} 상대법·카운터 챔피언`,
-    description: `${josa(name, '을/를')} 이기는 법을 정리했습니다. ${count ? `카운터 챔피언 ${count}개와` : '카운터 챔피언과'} 상대별 룬, 카운터 템, 라인전 공략을 확인할 수 있습니다.`,
+    description: `롤 탑에서 ${josa(name, '을/를')} 이기는 법을 정리했습니다. ${count ? `카운터 챔피언 ${count}개와` : '카운터 챔피언과'} 상대별 룬, 카운터 템, 라인전 공략을 확인할 수 있습니다.`,
   };
 }
 

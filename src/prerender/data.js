@@ -1,6 +1,7 @@
 // 원본 HTML에 넣을 데이터 (SPEC 6-181). 공개 읽기용 키만 쓴다 — 비로그인 방문자가 보는 것과 같은 줄만 온다(RLS).
 // 조회 결과만 엣지에 10분 저장한다. 완성된 HTML은 저장하지 않는다 — 배포 뒤 없어진 파일을 가리켜 화면이 깨질 수 있다.
 import SNAPSHOT from '../data/championSnapshot.json';
+import { POPULAR_MATCHUP_FETCH, pickPopularMatchups } from '../lib/popularMatchups.js';
 
 export const TTL_SECONDS = 600;
 export const TIMEOUT_MS = 1500;
@@ -78,6 +79,13 @@ export function dataSource({ env, origin, waitUntil, fetch: get = fetch, caches:
       const counts = new Map();
       for (const { target_champion: id } of await db('counters?select=target_champion&status=eq.approved&limit=1000')) counts.set(id, (counts.get(id) ?? 0) + 1);
       return [...counts];
+    }),
+    /** 홈 「많이 찾는 상대법」 [{ target, mine }] — 화면(api/homePopular.js getPopularMatchups)과 같은 조회·순서 (6-186) */
+    popularMatchups: () => cached('popular-matchups', async () => {
+      const rows = await db('builds?select=id,counter:counters!builds_counter_id_fkey!inner(target_champion,counter_champion,status)'
+        + `&status=eq.approved&counter.status=eq.approved&order=up_count.desc,created_at.desc,id.desc&limit=${POPULAR_MATCHUP_FETCH}`);
+      if (!Array.isArray(rows)) throw new Error('많이 찾는 상대법 응답이 이상합니다');
+      return pickPopularMatchups(rows.map((b) => b.counter).filter((c) => c?.status === 'approved'));
     }),
     /** 챔피언 화면 첫 쪽 — 화면과 같은 함수(082) */
     counters: (id) => cached(`champion/${id}`, async () => {

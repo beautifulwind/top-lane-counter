@@ -34,6 +34,7 @@ import { displayNickname } from '../lib/nickname';
 import FollowButton from '../components/FollowButton';
 import { getFollowStatus } from '../api/follow';
 import { safeImport } from '../lib/chunkRecovery';
+import RelatedMatchups from '../components/RelatedMatchups';
 
 // 일찍 시작한 요청이 먼저 실패해도 처리 안 된 거부가 되지 않게 결과를 담아 두고, 원래 순서대로 풀어 본다
 const settle = (p) => Promise.resolve(p).then((value) => ({ value }), (error) => ({ error }));
@@ -151,6 +152,7 @@ export default function Matchup() {
         <div className="actions">
           <Link to={`/matchup/new?target=${targetId}&mine=${counterId}`} className="btn" data-write>+ 상대법 등록</Link>
         </div>
+        <RelatedMatchups target={target} mine={counter} /> {/* 6-186 */}
       </article>
     );
   }
@@ -312,6 +314,7 @@ export default function Matchup() {
       )}
 
       <DocComments counterRowId={data.matchup.counter.id} auth={auth} live preload={data.preload} />
+      <RelatedMatchups target={target} mine={counter} /> {/* 6-186: 같은 상대를 이기는 다른 챔피언 + 챔피언 화면 링크 */}
     </article>
   );
 }

@@ -7,7 +7,7 @@ import { createBuild } from '../api/builds';
 import { hideCounter } from '../api/proposals';
 import { emptyWikiBuild } from '../lib/wikiBuild';
 import { INDEX_TTL_MS } from '../api/searchIndex';
-import { POPULAR_SELECT } from '../api/homePopular';
+import { POPULAR_MATCHUPS_SELECT, POPULAR_SELECT } from '../api/homePopular';
 import { COUNTS_SELECT } from '../api/championCounts';
 import { INDEX_ERROR, NO_RESULT } from '../components/BuildSearch';
 import { fakeFetch } from './fakeDdragon';
@@ -29,7 +29,8 @@ const type = async (text) => { const b = await box(); fireEvent.change(b, { targ
 const list = () => screen.findByRole('listbox', { name: '검색 후보' });
 const opt = async (name) => within(await list()).findByRole('option', { name });
 // 6-157: 홈이 따로 받는 인기 빌드·챔피언별 상대법 수는 검색 목록 요청이 아니므로 세지 않는다
-const homeOnly = (q) => q.select === COUNTS_SELECT || String(q.select ?? '').startsWith(POPULAR_SELECT);
+// 6-186: 많이 찾는 상대법(POPULAR_MATCHUPS_SELECT)도 홈이 따로 받는 것
+const homeOnly = (q) => q.select === COUNTS_SELECT || String(q.select ?? '').startsWith(POPULAR_SELECT) || String(q.select ?? '').startsWith(`${POPULAR_MATCHUPS_SELECT}, counter:`);
 const asked = (table) => fakeState.queryLog.filter((q) => q.table === table && !homeOnly(q)).length;
 
 const counter = (id, target, mine, extra = {}) => ({ id, target_champion: target, counter_champion: mine, sort_order: id, status: 'approved', matchup_docs: null, ...extra });

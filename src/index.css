@@ -1558,9 +1558,12 @@ a.inf-link:hover .user-nick, a.inf-link:focus-visible .user-nick { text-decorati
 /* 첫 화면 "등록된 빌드 수" 알약 배지 — 제목 오른쪽 옆, 못 들어가면 제목 아래 줄 (SPEC 6-78) */
 .home-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-xs) var(--gap-md); margin-bottom: var(--sp-6); }
 .home-title-row .doc-title { margin: 0; }
-/* 6-157: 제목 「전체 빌드 둘러보기 ›」 = /builds 링크. ::after로 제목 줄 전체를 누를 수 있게 늘리고(누르는 높이 44px 이상), 알약은 그 위(z-index)에 따로 있는 링크 */
-.home-title-row { position: relative; min-height: 44px; }
-.home-title-link { display: inline-flex; align-items: center; gap: var(--gap-2xs); min-height: 44px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+/* 6-186: 홈 h1 「롤 탑 상대법」은 링크 줄 바로 위 (원본 HTML과 같은 자리) */
+.doc-title.home-title { margin: 0 0 var(--gap-xs); }
+/* 6-157: 「전체 빌드 둘러보기 ›」 = /builds 링크. ::after로 링크 줄 전체를 누를 수 있게 늘리고(누르는 높이 48px), 알약은 그 위(z-index)에 따로 있는 링크.
+   6-186: h1 밖으로 나와 글자 크기를 따로 정한다 (18px 굵게) */
+.home-title-row { position: relative; min-height: var(--control-h); }
+.home-title-link { display: inline-flex; align-items: center; gap: var(--gap-2xs); min-height: var(--control-h); color: inherit; font-size: var(--fs-lg); font-weight: var(--fw-bold); text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .home-title-link::after { content: ''; position: absolute; inset: 0; }
 .home-title-link:hover { text-decoration: none; }
 .home-title-link:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; border-radius: var(--radius-xs); }
@@ -1988,3 +1991,29 @@ a.member-link:hover .user-nick, a.member-link:focus-visible .user-nick { text-de
 .app.is-restricted [data-write]:active {
   background: var(--raised); border-color: var(--line-hover); color: var(--muted); box-shadow: none;
 }
+
+/* ---------------- 6-186 홈 허브 링크·FAQ, 챔피언·상대법 아래 링크 (원본 HTML src/prerender/html.js와 같은 class) ---------------- */
+/* 링크 목록: 투명 줄 + 1px 선, 누르면 한 단계 밝게, 줄 높이 48 */
+.hub-links { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.hub-links li + li { border-top: 1px solid var(--line); }
+.hub-link {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--gap-sm); min-height: var(--control-h); padding: var(--gap-xs) var(--gap-sm);
+  color: var(--text); font-weight: var(--fw-bold); text-decoration: none; -webkit-tap-highlight-color: transparent;
+}
+.hub-link::after { content: '›'; flex: none; color: var(--muted); font-size: var(--fs-lg); line-height: var(--lh-none); }
+.hub-link:hover { text-decoration: none; }
+@media (hover: hover) { .hub-link:hover { background: var(--pressed); } }
+.hub-link:active { background: var(--pressed); }
+.hub-link:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+/* 받는 동안 같은 높이 빈 줄 (1px 선 포함 49px) */
+.hub-hold { height: var(--control-h); }
+/* 「롤 탑 상대법 전체 보기 ›」·「{상대} 상대법 더 보기 ›」 */
+.hub-back { margin: var(--gap-lg) 0 0; }
+.hub-back-link { display: inline-flex; align-items: center; gap: var(--gap-xs); min-height: var(--control-h); font-weight: var(--fw-bold); }
+.hub-back-link::after { content: '›'; }
+/* 자주 묻는 질문: 위 1px 선으로 나눈 질문·답 */
+.faq-list { margin: 0; }
+.faq-item { padding: var(--gap-md) 0; border-top: 1px solid var(--line); }
+.faq-item:last-child { border-bottom: 1px solid var(--line); }
+.faq-q { margin: 0 0 var(--gap-xs); font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--text); }
+.faq-a { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-relaxed); color: var(--muted); }
