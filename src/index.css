@@ -441,17 +441,17 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 button.champ-cell { font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); color: var(--text); cursor: pointer; width: 100%; }
 button.champ-cell:disabled { opacity: .4; cursor: default; }
 /* 고른 카운터 (2단계): 주황 테두리 카드. 아래 .picked(고른 아이템 목록)와 클래스를 나눠 서로 덮어쓰지 않게 한다 */
-.picked-card { display: flex; align-items: center; gap: var(--gap-md); margin: 0; padding: var(--pad-box) var(--pad-card); border: 1px solid var(--soft-line); border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow-card); }
+.picked-card { display: flex; align-items: center; gap: var(--gap-md); margin: 0; padding: var(--pad-box) var(--pad-card); border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow-card); }
 .picked-card img { flex: none; border-radius: var(--radius-sm); border: 2px solid var(--brand); }
 .picked-card .btn { flex: none; }
 .picked-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.picked-text small { color: var(--brand-dark); font-size: var(--fs-xs); font-weight: var(--fw-black); }
+.picked-text small { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); } /* 새 디자인 D: 작은 제목은 회색 (초상화 주황 테두리 = 내 챔피언, VS 카드와 같음) */
 .picked-text strong { font-weight: var(--fw-black); font-size: var(--fs-md); }
 
 .doc-form { display: flex; flex-direction: column; gap: var(--gap-sm); max-width: 640px; }
 .doc-form label, .doc-form legend { font-weight: var(--fw-bold); font-size: var(--fs-sm); }
 .doc-form input, .doc-form textarea, .doc-form select, .review-actions textarea {
-  width: 100%; min-height: 44px; padding: var(--sp-10) var(--pad-box); font: inherit; font-size: var(--fs-md);
+  width: 100%; min-height: var(--control-h); padding: var(--sp-10) var(--pad-box); font: inherit; font-size: var(--fs-md); /* 새 디자인 D: 48 */
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--field);
 }
 .doc-form select { width: auto; }
@@ -599,7 +599,7 @@ a.op-link, .op-link { color: var(--op-dark); }
   min-width: 40px; min-height: 40px; padding: var(--gap-2xs); font: inherit; font-weight: var(--fw-bold);
   border: 2px solid transparent; border-radius: var(--radius-sm); background: var(--field); color: var(--text); cursor: pointer; opacity: .55;
 }
-.pick.on { border-color: var(--brand); background: var(--soft); opacity: 1; }
+.pick.on { border-color: var(--text); background: var(--raised); opacity: 1; } /* 새 디자인 D: 고른 칸은 흰 테두리 (필터 칩과 같은 표시, 주황은 쓰지 않음) */
 /* 서사 아이템 태그 (028): 아이콘 아래쪽에 겹쳐 붙는 작은 태그 (고르기 버튼·빌드 카드·고른 줄) */
 .pick, .ico-wrap { position: relative; }
 .ico-wrap { display: inline-flex; flex: none; line-height: 0; }
@@ -627,12 +627,12 @@ a.op-link, .op-link { color: var(--op-dark); }
 .picked-item.dragging .picked-drag { cursor: grabbing; }
 .picked-item.movable .picked-drag::before { content: '⋮⋮'; color: var(--muted); font-size: var(--fs-sm); letter-spacing: -3px; padding: 0 var(--gap-xs) 0 var(--gap-2xs); }
 .icon-btn {
-  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); flex: none; /* 새 디자인 D: 40 → 44 */
   border: 1px solid var(--line-hover); border-radius: var(--radius-sm); background: var(--raised); color: var(--muted); cursor: pointer;
 }
 .icon-btn:hover { color: var(--warn); border-color: var(--warn-line); }
 .gold-over { margin: var(--gap-xs) 0; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--warn); }
-.item-search { width: 100%; height: 44px; padding: 0 var(--pad-box); font-size: var(--fs-md); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); margin: var(--gap-sm) 0; }
+.item-search { width: 100%; height: var(--control-h); padding: 0 var(--pad-box); font-size: var(--fs-md); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); margin: var(--gap-sm) 0; }
 .ico.pending { display: inline-block; flex: none; vertical-align: middle; } /* 6-168: 게임 데이터를 받는 중 — 아이콘과 같은 크기의 빈 자리 */
 .ico.missing { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-size: var(--fs-xs); }
 .skill-group { display: inline-flex; align-items: center; gap: var(--gap-sm); }
@@ -1376,7 +1376,7 @@ a.inf-link:hover .user-nick, a.inf-link:focus-visible .user-nick { text-decorati
 .avatar-btn { padding: 0; font: inherit; cursor: pointer; overflow: visible; position: relative; min-width: 44px; min-height: 44px; }
 .avatar-btn:disabled { cursor: progress; opacity: .7; }
 .avatar-btn .me-avatar-img { border-radius: 50%; }
-.inf-hero-avatar { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--influencer-line); background: var(--soft); color: var(--brand-dark); }
+.inf-hero-avatar { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--influencer-line); background: var(--influencer-soft); color: var(--influencer); } /* 새 디자인 D: 사진 없는 장인 첫 글자는 장인 색(진홍) */
 .avatar-plus {
   position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%;
   display: grid; place-items: center; font-size: var(--fs-md); font-weight: var(--fw-black); line-height: var(--lh-none);
@@ -1447,7 +1447,7 @@ a.inf-link:hover .user-nick, a.inf-link:focus-visible .user-nick { text-decorati
 .inf-search-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .inf-search-row { display: flex; flex-direction: column; gap: var(--gap-2xs); min-height: 44px; justify-content: center; padding: var(--sp-6) var(--gap-xs); border-bottom: 1px solid var(--line); color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .inf-search-list li:last-child .inf-search-row { border-bottom: 0; }
-.inf-search-row:hover { text-decoration: none; background: var(--raised); }
+.inf-search-row:hover { text-decoration: none; background: var(--pressed); }
 .inf-search-name { min-width: 0; }
 .inf-search-more { align-self: flex-start; }
 .inf-search-following { display: flex; align-items: center; min-height: 44px; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
@@ -1738,7 +1738,7 @@ button.rg-empty { width: 100%; border: 0; background: none; font: inherit; text-
 .seq-key:active:not(.is-disabled) { transform: scale(.97); }
 .seq-key.is-disabled { opacity: .4; cursor: default; }
 .seq-tools { display: flex; flex-wrap: wrap; gap: var(--gap-sm); }
-.seq-progress { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--brand-dark); }
+.seq-progress { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--text-soft); }
 .seq-panel .vote-notice { margin: 0; }
 .seq-mismatch { margin: 0; color: var(--text); }
 
@@ -1787,7 +1787,6 @@ ul.build-cards.home-pop-list > li.build-card.is-influencer { box-shadow: none; }
 .all-builds .all-build { min-height: 44px; }
 /* 전체 빌드 정렬 칩 (6-97) — 고른 칩은 /following 탭과 같은 표시 */
 .sort-chips { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin: 0 0 var(--gap-md); }
-.sort-chips .btn { min-height: 44px; }
 .sort-chips .btn.on { border-color: var(--text); background: var(--text); color: var(--bg); font-weight: var(--fw-bold); }
 .builds-intro { margin: 0 0 var(--gap-md); }
 .builds-intro .lead { margin: 0 0 var(--gap-sm); }
@@ -1861,7 +1860,7 @@ ul.build-cards.home-pop-list > li.build-card.is-influencer { box-shadow: none; }
 /* 「최신순」 칩 (켜고 끄는 토글, 1-B2 정정): 꺼짐 = 중립 테두리, 켜짐 = 주황 테두리·바탕·글자 */
 .sort-chip { display: inline-flex; align-items: center; gap: var(--sp-6); min-height: 44px; padding: 0 var(--sp-14); border: 1px solid var(--line-hover); border-radius: var(--radius-pill); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-bold); cursor: pointer; }
 @media (hover: hover) { .sort-chip:hover { background: var(--raised); color: var(--text); } }
-.sort-chip.on { border-color: var(--brand); background: var(--soft); color: var(--brand-dark); font-weight: var(--fw-bold); }
+.sort-chip.on { border-color: var(--text); background: var(--text); color: var(--bg); font-weight: var(--fw-bold); } /* 새 디자인 D: 필터 칩 */
 .sort-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* 새 디자인 C: 장인·팔로우 목록도 투명 줄 + 줄 사이 1px 선 */
 .inf-rows { list-style: none; margin: 0 0 var(--gap-md); padding: 0; display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -1872,9 +1871,9 @@ ul.build-cards.home-pop-list > li.build-card.is-influencer { box-shadow: none; }
 .inf-row-main { flex: 1 1 0; display: flex; align-items: center; gap: var(--sp-10); min-width: 0; min-height: 44px; color: var(--text); }
 .inf-row-main:hover { text-decoration: none; }
 .inf-row-main:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--radius-sm); }
-.inf-row-avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; border: 2px solid var(--influencer-line); background: var(--soft); }
+.inf-row-avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; border: 2px solid var(--influencer-line); background: var(--influencer-soft); }
 .inf-row-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
-.inf-row-initial { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--brand-dark); line-height: var(--lh-none); }
+.inf-row-initial { font-family: var(--font-display); font-size: var(--fs-lg); color: var(--influencer); line-height: var(--lh-none); } /* 새 디자인 D: 주황 → 장인 색 */
 .inf-row-text { display: flex; flex-direction: column; gap: var(--gap-2xs); min-width: 0; }
 .inf-row-name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-xs); min-width: 0; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
 .inf-row-name .inf-tag { margin-right: 0; }
@@ -1935,9 +1934,11 @@ ul.build-cards.home-pop-list > li.build-card.is-influencer { box-shadow: none; }
 .bs-search { position: sticky; top: calc(52px + env(safe-area-inset-top)); z-index: 5; background: var(--bg); padding: var(--gap-sm) 0; }
 
 /* 6-111 일반 사용자 개인 페이지: 장인 틀에서 사진 테두리만 사이트 색으로, 받은 칭호는 줄바꿈 배지 */
-.member-profile .inf-hero-avatar, .member-profile .inf-hero-photo { border-color: var(--line-hover); } /* 새 디자인 C: 일반 회원 사진 테두리는 회색 (장인은 진홍 그대로) */
+.member-profile .inf-hero-avatar, .member-profile .inf-hero-photo { border-color: var(--line-hover); }
+.member-profile .inf-hero-avatar { background: var(--raised); color: var(--text-soft); } /* 새 디자인 C: 일반 회원 사진 테두리는 회색 (장인은 진홍 그대로) */
 /* 6-130: 팔로우 목록의 일반 회원 - 장인(인증)과 구분되는 작은 표시 */
-.inf-row.member .inf-row-avatar { border-color: var(--line); }
+.inf-row.member .inf-row-avatar { border-color: var(--line); background: var(--raised); }
+.inf-row.member .inf-row-initial { color: var(--text-soft); } /* 일반 회원 첫 글자는 회색 */
 .inf-tag.member-tag { background: var(--soft); color: var(--muted); border: 1px solid var(--line); }
 .member-titles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--gap-sm); }
 /* 6-111 마이페이지 진행 안내 · 칭호 알림에서 온 칭호판 위치(상단 줄에 가리지 않게) */

@@ -125,7 +125,7 @@ export default function Influencers() {
         />
       </div>
 
-      {/* 정렬 칩: 꺼짐 = 팔로워 많은 순(기본, 표시 없음), 켜짐 = 최신순(주황) */}
+      {/* 정렬 칩: 꺼짐 = 팔로워 많은 순(기본, 표시 없음), 켜짐 = 최신순(흰 바탕 필터 칩, 새 디자인 D) */}
       <p className="inf-sort">
         <button
           type="button" className={sort === INFLUENCER_SORT_RECENT ? 'sort-chip on' : 'sort-chip'}

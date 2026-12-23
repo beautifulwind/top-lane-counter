@@ -108,3 +108,15 @@ test('C 계정 화면: 빌드·장인·내 빌드·로그인 연결 목록은 �
   expect(rule('.login-card .guest-start')).toContain('border-top: 1px solid var(--line)');
   expect(rule('.inf-btn-row .btn')).toContain('min-height: var(--control-h)');
 });
+
+test('D 작성 화면·/builds·/influencers: 입력칸 48, 고른 칸 흰 테두리, 아이콘 버튼 44, 최신순 칩, 장인 첫 글자는 장인 색', () => {
+  expect(rule('.doc-form input, .doc-form textarea, .doc-form select, .review-actions textarea')).toContain('min-height: var(--control-h)');
+  expect(rule('.item-search')).toContain('height: var(--control-h)');
+  expect(rule('.pick.on')).toContain('border-color: var(--text)');
+  expect(rule('.pick.on')).not.toContain('--brand');
+  expect(rule('.icon-btn')).toContain('width: var(--tap-min); height: var(--tap-min)');
+  expect(rule('.picked-card')).not.toContain('--soft-line');
+  expect(rule('.sort-chip.on')).toContain('background: var(--text); color: var(--bg)');
+  expect(rule('.inf-row-initial')).toContain('color: var(--influencer)');
+  expect(rule('.inf-row-avatar')).toContain('background: var(--influencer-soft)');
+});
