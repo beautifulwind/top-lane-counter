@@ -104,12 +104,12 @@ test('canonical: 도메인 + 경로, 쿼리·해시·끝의 / 는 없다', () =>
 test('검색용 제목·설명 문구: 조사, 상대법 수, 상대법 없는 챔피언, 반대 방향 구분', () => {
   expect(championSeo('피오라', 4)).toEqual({
     title: '피오라 상대법·카운터 챔피언',
-    description: '롤 탑에서 피오라를 이기는 법을 정리했습니다. 카운터 챔피언 4개와 상대별 룬, 카운터 템, 라인전 공략을 확인할 수 있습니다.',
+    description: '롤에서 피오라를 이기는 법을 정리했습니다. 카운터 챔피언 4개와 상대별 룬, 카운터 템, 라인전 공략을 확인할 수 있습니다.',
   });
-  expect(championSeo('가렌').description).toContain('롤 탑에서 가렌을 이기는 법을 정리했습니다. 카운터 챔피언과 상대별 룬');
+  expect(championSeo('가렌').description).toContain('롤에서 가렌을 이기는 법을 정리했습니다. 카운터 챔피언과 상대별 룬');
   expect(championSeo('럭스', 0)).toEqual({
     title: '럭스 상대법',
-    description: '럭스 상대법은 아직 등록되지 않았습니다. 롤 탑에서 럭스를 이기는 챔피언과 공략을 직접 등록할 수 있습니다.',
+    description: '럭스 상대법은 아직 등록되지 않았습니다. 롤에서 럭스를 이기는 챔피언과 공략을 직접 등록할 수 있습니다.',
   });
   expect(matchupSeo('세트', '피오라')).toEqual({
     title: '세트 vs 피오라 상대법·룬·빌드',
@@ -126,7 +126,7 @@ test('index.html의 제목·기본 설명이 SITE_SEO_NAME·DEFAULT_DESCRIPTION�
 
 test('화면: 홈 canonical·기본 설명 → 챔피언 화면 고유 제목·설명·canonical → 쿼리가 붙어도 canonical은 그대로', async () => {
   start('/');
-  await screen.findByRole('heading', { level: 1, name: '롤 탑 상대법' });
+  await screen.findByRole('heading', { level: 1, name: '롤 상대법' });
   await vi.waitFor(() => expect(canonical()).toBe('https://topsinbyeongja.com/'));
   expect(description()).toBe(DEFAULT_DESCRIPTION);
   cleanup();

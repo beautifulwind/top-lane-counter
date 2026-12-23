@@ -20,7 +20,7 @@ import HomeFaq from '../components/HomeFaq';
 import { ChevronIcon, CrosshairIcon } from '../components/Icons';
 import { HOME_BUILDS_LINK, HOME_H1, HOME_HUB_TITLE, HOME_LEAD } from '../lib/seoText';
 
-// 6-186: h1은 검색용 「롤 탑 상대법」, 예전 제목 「전체 빌드 둘러보기 ›」는 h1 바로 아래 /builds 링크(GA cta=home_title 그대로)
+// 6-186: h1은 검색용 「롤 상대법」, 예전 제목 「전체 빌드 둘러보기 ›」는 h1 바로 아래 /builds 링크(GA cta=home_title 그대로)
 export const HOME_TITLE = HOME_H1;
 export { HOME_BUILDS_LINK, HOME_HUB_TITLE, HOME_LEAD };
 

@@ -57,13 +57,13 @@ const startGa = () => {
 };
 
 // ---------------- 순서·제목 ----------------
-test('섹션 순서: 제목 줄 → 인기 빌드 → 허브(챔피언별 롤 탑 상대법 모음) → 많이 찾는 상대법 → 장인 → FAQ (HOME_SECTIONS 한 곳에서 정함), 소개 문장은 허브 아래', async () => {
+test('섹션 순서: 제목 줄 → 인기 빌드 → 허브(챔피언별 롤 상대법 모음) → 많이 찾는 상대법 → 장인 → FAQ (HOME_SECTIONS 한 곳에서 정함), 소개 문장은 허브 아래', async () => {
   expect(HOME_SECTIONS).toEqual(['popular', 'vsRegulars', 'champions', 'matchups', 'influencers', 'faq']);
   inf('i-1', '페이커');
   start();
   const h1 = await screen.findByRole('heading', { level: 1, name: HOME_TITLE });
   const pop = await screen.findByRole('heading', { level: 2, name: POPULAR_TITLE });
-  const champ = await screen.findByRole('heading', { level: 2, name: /챔피언별 롤 탑 상대법 모음/ });
+  const champ = await screen.findByRole('heading', { level: 2, name: /챔피언별 롤 상대법 모음/ });
   const infHead = await screen.findByRole('heading', { level: 2, name: /장인/ });
   const faq = screen.getByRole('heading', { level: 2, name: '자주 묻는 질문' });
   const order = [h1, pop, champ, infHead, faq];
@@ -73,7 +73,7 @@ test('섹션 순서: 제목 줄 → 인기 빌드 → 허브(챔피언별 롤 �
   expect(screen.queryByRole('heading', { name: '챔피언 선택' })).toBeNull();
 });
 
-test('6-186: h1 「롤 탑 상대법」(링크 아님) 바로 아래 「전체 빌드 둘러보기」 /builds 링크(cta=home_title), 알약도 /builds(cta=home_pill), 링크 줄 안에 둘 다', async () => {
+test('6-186: h1 「롤 상대법」(링크 아님) 바로 아래 「전체 빌드 둘러보기」 /builds 링크(cta=home_title), 알약도 /builds(cta=home_pill), 링크 줄 안에 둘 다', async () => {
   start();
   const h1 = await screen.findByRole('heading', { level: 1, name: HOME_TITLE });
   expect(within(h1).queryByRole('link')).toBeNull();
@@ -244,7 +244,7 @@ test('격자: 상대법(공개) 많은 순 → 같으면 가나다, 대기 상�
   start();
   await waitFor(() => expect(gridNames()).toHaveLength(6));
   expect(gridNames()).toEqual(['티모', '다리우스', '퀸', '가렌', '베인', '케넨']);
-  const head = screen.getByRole('heading', { level: 2, name: /챔피언별 롤 탑 상대법 모음/ });
+  const head = screen.getByRole('heading', { level: 2, name: /챔피언별 롤 상대법 모음/ });
   expect(head.closest('.section-head').querySelector('.count-badge').textContent).toBe('6개');
   expect(fakeState.queryLog.filter((q) => q.table === 'counters' && q.select === COUNTS_SELECT)).toHaveLength(1);
 });

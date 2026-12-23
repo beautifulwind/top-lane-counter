@@ -40,7 +40,7 @@ test('내가 차단한 사람의 빌드도 센다 (전체 기준)', async () => 
 test('0개면 숨긴다', async () => {
   TABLES.builds = [];
   start();
-  await screen.findByRole('heading', { level: 1, name: '롤 탑 상대법' });
+  await screen.findByRole('heading', { level: 1, name: '롤 상대법' });
   await waitFor(() => expect(asked()).toBe(1));
   expect(notice()).toBeNull();
 });
@@ -48,7 +48,7 @@ test('0개면 숨긴다', async () => {
 test('불러오기에 실패해도 화면은 그대로, 문구만 없다', async () => {
   fakeState.error = 'boom';
   start();
-  await screen.findByRole('heading', { level: 1, name: '롤 탑 상대법' });
+  await screen.findByRole('heading', { level: 1, name: '롤 상대법' });
   await waitFor(() => expect(asked()).toBe(1));
   expect(notice()).toBeNull();
   await waitFor(() => expect(document.querySelector('.champ-grid')).not.toBeNull());

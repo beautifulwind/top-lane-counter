@@ -1558,7 +1558,7 @@ a.inf-link:hover .user-nick, a.inf-link:focus-visible .user-nick { text-decorati
 /* 첫 화면 "등록된 빌드 수" 알약 배지 — 제목 오른쪽 옆, 못 들어가면 제목 아래 줄 (SPEC 6-78) */
 .home-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-xs) var(--gap-md); margin-bottom: var(--sp-6); }
 .home-title-row .doc-title { margin: 0; }
-/* 6-186: 홈 h1 「롤 탑 상대법」은 링크 줄 바로 위 (원본 HTML과 같은 자리) */
+/* 6-186: 홈 h1 「롤 상대법」은 링크 줄 바로 위 (원본 HTML과 같은 자리) */
 .doc-title.home-title { margin: 0 0 var(--gap-xs); }
 /* 6-157: 「전체 빌드 둘러보기 ›」 = /builds 링크. ::after로 링크 줄 전체를 누를 수 있게 늘리고(누르는 높이 48px), 알약은 그 위(z-index)에 따로 있는 링크.
    6-186: h1 밖으로 나와 글자 크기를 따로 정한다 (18px 굵게) */
@@ -2011,7 +2011,7 @@ a.member-link:hover .user-nick, a.member-link:focus-visible .user-nick { text-de
    「내 챔피언으로 탑 단골 이기기」(제목 44 + 12 + 안내 21 + 8 + 카드 3개 217.6 = 302.6, 폭과 상관없이 같다) */
 .build-count-hold { display: inline-block; width: 237px; max-width: 100%; height: 47px; }
 .rg-hold { height: 302.6px; }
-/* 「롤 탑 상대법 전체 보기 ›」·「{상대} 상대법 더 보기 ›」 */
+/* 「롤 상대법 전체 보기 ›」·「{상대} 상대법 더 보기 ›」 */
 .hub-back { margin: var(--gap-lg) 0 0; }
 .hub-back-link { display: inline-flex; align-items: center; gap: var(--gap-xs); min-height: var(--control-h); font-weight: var(--fw-bold); }
 .hub-back-link::after { content: '›'; }
