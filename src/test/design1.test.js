@@ -86,3 +86,25 @@ test('B2 챔피언 화면: 상대 목록은 투명 줄 + 1px 선, 머리 카드�
   expect(rule('.pg-btn')).toMatch(/min-height: var\(--control-h\);[\s\S]*border-radius: var\(--radius-pill\)/);
   expect(rule('.pg-btn.on')).toContain('background: var(--text); color: var(--bg)');
 });
+
+test('C 계정 화면: 빌드·장인·내 빌드·로그인 연결 목록은 투명 줄 + 1px 선, 탭·정렬·내 챔피언은 필터 칩, 머리 카드·안내 칸은 주황 없이', () => {
+  for (const sel of ['ul.build-cards', '.inf-rows', '.proposal-list', '.identity-list']) {
+    expect(rule(sel), sel).toMatch(/gap: 0;[\s\S]*border-top: 1px solid var\(--line\); border-bottom: 1px solid var\(--line\)/);
+  }
+  expect(rule('ul.build-cards > li.build-card + li.build-card')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('ul.build-cards > li.build-card.is-influencer')).toContain('inset 2px 0 0 var(--influencer)');
+  expect(css).toMatch(/\nul\.build-cards\.home-pop-list > li\.build-card\.is-influencer \{ box-shadow: none; \}/); // 홈 인기 카드는 왼쪽 띠 없음
+  expect(rule('.inf-row + .inf-row')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('.identity-row + .identity-row')).toContain('border-top: 1px solid var(--line)');
+  for (const sel of ['.following-tabs .btn.on', '.sort-chips .btn.on', '.mc-result.on .mc-result-state']) {
+    expect(rule(sel), sel).toContain('background: var(--text); color: var(--bg)');
+  }
+  expect(rule('.mc-chip.on')).toContain('background: var(--text)');
+  expect(rule('.me-hero')).not.toMatch(/gradient|--soft-line/);
+  expect(rule('.me-avatar')).not.toMatch(/--brand|glow/);
+  expect(rule('.guest-upgrade')).not.toContain('--brand');
+  expect(rule('.notice')).toContain('background: var(--field)');
+  expect(rule('.notice')).not.toContain('--brand');
+  expect(rule('.login-card .guest-start')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('.inf-btn-row .btn')).toContain('min-height: var(--control-h)');
+});

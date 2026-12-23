@@ -35,7 +35,7 @@ test('빨강 버튼: 재생 아이콘 + 「유튜브」, 읽어 주는 이름 �
 
 test('모양: 버튼 줄은 같은 높이(44px)·글자 크기·알약, ⋮의 위 여백 제거, 색은 tokens.css', () => {
   const css = readFileSync('src/index.css', 'utf8');
-  expect(css).toContain('.inf-btn-row .btn { min-height: 44px; border-radius: var(--radius-pill); font-size: var(--fs-md); line-height: var(--lh-none); }');
+  expect(css).toContain('.inf-btn-row .btn { min-height: var(--control-h); border-radius: var(--radius-pill); font-size: var(--fs-md); line-height: var(--lh-none); }');
   expect(css).toContain('.inf-btn-row .more-btn { margin-top: 0; }');
   expect(css).toMatch(/\.inf-btn-row \.btn\.yt-btn:active:not\(:disabled\) \{[^}]*background: var\(--yt-red\); border-color: var\(--yt-red\); color: var\(--yt-on\);/);
   const tokens = readFileSync('src/styles/tokens.css', 'utf8');
