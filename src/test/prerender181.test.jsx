@@ -69,7 +69,7 @@ test('챔피언: 제목·설명·canonical·og·JSON-LD·h1·상대법 링크가
   // 6-186: 맨 아래 홈(허브) 링크
   const back = doc.querySelector('article > p.hub-back > a.hub-back-link');
   expect([back.getAttribute('href'), back.textContent]).toEqual(['/', CHAMPION_HUB_LINK]);
-  expect(seo.description.startsWith('롤 탑에서 피오라를 이기는 법을 정리했습니다.')).toBe(true);
+  expect(seo.description.startsWith('롤에서 피오라를 이기는 법을 정리했습니다.')).toBe(true);
 });
 
 test('홈: WebSite, 상대법이 있는 챔피언 링크 (많은 순)', async () => {

@@ -62,10 +62,10 @@ test('장인 줄(칩 없음, 항상 팔로워 많은 순): 20명을 받아 사�
   expect(list.contains(all)).toBe(false); // 「전체」는 스크롤 목록 밖 = 제자리
   expect(all.textContent).toBe('전체');
   expect(screen.queryByRole('button', { name: '최신순' })).toBeNull(); // 메인 줄에는 정렬 칩이 없다
-  const enemy = await screen.findByRole('heading', { name: /챔피언별 롤 탑 상대법 모음/ });
+  const enemy = await screen.findByRole('heading', { name: /챔피언별 롤 상대법 모음/ });
   // 6-157: 장인 줄은 「상대 챔피언」 아래(맨 아래)로 옮겼다 (HOME_SECTIONS)
   expect(enemy.closest('section').compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByRole('heading', { level: 1, name: '롤 탑 상대법' }).compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: '롤 상대법' }).compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test('장인 원을 누르면 그 장인 페이지로, 「전체」를 누르면 /influencers로', async () => {
@@ -83,7 +83,7 @@ test('불러오기 실패: 장인 줄은 조용히 사라지고(오류 상자 �
   ctl.fail = true;
   inf('i-1', '페이커');
   start();
-  expect(await screen.findByRole('heading', { name: /챔피언별 롤 탑 상대법 모음/ })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: /챔피언별 롤 상대법 모음/ })).toBeDefined();
   await waitFor(() => expect(document.querySelector('.home-inf')).toBeNull());
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('link', { name: '장인 전체 보기' })).toBeNull();
@@ -93,7 +93,7 @@ test('불러오기 실패: 장인 줄은 조용히 사라지고(오류 상자 �
 
 test('장인이 0명이면 줄이 없고, 내가 차단한 장인은 줄에서 빠진다', async () => {
   start();
-  expect(await screen.findByRole('heading', { name: /챔피언별 롤 탑 상대법 모음/ })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: /챔피언별 롤 상대법 모음/ })).toBeDefined();
   await waitFor(() => expect(document.querySelector('.home-inf')).toBeNull());
   cleanup();
   inf('i-1', '보이는장인'); inf('i-2', '차단한장인'); follow(1, 'i-1'); follow(1, 'i-2');
@@ -106,7 +106,7 @@ test('장인이 0명이면 줄이 없고, 내가 차단한 장인은 줄에서 �
 
 test('검색창은 「상대 챔피언」 제목 바로 아래·격자 위에 있고, 헤더에는 돋보기가 없다', async () => {
   start();
-  const heading = await screen.findByRole('heading', { name: /챔피언별 롤 탑 상대법 모음/ });
+  const heading = await screen.findByRole('heading', { name: /챔피언별 롤 상대법 모음/ });
   const search = screen.getByRole('combobox', { name: '챔피언·빌드 검색' });
   const grid = await waitFor(() => { const g = document.querySelector('.champ-grid'); expect(g).not.toBeNull(); return g; });
   expect(heading.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

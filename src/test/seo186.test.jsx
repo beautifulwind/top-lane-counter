@@ -1,4 +1,4 @@
-// SPEC 6-186: 검색 노출 3차 — 홈 h1·허브·많이 찾는 상대법·FAQ, 챔피언 → 홈, 상대법 → 같은 상대의 다른 챔피언·챔피언 화면.
+// SPEC 6-186·6-187: 검색 노출 3차 — 홈 h1·허브·많이 찾는 상대법·FAQ, 챔피언 → 홈, 상대법 → 같은 상대의 다른 챔피언·챔피언 화면.
 // 화면(React)과 원본 HTML(src/prerender/html.js)이 같은 class·같은 순서인지도 본다.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -7,7 +7,7 @@ import { AppRoutes } from '../App';
 import HomeVsRegulars from '../components/HomeVsRegulars';
 import { homePage, matchupPage } from '../prerender/html';
 import { pickPopularMatchups } from '../lib/popularMatchups';
-import { CHAMPION_HUB_LINK, DEFAULT_DESCRIPTION, HOME_FAQ, HOME_H1, homeJsonLd, relatedIds } from '../lib/seoText';
+import { CHAMPION_HUB_LINK, DEFAULT_DESCRIPTION, HOME_FAQ, HOME_H1, HOME_HUB_TITLE, HOME_LEAD, championSeo, homeJsonLd, relatedIds } from '../lib/seoText';
 import { fakeFetch } from './fakeDdragon';
 import { TABLES } from './fakeSupabase';
 
@@ -26,10 +26,14 @@ const parse = (html) => new DOMParser().parseFromString(`<main>${html}</main>`, 
 /** a가 b 안에 같은 순서로 모두 있다 (화면에만 있는 섹션은 건너뛴다) */
 const inOrder = (a, b) => { let i = 0; for (const x of b) if (x === a[i]) i += 1; return i === a.length; };
 
-test('문구: h1 「롤 탑 상대법」, 설명에 「사이트」 한 번·「~합니다」체, FAQ 4개는 「~습니까?」 질문', () => {
-  expect(HOME_H1).toBe('롤 탑 상대법');
+test('문구: h1 「롤 상대법」, 설명에 「사이트」 한 번·「~합니다」체, FAQ 4개는 「~습니까?」 질문', () => {
+  expect(HOME_H1).toBe('롤 상대법');
   expect(DEFAULT_DESCRIPTION.match(/사이트/g)).toHaveLength(1);
-  expect(DEFAULT_DESCRIPTION).toMatch(/^탑신병자는 롤 탑 상대법 사이트입니다\. .+수 있습니다\.$/);
+  expect(DEFAULT_DESCRIPTION).toMatch(/^탑신병자는 롤 상대법 사이트입니다\. .+수 있습니다\.$/);
+  // 6-187: 새 문구에 「탑」은 허브 소개 문장에 한 번만 (사이트 이름·기존 title 제외)
+  const fresh = [HOME_H1, HOME_HUB_TITLE, DEFAULT_DESCRIPTION.replace('탑신병자', ''), CHAMPION_HUB_LINK, ...HOME_FAQ.flat(), championSeo('가렌').description, championSeo('가렌', 0).description].join('\n');
+  expect(fresh).not.toContain('탑');
+  expect(HOME_LEAD.match(/탑/g)).toHaveLength(1);
   expect(HOME_FAQ).toHaveLength(4);
   for (const [q, a] of HOME_FAQ) { expect(q).toMatch(/습니까\?$|니까\?$/); expect(a).toMatch(/니다\.$/); }
   const ld = homeJsonLd('탑신병자', '탑신병자 - 롤 탑 상대법·라인전 공략');
@@ -67,7 +71,7 @@ test('홈 화면: h1(링크 아님) → /builds 링크 줄, 많이 찾는 상대
   expect([...pre.querySelectorAll('a.hub-link')].map((a) => [a.getAttribute('href'), a.textContent])).toEqual(links);
 });
 
-test('챔피언 화면: 맨 아래 「롤 탑 상대법 전체 보기」 → 홈 (원본 HTML과 같은 자리)', async () => {
+test('챔피언 화면: 맨 아래 「롤 상대법 전체 보기」 → 홈 (원본 HTML과 같은 자리)', async () => {
   start('/champion/Darius');
   await screen.findByRole('heading', { level: 1, name: '다리우스 상대법' });
   const link = screen.getByRole('link', { name: CHAMPION_HUB_LINK });

@@ -3302,3 +3302,8 @@ RLS 원칙:
 - **상대법 화면**(등록 안 된 상대법 포함): 맨 아래 `section.related-matchups` = 「{상대}을/를 이기는 다른 챔피언」 최대 5개(챔피언 화면 첫 쪽 순위순, 지금 챔피언 빼고, `?build=` 없음) + 「{상대} 상대법 더 보기 ›」. 화면은 본문과 따로 받고(실패하면 목록 없이 링크만), 원본 HTML은 `data.counters`(엣지 10분 저장, 챔피언 화면과 같은 키)를 같이 읽는다.
 - **바뀌지 않는 것**: 홈·챔피언·상대법 title, canonical, noindex, sitemap(213개), og 이미지, 격자 링크, 옛 주소 동작. 앱 화면에도 h1·FAQ·링크가 나오므로 다음 앱 빌드부터 반영된다(앱 버전은 그대로).
 - 시험: `seo186.test.jsx`, 기존 home157·homeHub·homeSearch·buildCount·rename·headerBack·seo142·prerender181은 새 h1·문구에 맞췄다.
+
+### 6-187. 검색 노출 3차 문구 수정 — 「롤 탑 상대법」 → 「롤 상대법」 (2026-12-23, 문구만, 화면·Cloudflare Functions, DB·go.html·version.json·앱 버전·sw.js·sitemap·canonical·옛 주소 동작 변경 없음)
+- **바꾼 것**(6-186에서 새로 넣은 문구만, `src/lib/seoText.js` 한 곳 + index.html): 홈 h1 「롤 상대법」, 허브 h2 「챔피언별 롤 상대법 모음」, 홈 설명 「탑신병자는 롤 상대법 사이트입니다.…」(index.html도 같음), FAQ 첫 질문 「롤 상대법은 어떻게 찾습니까?」, 챔피언 화면 아래 링크 「롤 상대법 전체 보기 ›」, 챔피언 설명 「롤에서 {챔}을 이기는 법을…」(상대법 없는 챔피언 설명도 「롤에서」). JSON-LD(WebSite description·FAQPage)는 같은 상수라 함께 바뀐다.
+- **「탑」은 한 번만**: 허브 소개 문장 「탑 라인에서 자주 만나는 챔피언의 상대법을 모았습니다. 상대를 고르면, …」. FAQ 세 번째 답은 「탑 라이너들이」 → 「이용자들이」. 시험(`seo186`)이 새 문구에 「탑」이 없는지·소개 문장에 한 번인지 검사한다.
+- **그대로**: 홈 title(`SITE_SEO_NAME` 「탑신병자 - 롤 탑 상대법·라인전 공략」), 기존 `/builds`·`/influencers`·`/board` 제목·설명, 마크업·class·순서.
