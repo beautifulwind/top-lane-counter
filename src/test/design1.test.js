@@ -72,3 +72,17 @@ test('굵기는 토큰 500/700/900(+제목 글꼴 400)만, 원값 굵기 없음'
   expect(css).not.toMatch(/font-weight:\s*\d/);
   expect([token('fw-medium'), token('fw-bold'), token('fw-black'), token('fw-display')]).toEqual(['500', '700', '900', '400']);
 });
+
+test('B2 챔피언 화면: 상대 목록은 투명 줄 + 1px 선, 머리 카드는 카드 단계, 검색·쪽 번호 높이 48·칩 모양', () => {
+  const list = rule('.counter-list.cards');
+  expect(list).toContain('background: transparent');
+  expect(list).toContain('gap: 0');
+  expect(rule('.counter-list.cards li + li')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('.counter-card')).toContain('background: transparent');
+  expect(rule('.counter-row:active')).toContain('background: var(--pressed)');
+  expect(rule('.enemy-card')).toContain('background: var(--paper)');
+  expect(rule('.enemy-card')).not.toContain('gradient');
+  expect(css).toMatch(/\n\.pill-search \{[^}]*height: var\(--control-h\)/);
+  expect(rule('.pg-btn')).toMatch(/min-height: var\(--control-h\);[\s\S]*border-radius: var\(--radius-pill\)/);
+  expect(rule('.pg-btn.on')).toContain('background: var(--text); color: var(--bg)');
+});

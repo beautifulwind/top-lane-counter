@@ -67,7 +67,6 @@
   --warn-line: rgba(251, 44, 54, .5);
   --warn-soft: rgba(251, 44, 54, .15);
   --warn-glow: rgba(251, 44, 54, .25);
-  --enemy-gradient: linear-gradient(to right, rgba(70, 8, 9, .45), #171717 70%); /* 상대 카드 바탕 (빨강 → 카드색) */
   --alert: #e7000b;          /* 안 읽은 알림 점, NEW 표시 (흰 글자 4.8) */
   --on-alert: #ffffff;
 
