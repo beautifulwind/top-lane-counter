@@ -83,8 +83,8 @@ test('비로그인도 본다: 공개 빌드만(숨긴 상대법·승인 대기 �
   ]);
   const [first, , third] = rows();
   expect(matchupOf(first)).toBe('가렌 vs 다리우스'); // 내 챔피언 vs 상대
-  expect(within(first).getByText('장인 빌드')).toHaveClass('inf-build-tag'); // 기존 BuildTitle 뱃지
-  expect(first.querySelector('.inf-build-name').textContent).toBe('장인 빌드'); // 이름 없는 장인 빌드 = "장인 빌드" (기존 BuildTitle 그대로)
+  expect(within(first).queryByText('장인 빌드')).toBeNull(); // design-1 E: 작성자 「장인」 태그가 보이는 줄은 「장인 빌드」 배지 없이
+  expect(first.querySelector('.inf-build-name').textContent).toMatch(/^빌드 \d+$/); // 이름 없는 장인 빌드 = 「빌드 N」
   expect(first.querySelector('.skill-key').textContent).toBe('W');
   expect(first.querySelector('.vote-count').textContent).toBe('추천 1');
   expect(within(third).queryByText('장인 빌드')).toBeNull();
@@ -94,7 +94,7 @@ test('비로그인도 본다: 공개 빌드만(숨긴 상대법·승인 대기 �
   // 강조선 = 장인 빌드 뱃지와 같은 판정 (뱃지가 있는 줄만 주황)
   expect(rows().map((li) => li.classList.contains('is-influencer'))).toEqual([true, true, false, false, false, false]);
   expect(rows().every((li) => li.classList.contains('build-card'))).toBe(true);
-  expect(rows().map((li) => !!li.querySelector('.inf-build-tag'))).toEqual(rows().map((li) => li.classList.contains('is-influencer')));
+  expect(rows().some((li) => !!li.querySelector('.inf-build-tag'))).toBe(false); // /builds는 장인 닉네임이 늘 보여 배지를 안 그린다 (강조선만)
   expect(screen.queryByRole('navigation', { name: '쪽 이동' })).toBeNull(); // 20개 이하면 쪽 번호 없음
 });
 

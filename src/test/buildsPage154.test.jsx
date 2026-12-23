@@ -238,6 +238,21 @@ test('조건 3: 장인이 아닌 작성자의 카드는 서버 줄(author null)�
   expect(oldInf).toContain('is-influencer');
 });
 
+test('design-1 E: 작성자 「장인」 태그가 보이는 줄에서는 「장인 빌드」 배지를 빼고 이름만, 닉네임 없는 줄(저장한 빌드)은 배지 그대로', () => {
+  const champs = { Garen: { id: 'Garen', name: '가렌', image: 'Garen.png' }, Darius: { id: 'Darius', name: '다리우스', image: 'Darius.png' } };
+  const base = { id: 8, name: '정석 빌드', seq: 1, max_skill: 'Q', up: 2, difficulty: null, created_at: day(1), target: 'Darius', mine: 'Garen' };
+  const html = (b) => renderToStaticMarkup(<MemoryRouter><ul><BuildRow b={b} champs={champs} /></ul></MemoryRouter>);
+  const withAuthor = html({ ...base, author: { influencer: 'streamer', nickname: '장인닉', photo_path: null } });
+  expect(withAuthor).toContain('장인닉');
+  expect(withAuthor).not.toContain('장인 빌드');
+  expect(withAuthor).toContain('정석 빌드');
+  expect(withAuthor).toContain('is-influencer');
+  const noName = html({ ...base, name: null, author: { influencer: 'streamer', nickname: '장인닉', photo_path: null } });
+  expect(noName).toContain('빌드 1'); // 이름 없는 장인 빌드는 배지 대신 「빌드 N」
+  const saved = html({ ...base, author: { influencer: 'streamer' } }); // 저장한 빌드: 닉네임을 모른다
+  expect(saved).toContain('장인 빌드');
+});
+
 test('화면: 일반 카드에는 닉네임이 없고 장인 카드에는 닉네임, 서버 응답에도 일반 회원 닉네임이 없다', async () => {
   TABLES.builds = [
     fakeBuild(501, user('일반닉'), { up_count: 1, counter: GAREN_DARIUS, counter_id: 11 }),

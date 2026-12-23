@@ -28,7 +28,7 @@ export default function BuildRow({ b, champs }) {
         <span className="inf-build-text">
           {showAuthor && <span className="inf-build-author"><BuildAuthorName author={b.author} photo rating={b.difficulty} /></span>}
           <strong className="inf-build-matchup">{`${name(b.mine)} vs ${name(b.target)}`}</strong>
-          <span className="inf-build-name"><BuildTitle build={b} /></span>
+          <span className="inf-build-name"><BuildTitle build={b} tag={!showAuthor} /></span>{/* 작성자 「장인」 태그가 보이면 「장인 빌드」 배지는 뺀다 */}
           <small className="muted all-build-meta">
             <span className="skill-group">선마 <kbd className="skill-key">{b.max_skill ?? '?'}</kbd></span>
             <span className="vote-count"><ThumbIcon size={12} /><span className="sr-only">추천 </span>{b.up}</span>

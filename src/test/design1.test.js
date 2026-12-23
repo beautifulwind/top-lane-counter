@@ -120,3 +120,26 @@ test('D 작성 화면·/builds·/influencers: 입력칸 48, 고른 칸 흰 테�
   expect(rule('.inf-row-initial')).toContain('color: var(--influencer)');
   expect(rule('.inf-row-avatar')).toContain('background: var(--influencer-soft)');
 });
+
+test('E 알림·운영자·약관·404·☰ 메뉴: 목록은 줄 + 1px 선, 주황은 지금 화면·탭·섹션 제목에서 빠짐, 링크 버튼 44', () => {
+  expect(rule('.noti-list')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('.noti-list')).not.toContain('border-radius');
+  expect(rule('.noti-row + .noti-row')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('.noti-row.new .noti-main')).toContain('background: var(--paper)');
+  expect(rule('.noti-row.new .noti-main')).not.toContain('--brand');
+  expect(rule('.revision-list > .revision + .revision')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('.revision.current')).not.toContain('--brand');
+  expect(css).toMatch(/\n\.order-list \{ gap: 0; border-top: 1px solid var\(--line\);/);
+  expect(rule('.order-row')).toContain('border: 0');
+  expect(rule('.inquiry-row + .inquiry-row')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('.legal section')).toContain('border-top: 1px solid var(--line)');
+  expect(rule('.legal section')).toContain('background: transparent');
+  expect(rule('.legal h2')).toContain('color: var(--text)');
+  expect(rule('.legal-version')).not.toContain('--soft');
+  expect(rule('.menu-item.on')).toContain('background: var(--raised)');
+  expect(rule('.menu-item.on')).not.toContain('--brand');
+  expect(rule('.admin-tab.on')).toContain('border-bottom-color: var(--text)');
+  expect(rule('.todo-card.has')).not.toContain('--brand');
+  expect(rule('.status .doc-title')).toContain('color: var(--text)');
+  expect(rule('.link-btn')).toContain('min-height: var(--tap-min)');
+});
