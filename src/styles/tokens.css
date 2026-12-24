@@ -7,6 +7,17 @@
  * 글자 대비는 WCAG AA(본문 4.5:1 이상), 입력칸 테두리는 3:1 이상. 옆 주석의 숫자 = 카드 바탕(#171717) 위 대비.
  * 반투명 색(rgba)은 카드 위에 얹었을 때 기준으로 계산했다 (카드 안 칸 위에서는 더 진해진다).
  */
+/* polish-1 CLS: Pretendard를 받기 전(첫 화면은 글꼴 없이 그린다 — src/index.jsx) 한글은 기기 글꼴로 보이는데, 기기 글꼴 한글이 6% 넓어서
+   글꼴이 오는 순간 줄바꿈이 바뀌며 아래가 밀렸다. 기기 한글 글꼴을 94%로 줄여 Pretendard 폭(0.864em, Noto Sans CJK 0.92em 실측)에 맞춘다.
+   한글 글자에만 적용 (영문·숫자는 그대로 기기 글꼴), 글꼴 파일을 받지 않는다 (local). 줄 높이는 line-height가 정하므로 그대로 */
+@font-face {
+  font-family: 'Pretendard Fallback';
+  src: local('Apple SD Gothic Neo'), local('AppleSDGothicNeo-Regular'), local('Noto Sans CJK KR'), local('Noto Sans KR'),
+    local('NotoSansCJKkr-Regular'), local('Malgun Gothic');
+  size-adjust: 94%;
+  unicode-range: U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7A3, U+D7B0-D7FF;
+}
+
 :root {
   /* 바탕 4단: 페이지 < 카드 < 입력·눌림 < 보조 버튼 */
   --bg: #0a0a0a;             /* 페이지 바탕 (푸른 기 없는 검정) — 앱 스플래시·manifest와 같은 값, 바꾸지 않는다 */
@@ -133,7 +144,7 @@
   --control-h: 48px;         /* 버튼·입력칸 높이 (새 디자인) */
 
   /* 글꼴: 제목은 굵은 게임 느낌(Black Han Sans), 본문은 Pretendard — 둘 다 사이트 안에 넣어 쓴다 (src/index.jsx) */
-  --font-body: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR',
+  --font-body: 'Pretendard Variable', Pretendard, 'Pretendard Fallback', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR',
     'Malgun Gothic', 'Segoe UI', Roboto, sans-serif;
   --font-display: 'Black Han Sans', var(--font-body);
 

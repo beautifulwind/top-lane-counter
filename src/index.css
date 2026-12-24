@@ -3,7 +3,7 @@
 
 * { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; } /* polish-1 CLS: PC에서 글이 길어져 스크롤 막대가 생길 때 화면 전체가 옆으로 밀리지 않게 자리를 늘 둔다 (폰·맥의 겹치는 막대는 영향 없음) */
 
 body {
   margin: 0;
@@ -17,6 +17,8 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* polish-1 CLS: index.html의 「불러오는 중…」 문단 기본 위 여백이 body 밖으로 겹쳐(body가 16px 내려가 있다가) 화면이 뜨는 순간 body 전체가 위로 밀렸다 */
+#root > p { margin: 0; }
 
 a { color: var(--brand-dark); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -72,7 +74,11 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="r
 }
 
 .content {
-  flex: 1;
+  flex: 1 0 auto;
+  /* polish-1 CLS: 본문을 받는 동안에도 꼬리말은 첫 화면 아래에서 시작한다 (꼬리말이 보였다가 글이 들어오며 밀려 내려가던 것 —
+     게시판·/builds·장인 페이지 흔들림의 대부분). 상단 막대 56 + 안전 영역만큼 뺀 화면 높이, 위 띠(안내·닉네임)가 있으면 그만큼 더 아래 */
+  min-height: calc(100vh - 56px - env(safe-area-inset-top));
+  min-height: calc(100svh - 56px - env(safe-area-inset-top));
   width: 100%;
   max-width: var(--page-max); margin: 0 auto; /* 넓은 화면에서도 720px 한 줄 */
   padding: var(--gap-lg) var(--gutter) 32px;
@@ -1376,8 +1382,12 @@ a.inf-link:hover .user-nick, a.inf-link:focus-visible .user-nick { text-decorati
 .follow-msg { flex-basis: 100%; margin: 0; font-weight: var(--fw-medium); }
 .follow-btn.on { background: var(--raised); color: var(--influencer); border-color: var(--influencer-line); }
 .follow-btn.plus { min-width: 40px; font-weight: var(--fw-black); }
-.inf-hero-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-sm) var(--gap-md); }
-.inf-hero-top .doc-title { min-width: 0; }
+/* polish-1 CLS: 한 줄 고정 — 줄바꿈을 허용하면 글꼴이 바뀌며 이름 폭이 몇 px 달라질 때 ⋮ 메뉴가 아랫줄↔윗줄로 오가며 아래 전체가 70px 밀렸다.
+   이름이 길면 이름 칸 안에서 줄을 바꾼다 (⋮은 늘 오른쪽) */
+.inf-hero-top { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: var(--gap-sm) var(--gap-md); }
+.inf-hero-top .doc-title { min-width: 0; overflow-wrap: anywhere; }
+.inf-hero-top .inf-hero-name { flex: 0 1 auto; }
+.inf-hero-top .inf-hero-actions { flex: none; }
 /* 062 장인 프로필 사진: 공개 프로필 이름 옆 동그라미, 마이페이지 카드 동그라미 안. 색은 tokens.css */
 .inf-hero-name { display: flex; align-items: center; gap: var(--gap-md); min-width: 0; }
 .inf-hero-actions { display: flex; align-items: center; gap: var(--gap-sm); }
