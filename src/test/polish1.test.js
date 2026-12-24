@@ -37,3 +37,8 @@ test('「불러오는 중…」 문단 여백 0, 스크롤 막대 자리 고정'
   expect(rule('#root > p')).toContain('margin: 0;');
   expect(css).toMatch(/^html \{[^}]*scrollbar-gutter: stable;/m);
 });
+
+test('임시 간격 토큰 --sp-* 없음 (6-189: 4·8 격자 --gap-*만)', () => {
+  expect(tokens).not.toMatch(/--sp-\d+\s*:/);
+  expect(css).not.toMatch(/var\(--sp-/);
+});
