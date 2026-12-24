@@ -3319,3 +3319,11 @@ RLS 원칙:
 - A단계에서 원값을 옮겨 둔 반 단계 토큰 `--sp-3·6·7·10·14·18·20`(147곳, 모두 `src/index.css`)을 없애고 기존 `--gap-*`로 바꿨다: 3 → `--gap-xs`(4), 6·7·10 → `--gap-sm`(8), 14 → `--gap-lg`(16), 표 안·탈퇴 안내 목록 들여쓰기 18 → `--gap-lg`(16), 목록 들여쓰기·꼬리말 위아래 20 → `--gap-xl`(24).
 - 화면 차이: 한 곳에 2~4px. 페이지 높이는 꼬리말 때문에 대부분 +8px, 개인정보처리방침 +10px(폰)·+34px(PC). 표 안 목록을 24로 하면 폰에서 줄바꿈이 늘어(+224px) 16으로 했다.
 - 시험(`polish1`)이 `--sp-` 토큰이 다시 생기지 않는지 검사한다.
+
+### 6-190. 앱 1.5.3 빌드 준비 + 앱에서 홈 FAQ 숨기기 (2026-12-24, 브랜치 app-153, version.json·go.html·sw.js·codemagic.yaml·서명·Capacitor 설정·DB·옛 주소 동작 변경 없음)
+- **버전**: Android `versionName "1.5.3"`, `versionCode`(저장소) 9 → 12 — Play 1.5.2의 실제 코드가 12(사용자 확인). Codemagic이 max(빌드 번호, 저장소 + 1)로 올려 13 이상이 나간다. iOS `MARKETING_VERSION` 1.5.3(2곳), 빌드 번호는 Codemagic이 TestFlight 최신 + 1. `appUpdate` 테스트는 저장소 버전 검사만 1.5.3·versionCode ≥ 12로, version.json 기대값(1.5.2)은 그대로.
+- **담기는 것**(1.5.2 이후 main): 새 디자인 A~E, 6-184 뒤로 가기·로그인 복귀(`lib/historyNav.js`), 6-186·6-187 홈 h1·허브·많이 찾는 상대법·상대법 아래 다른 챔피언, 7191a8c 챔피언 줄임말, 6-188·6-189 CLS·간격 토큰. 6-185 조각 복구·서비스 워커 변경은 앱에서 동작하지 않는다(앱은 화면 파일을 앱 안에서 읽고, 서비스 워커를 등록하지 않음).
+- **앱에서 FAQ 숨김**: 홈 「자주 묻는 질문」은 검색용 문답이라 앱(`isNativeApp`)에서만 그리지 않는다(`src/pages/Home.jsx` 한 곳). 허브·「많이 찾는 상대법」은 앱에서도 그대로. 웹 화면의 FAQ, 원본 HTML(`src/prerender`)의 FAQ 본문·FAQPage JSON-LD는 그대로 — 시험 `app153`.
+- **출시 노트**: `docs/release-notes-1.5.3.md`(Google Play 288자·App Store 360자, FAQ 문구 없음).
+- **출시 순서**: 이 브랜치 확인·병합 → Codemagic `android-aab`·`ios-testflight`(수동) → Play 내부 테스트·TestFlight 실기기 점검(뒤로 가기·iOS ←·로그인 복귀 `com.topsinbyeongja.app://auth-callback`·safe-area·입력칸 16px) → 두 스토어 제출 → **두 스토어 공개 확인 뒤에만** version.json 1.5.3(두 도메인 확인, 설치된 앱은 pages.dev의 version.json을 읽는다).
+

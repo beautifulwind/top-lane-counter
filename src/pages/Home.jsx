@@ -17,6 +17,7 @@ import { ErrorBox, Loading } from '../components/Status';
 import SectionHead from '../components/SectionHead';
 import HomeMatchups from '../components/HomeMatchups';
 import HomeFaq from '../components/HomeFaq';
+import { isNativeApp } from '../lib/native';
 import { ChevronIcon, CrosshairIcon } from '../components/Icons';
 import { HOME_BUILDS_LINK, HOME_H1, HOME_HUB_TITLE, HOME_LEAD } from '../lib/seoText';
 
@@ -152,7 +153,8 @@ export default function Home() {
     ),
     matchups: <HomeMatchups key="matchups" />,
     influencers: <HomeInfluencers key="influencers" />,
-    faq: <HomeFaq key="faq" />,
+    // 6-190: 앱(1.5.3~)에서는 FAQ만 숨긴다 — 검색용 문답이라. 웹·원본 HTML(FAQ·FAQPage JSON-LD, src/prerender)은 그대로
+    faq: isNativeApp() ? null : <HomeFaq key="faq" />,
   };
 
   // 6-157: 링크 줄 전체(알약 빼고)가 /builds 링크 — 링크를 줄 전체로 늘리고(.home-title-link::after), 알약은 그 위에 따로 있는 링크
