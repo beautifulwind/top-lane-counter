@@ -149,11 +149,11 @@ test('version.json: iOS 1.5.2·Android 1.5.2 — 1.5.2 앱(iOS·Android)에서�
   expect(await screen.findByText('새 버전이 나왔습니다')).toBeTruthy();
   shown.unmount();
   const gradle = readFileSync('android/app/build.gradle', 'utf8');
-  expect(gradle).toMatch(/versionName "1\.5\.2"/); // 6-178: 앱 1.5.2 (version.json은 두 스토어 게시 뒤에 따로)
-  // 실제 versionCode는 Codemagic이 정한다(저장소 값 + 1 이상). Play 1.5.1이 9이므로 저장소 값은 9 이상이어야 10 이상이 나간다 (6-178)
-  expect(Number(gradle.match(/versionCode (\d+)/)[1])).toBeGreaterThanOrEqual(9);
+  expect(gradle).toMatch(/versionName "1\.5\.3"/); // 6-190: 앱 1.5.3 (version.json은 두 스토어 게시 뒤에 따로)
+  // 실제 versionCode는 Codemagic이 정한다(저장소 값 + 1 이상). Play 1.5.2가 12이므로 저장소 값은 12 이상이어야 13 이상이 나간다 (6-190)
+  expect(Number(gradle.match(/versionCode (\d+)/)[1])).toBeGreaterThanOrEqual(12);
   const pbx = readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8');
-  expect(pbx.match(/MARKETING_VERSION = 1\.5\.2;/g)).toHaveLength(2);
+  expect(pbx.match(/MARKETING_VERSION = 1\.5\.3;/g)).toHaveLength(2);
   expect(pbx.match(/MARKETING_VERSION = /g)).toHaveLength(2); // 다른 값이 남지 않게
   cap.platform = 'android';
   const headers = readFileSync('public/_headers', 'utf8');
