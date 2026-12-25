@@ -3327,3 +3327,10 @@ RLS 원칙:
 - **출시 노트**: `docs/release-notes-1.5.3.md`(Google Play 288자·App Store 360자, FAQ 문구 없음).
 - **출시 순서**: 이 브랜치 확인·병합 → Codemagic `android-aab`·`ios-testflight`(수동) → Play 내부 테스트·TestFlight 실기기 점검(뒤로 가기·iOS ←·로그인 복귀 `com.topsinbyeongja.app://auth-callback`·safe-area·입력칸 16px) → 두 스토어 제출 → **두 스토어 공개 확인 뒤에만** version.json 1.5.3(두 도메인 확인, 설치된 앱은 pages.dev의 version.json을 읽는다).
 
+
+### 6-191. 비공개·작성 화면 noindex 보강 (2026-12-25, 브랜치 noindex-1, `public/_headers`·`public/robots.txt`·테스트만, 화면 코드·Functions·_routes.json·sitemap·DB·Edge Function·go.html·version.json·앱 설정·앱 버전·sw.js·옛 주소 동작 변경 없음)
+- **배경**: Search Console URL 검사에서 홈의 참조 페이지로 `/champion/Mordekaiser/counter/Volibear/build/15/edit`가 나왔다. 상대법 화면의 [빌드 수정]·[+ 새 빌드] 링크는 누구에게나 보이므로 구글이 렌더링 뒤 발견한다. `/champion/*`의 작성·수정 화면은 6-181부터 Functions가 `X-Robots-Tag: noindex`를 붙인다(그대로). 그 밖의 비공개·작성 화면에는 noindex가 없었다.
+- **`_headers`**: `/matchup/missing`과 같은 형식으로 `X-Robots-Tag: noindex` — `/board/new`, `/board/*/edit`, `/matchup/new`, `/me`, `/me/*`, `/login`, `/welcome`, `/admin`, `/admin/*`, `/notifications`, `/following`, `/lists`, `/inquiries`, `/u/*`. 홈·`/champion/*`·`/builds`·`/board`·`/board/:id`·`/influencers`·약관·정적 파일(sitemap.xml·robots.txt·version.json·go.html·assets 등)과 겹치지 않는다. 주소만 쓴 규칙이라 같은 배포를 내는 pages.dev 주소에도 같은 헤더가 붙는다(`/matchup/missing`과 같음, redirect·version.json·sw.js 동작은 그대로).
+- **`robots.txt`**: noindex를 구글이 읽을 수 있게 `/login`·`/welcome`·`/notifications`·`/following`·`/lists`·`/inquiries`·`/matchup/new`의 Disallow를 뺐다(`/board/*`는 원래 막지 않았다). `/admin`·`/me`는 계속 막는다(`/me`는 `/me/*`까지 막는다 — 링크로 발견돼도 주소만 남을 수 있지만 공개 화면에서 이어지는 링크가 거의 없다).
+- **크롤링 증가**: 챔피언·상대법·안내 화면마다 `/matchup/new?target=…&mine=…` 링크가 있어 쿼리만 다른 주소를 구글이 여러 번 가져올 수 있다(모두 noindex라 색인은 안 됨, 크롤링 예산만 씀). `/login`은 모든 화면 위 메뉴에서 이어진다.
+- 시험 `noindex191`(Cloudflare 방식으로 `_headers`를 읽어 비공개 주소 noindex·공개 주소 없음·`/champion/*`와 안 겹침, robots.txt는 /admin·/me만), `seo142`의 robots 기대값을 /admin·/me로.
