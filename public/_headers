@@ -20,3 +20,32 @@
 # 「아직 상대법이 없습니다」 안내 화면은 검색에 넣지 않는다 (SPEC 6-181). 상대법이 등록되면 이 화면 대신 상대법 화면으로 간다
 /matchup/missing
   X-Robots-Tag: noindex
+# 비공개·작성 화면은 검색에 넣지 않는다 (SPEC 6-191). 홈·/champion/*(Functions가 따로 정함)·sitemap.xml과 겹치지 않는 주소만
+/board/new
+  X-Robots-Tag: noindex
+/board/*/edit
+  X-Robots-Tag: noindex
+/matchup/new
+  X-Robots-Tag: noindex
+/me
+  X-Robots-Tag: noindex
+/me/*
+  X-Robots-Tag: noindex
+/login
+  X-Robots-Tag: noindex
+/welcome
+  X-Robots-Tag: noindex
+/admin
+  X-Robots-Tag: noindex
+/admin/*
+  X-Robots-Tag: noindex
+/notifications
+  X-Robots-Tag: noindex
+/following
+  X-Robots-Tag: noindex
+/lists
+  X-Robots-Tag: noindex
+/inquiries
+  X-Robots-Tag: noindex
+/u/*
+  X-Robots-Tag: noindex

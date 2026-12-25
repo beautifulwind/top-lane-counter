@@ -2,12 +2,5 @@
 User-agent: *
 Disallow: /admin
 Disallow: /me
-Disallow: /login
-Disallow: /welcome
-Disallow: /notifications
-Disallow: /following
-Disallow: /lists
-Disallow: /inquiries
-Disallow: /matchup/new
 
 Sitemap: https://topsinbyeongja.com/sitemap.xml

@@ -25,7 +25,7 @@ const description = () => document.head.querySelector('meta[name="description"]'
 
 test('robots.txt: 비공개 경로를 막고 끝에 sitemap 주소(대표 도메인)를 적는다', () => {
   const robots = readFileSync('public/robots.txt', 'utf8');
-  for (const p of ['/admin', '/me', '/login']) expect(robots).toContain(`Disallow: ${p}\n`);
+  for (const p of ['/admin', '/me']) expect(robots).toContain(`Disallow: ${p}\n`); // 6-191: /login 등은 막지 않고 noindex(_headers)로
   expect(robots).not.toMatch(/Disallow:\s*\/\s*$/m); // 사이트 전체를 막지 않는다
   expect(robots.trim().split('\n').at(-1)).toBe(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`);
 });
