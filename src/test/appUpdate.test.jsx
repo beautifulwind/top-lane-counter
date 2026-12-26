@@ -125,20 +125,20 @@ test('저장이 안 되는 기기: 이번 실행 동안만 숨기고 오류는 �
   expect(isSnoozed('1.3.0')).toBe(true);
 });
 
-test('version.json: iOS 1.5.2·Android 1.5.2 — 1.5.2 앱(iOS·Android)에서는 배너가 뜨지 않고, 1.5.1 이하 앱에는 안내가 뜨며, _headers에 CORS·no-cache가 있다 (6-105, 6-166, 6-176, 두 스토어 1.5.2 공개)', async () => {
+test('version.json: iOS 1.5.3·Android 1.5.3 — 1.5.3 앱(iOS·Android)에서는 배너가 뜨지 않고, 1.5.2 이하 앱에는 안내가 뜨며, _headers에 CORS·no-cache가 있다 (6-105, 6-166, 6-176, 6-192, 두 스토어 1.5.3 공개)', async () => {
   const v = JSON.parse(readFileSync('public/version.json', 'utf8'));
-  expect(v).toEqual({ ios: '1.5.2', android: '1.5.2' }); // 출시 뒤에만, 출시된 플랫폼만 올린다 (두 스토어 1.5.2 공개)
+  expect(v).toEqual({ ios: '1.5.3', android: '1.5.3' }); // 출시 뒤에만, 출시된 플랫폼만 올린다 (두 스토어 1.5.3 공개)
   for (const platform of ['android', 'ios']) {
-    expect(compareVersions(v[platform], '1.5.2')).toBe(0);
-    expect(compareVersions(v[platform], '1.5.1')).toBe(1);
-    // 6-176: 설치된 1.5.1·1.5.0·1.4.0·1.3 앱은 1.5.2 안내를 받는다
-    for (const installed of ['1.5.1', '1.5.0', '1.4.0', '1.3']) {
+    expect(compareVersions(v[platform], '1.5.3')).toBe(0);
+    expect(compareVersions(v[platform], '1.5.2')).toBe(1);
+    // 6-192: 설치된 1.5.2·1.5.1·1.5.0·1.4.0·1.3 앱은 1.5.3 안내를 받는다
+    for (const installed of ['1.5.2', '1.5.1', '1.5.0', '1.4.0', '1.3']) {
       cap.platform = platform; cap.installed = installed;
       fetchMock.mockResolvedValueOnce(json(v));
-      expect(await checkAppUpdate()).toEqual({ platform, installed, latest: '1.5.2' });
+      expect(await checkAppUpdate()).toEqual({ platform, installed, latest: '1.5.3' });
     }
-    // 1.5.2 앱은 같은 버전이라 배너 없음
-    cap.installed = '1.5.2';
+    // 1.5.3 앱은 같은 버전이라 배너 없음
+    cap.installed = '1.5.3';
     fetchMock.mockResolvedValueOnce(json(v));
     expect(await checkAppUpdate()).toBeNull();
   }

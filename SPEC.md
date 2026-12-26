@@ -3334,3 +3334,9 @@ RLS 원칙:
 - **`robots.txt`**: noindex를 구글이 읽을 수 있게 `/login`·`/welcome`·`/notifications`·`/following`·`/lists`·`/inquiries`·`/matchup/new`의 Disallow를 뺐다(`/board/*`는 원래 막지 않았다). `/admin`·`/me`는 계속 막는다(`/me`는 `/me/*`까지 막는다 — 링크로 발견돼도 주소만 남을 수 있지만 공개 화면에서 이어지는 링크가 거의 없다).
 - **크롤링 증가**: 챔피언·상대법·안내 화면마다 `/matchup/new?target=…&mine=…` 링크가 있어 쿼리만 다른 주소를 구글이 여러 번 가져올 수 있다(모두 noindex라 색인은 안 됨, 크롤링 예산만 씀). `/login`은 모든 화면 위 메뉴에서 이어진다.
 - 시험 `noindex191`(Cloudflare 방식으로 `_headers`를 읽어 비공개 주소 noindex·공개 주소 없음·`/champion/*`와 안 겹침, robots.txt는 /admin·/me만), `seo142`의 robots 기대값을 /admin·/me로.
+
+### 6-192. 두 스토어 1.5.3 공개에 따라 version.json 갱신 (2026-12-26, version.json·테스트·문서만, 운영 DB·sw.js·vite 설정·_headers·go.html·codemagic.yaml·Capacitor 설정·서명·앱 버전 번호·예전 도메인 설정 변경 없음, 빌드 없음)
+- **배경**: 앱 1.5.3(6-190)이 App Store·Google Play 두 스토어에 모두 게시됨.
+- **바꾼 것**: `public/version.json` `{"ios":"1.5.2","android":"1.5.2"}` → `{"ios":"1.5.3","android":"1.5.3"}`(다른 키 없음). 앱의 버전 검사 로직은 그대로.
+- **동작**: 설치된 1.5.2·1.5.1·1.5.0·1.4.0·1.3 앱(iOS·Android)은 1.5.3 안내 배너를 받고, 1.5.3 앱은 같은 버전이라 배너가 뜨지 않는다. 구버전 앱은 `VERSION_URL`(https://top-lane-counter.pages.dev/version.json)을 읽으므로 같은 Pages 배포의 예전 도메인에서도 같은 값이 나와야 한다 — 새 도메인·예전 도메인 양쪽 응답과 `Access-Control-Allow-Origin: *`·`Cache-Control: no-cache, no-store, must-revalidate` 헤더를 배포 뒤 확인.
+- **테스트**: `appUpdate.test.jsx` version.json 기대값을 1.5.3으로 — iOS·Android 각각 1.5.2·1.5.1·1.5.0·1.4.0·1.3 앱은 `{ latest: '1.5.3' }`, 1.5.3 앱은 null(이 검사는 이미 있었고 값만 올림, 1.5.2 앱 안내 케이스 추가). 저장소 버전 검사(1.5.3·versionCode ≥ 12)·_headers 검사는 그대로.
