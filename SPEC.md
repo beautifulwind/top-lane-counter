@@ -3340,3 +3340,8 @@ RLS 원칙:
 - **바꾼 것**: `public/version.json` `{"ios":"1.5.2","android":"1.5.2"}` → `{"ios":"1.5.3","android":"1.5.3"}`(다른 키 없음). 앱의 버전 검사 로직은 그대로.
 - **동작**: 설치된 1.5.2·1.5.1·1.5.0·1.4.0·1.3 앱(iOS·Android)은 1.5.3 안내 배너를 받고, 1.5.3 앱은 같은 버전이라 배너가 뜨지 않는다. 구버전 앱은 `VERSION_URL`(https://top-lane-counter.pages.dev/version.json)을 읽으므로 같은 Pages 배포의 예전 도메인에서도 같은 값이 나와야 한다 — 새 도메인·예전 도메인 양쪽 응답과 `Access-Control-Allow-Origin: *`·`Cache-Control: no-cache, no-store, must-revalidate` 헤더를 배포 뒤 확인.
 - **테스트**: `appUpdate.test.jsx` version.json 기대값을 1.5.3으로 — iOS·Android 각각 1.5.2·1.5.1·1.5.0·1.4.0·1.3 앱은 `{ latest: '1.5.3' }`, 1.5.3 앱은 null(이 검사는 이미 있었고 값만 올림, 1.5.2 앱 안내 케이스 추가). 저장소 버전 검사(1.5.3·versionCode ≥ 12)·_headers 검사는 그대로.
+
+### 6-193. Riot 소유권 확인 파일 `/riot.txt` (2026-12-28, 브랜치 riot-verify-1, `public/riot.txt`·테스트·문서만, 화면 코드·Functions·_headers·_redirects·_routes.json·sitemap·DB·go.html·version.json·앱 설정·앱 버전·sw.js·codemagic.yaml·Supabase Auth 설정 변경 없음)
+- **내용**: `public/riot.txt` — `4a64b77f-f179-45a5-881b-6b39c7fe6ddf` 한 줄만(앞뒤 공백·끝 개행 없음, `printf`로 만듦, 36바이트). 파일 이름은 소문자.
+- **배포 뒤 기대**: `https://topsinbyeongja.com/riot.txt`가 index.html(SPA)이 아니라 위 글자 그대로, 200, `text/plain`, 리다이렉트·`X-Robots-Tag` 없음. `public/`의 실제 파일이라 Cloudflare Pages가 SPA 대체보다 먼저 내보낸다. `_redirects`는 없고, `_headers`의 어느 규칙과도 겹치지 않으며, `_routes.json`이 Functions를 `/`·`/champion/*`로만 제한해 가로채이지 않는다. 서비스 워커는 페이지 이동을 네트워크로 그대로 보낸다.
+- **시험** `riotVerify`: 파일 내용이 정확히 코드 한 줄인지, `_redirects` 없음·`_headers` 규칙 미충돌·Functions 범위 밖(`route('/riot.txt')` null)인지.
