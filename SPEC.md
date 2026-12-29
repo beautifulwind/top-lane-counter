@@ -3385,3 +3385,29 @@ RLS 원칙:
 - **휴대폰 알림(앱 밖) 현황 — 새로 만들지 않음**: 있다. 알림 줄이 생기면 트리거 `push_on_notification` → `push_wanted`(설정 묶음 `push_group` + 웹 구독 또는 앱 기기 토큰) → Edge Function `web-push`가 웹 푸시(VAPID)와 앱 푸시(APNs·FCM, 072~074)를 보낸다. 묶음: staff_new · my_results · follow_builds · notice · new_followers · build_edits · comments. 새 종류 3개(`post_voted`·`build_voted`·`member_followed`)는 `push_group`에 넣지 않아 **휴대폰 알림 없음**(알림함·빨간 점만). Edge Function은 바꾸지 않아 휴대폰 알림을 누르면 예전처럼 글·상대법 댓글 칸으로 간다.
 - **DB 089** (`supabase/migrations/089_admin_activity_notify.sql`, 맨 위 되돌리기, 실행 전 확인: 바꾸는 함수 3개 본문 지문·이미 실행 여부): `admin_member_activity`(6-194), 알림 종류 검사 + 3, `notifications.comment_id`, `reaction_notices`, 내부 `notify_reaction`, 트리거 `post_votes_notify`·`build_votes_notify`·`member_follows_notify`, `notify_new_comment`에 댓글 번호 인자(옛 5인자 함수 삭제), `create_comment`·`create_doc_comment`는 알림 줄만 바꿈(이름·인자·첫 줄 활동 제한 검사 그대로). 함수 수 쓰기 107/32/75 그대로, 읽기 74 → 75. 확인 스크립트 `check_admin_activity_before.sql`·`check_admin_activity_after.sql`. pg_cron 없음.
 - 시험: DB `admin_activity_notify_test`(종류별 생성·본인 제외·차단 제외·반복 무시·「N명」 묶음·읽은 뒤 새 줄·비추천 제외·탈퇴로 user_id만 비워짐 제외·댓글 하나씩·comment_id·위키 상대법·휴대폰 요청 없음·실패해도 추천 성공·읽음 처리), 예전 묶음을 검사하던 board·comments·doc_comments·doc_replies·comment_push·user_blocks·builds 시험과 함수 수·탈퇴 표 수(43) 고정값 갱신. 화면 `adminActivity194`, `notifications`·`commentReplies`·`push`(목록은 댓글 칸까지, 휴대폰 알림과 같은 화면) 기대값 조정.
+
+### 6-197. 운영 DB 주간 백업 스크립트 + 복원 문서 (2026-12-29, 브랜치 db-backup-1, 운영 DB에는 읽기만 — 쓰기·설정 변경 없음, version.json·앱 버전·go.html·codemagic.yaml·Capacitor 설정·riot.txt·Supabase Auth 설정 변경 없음)
+- **왜**: 무료 요금제라 Supabase 자동 백업이 없다. 사용자가 주 1회 직접 돌린다.
+- **명령**: `bash scripts/db-backup.sh` → `backups/YYYY-MM-DD.sql.gz`(같은 날 두 번째부터 `-HHMMSS`), 폴더 700·파일 600, 쓰는 중에는 `.part`(실패하면 지움). `.gitignore`에 `/backups/`·`*.sql.gz`.
+- **도구**: 이 코드스페이스에는 pg_dump·supabase CLI가 없고 docker가 있어서, `postgres:17-alpine` 이미지의 pg_dump 17로 돌린다(서버보다 같거나 새 버전이어야 함, `PG_DUMP_IMAGE`로 바꿈). supabase CLI(`supabase db dump`)도 속에서는 도커로 pg_dump를 돌리고, 설치·로그인(액세스 토큰)이 더 필요해서 고르지 않았다.
+- **비밀 값**: 접속 문자열은 환경변수 `SUPABASE_DB_URL`에서만 읽는다(없거나 빈 값이면 사용법 안내 후 코드 2, DB에 붙지 않고 폴더도 만들지 않음). 파이썬으로 PG* 환경변수로 풀어 도커에는 **이름만** 넘긴다(`-e PGPASSWORD`). 명령줄 인자·출력·파일·로그에 비밀번호와 접속 문자열을 쓰지 않는다. 화면에는 호스트 이름만. 사용자 이름·호스트에 운영 프로젝트 ID(`hpwkidwtxojlsexglvjp`)가 없으면 멈추고, 6543 포트(Transaction pooler)도 멈춘다. `DB_BACKUP_SKIP_REF_CHECK=1`은 로컬 시험 DB용. 안내: Codespaces 비밀 값으로 저장하는 방법, 또는 `read -rs`로 그때만 넣는 방법(docs).
+- **읽기 전용**: pg_dump는 읽기 전용 트랜잭션으로 읽는다. 그 밖의 조회(서버 버전, auth 트리거, Storage 정책·현황, pg_cron 목록)는 `begin transaction read only` 안에서만 한다.
+- **담는 것(복원 순서대로)**:
+  1. `auth.users`·`auth.identities` 데이터만. 구조는 새 프로젝트의 Supabase Auth가 만든다. 세션·리프레시 토큰·MFA 등 다른 auth 표는 민감하고 복원할 필요가 없어 뺀다.
+  2. public 스키마 전체(구조·데이터·함수·트리거·RLS 정책·권한, `--no-owner`).
+  3. auth.users에 걸린 우리 트리거(`on_auth_user_created`·`on_auth_user_guest_changed`)를 `CREATE OR REPLACE TRIGGER`로.
+  4. `storage.buckets` 줄 + `storage.objects` 권한 정책(023·062·064, `DROP POLICY IF EXISTS` + `CREATE POLICY`).
+  5. pg_cron 작업 목록(주석만, 자동 등록 안 함).
+- **이식성**: pg_dump 17의 `SET transaction_timeout = 0;`은 빼고(16 이하 복원 오류), `CREATE SCHEMA public;`은 `IF NOT EXISTS`로(새 프로젝트에 이미 있음).
+- **auth를 넣는 판단**: 넣어도 안전하다. 비밀번호 칸은 있어도 bcrypt 해시뿐이고(카카오·구글 로그인 회원은 비밀번호 자체가 없음), 공급자 토큰은 auth.identities에 저장되지 않는다. COPY에 열 이름이 적혀 있어, 새 프로젝트의 Auth 버전에서 열이 없어지지 않는 한 들어간다. 그래도 백업 파일 전체가 개인정보라 커밋·공유 금지.
+- **안 담는 것**: Storage 파일(이미지 — 버킷 이름·파일 수·크기만 끝에 읽어서 보여 준다), Vault 비밀 값, Auth 설정, Edge Functions·그 비밀 값.
+- **끝 요약**: 파일 크기·권한, 파일 속 COPY 줄을 센 표별 행 수(DB에 다시 묻지 않음, public 표 데이터가 하나도 없으면 실패 처리), Storage 버킷별 파일 수·MB.
+- **복원 문서** `docs/backup-restore.md`: 비밀 값 저장 → 주간 백업·보관 → 새 테스트 프로젝트에 복원(pg_cron·pg_net 켜기, 운영 주소 막는 확인 줄, `psql --single-transaction`, 행 수 확인, 프로젝트 삭제). 운영 DB에 직접 복원하는 방법은 경고와 함께 맨 끝에만.
+- **확인(손으로, 로컬 시험 DB)**: 마이그레이션 전부 + 시험 데이터 DB를 백업 → Supabase 흉내만 있는 빈 DB에 복원.
+  - 끝 코드 0. 행 수·함수 401·public 정책 49·auth 트리거 2·Storage 버킷 2·Storage 정책 5가 같다. public 스키마 덤프 차이는 같은 뜻의 괄호 묶음 표기뿐.
+  - 복원한 DB에서 회원가입 트리거가 동작하고, anon 권한도 그대로다.
+  - `--single-transaction` 복원도 확인.
+- **시험** `src/test/dbBackup197.test.js`:
+  - 비밀 값 없음·빈 값 → 코드 2, 사용법(Codespaces 안내)만, 폴더 안 만듦.
+  - 형식 틀림·다른 프로젝트·6543 → 코드 2, 비밀번호·접속 문자열을 출력하지 않음.
+  - `.gitignore`에 `/backups/`·`*.sql.gz`가 있고, 스크립트에 비밀 값·`set -x`가 없음.
