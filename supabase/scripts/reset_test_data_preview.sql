@@ -106,6 +106,9 @@ rows (ord, what, to_delete, to_keep, note) as (
   union all select 15.967, 'reaction_notices (추천·회원 팔로우 알림 보낸 기록, 089)',
          case when to_regclass('public.reaction_notices') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.reaction_notices', false, true, '')))[1]::text::bigint end,
          0, '전부 지움 (089 실행 전이면 0). 추천·팔로우 알림은 알림과 함께 지워진다'
+  union all select 15.968, 'build_ratings (빌드 신뢰도 평가, 090)',
+         case when to_regclass('public.build_ratings') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.build_ratings', false, true, '')))[1]::text::bigint end,
+         0, '전부 지움 (090 실행 전이면 0). 남는 빌드의 신뢰도도 「평가 없음」으로'
   union all select 15.97, 'build_edit_notices (빌드 수정 알림 짝, 067)',
          case when to_regclass('public.build_edit_notices') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.build_edit_notices', false, true, '')))[1]::text::bigint end,
          0, '알림과 함께 전부 지움 (067 실행 전이면 0)'

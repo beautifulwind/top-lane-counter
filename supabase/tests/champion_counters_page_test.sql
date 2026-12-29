@@ -154,7 +154,7 @@ select t.ok('권한: 비로그인·로그인 실행 가능, public 회수',
   and has_function_privilege('authenticated', 'public.champion_counters_page(text, text[], integer, integer)', 'execute')
   and not exists (select 1 from pg_proc p, unnest(p.proacl) a where p.oid = 'public.champion_counters_page(text, text[], integer, integer)'::regprocedure and a::text like '=%'));
 select t.ok('함수 수: 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75(083 포함) · 읽기 71 → 72(084 member_pages_open·085 all_builds_page 포함 74) (' || pg_temp.counts() || ')',
-  pg_temp.counts() = '107/32/75/75' and not exists (select 1 from public.restriction_exemptions where name like 'champion_counters_page%'));
+  pg_temp.counts() = '108/33/75/75' and not exists (select 1 from public.restriction_exemptions where name like 'champion_counters_page%'));
 select pg_temp.fn_fp() as fn0 \gset
 
 -- ===== 2. 순서·쪽 나누기 =====
@@ -245,7 +245,7 @@ select t.ok('부른 사람 권한(RLS)으로 표를 읽어 화면 규칙으로 �
 begin;
 drop function public.champion_counters_page(text, text[], integer, integer);
 select t.ok('되돌리기: 함수 없음 · 쓰기 107/32/75 · 읽기 73(083·084·085 포함) · 다른 함수 지문 그대로 (' || pg_temp.counts() || ')',
-  to_regprocedure('public.champion_counters_page(text, text[], integer, integer)') is null and pg_temp.counts() = '107/32/75/74' and pg_temp.fn_fp() = :'fn0');
+  to_regprocedure('public.champion_counters_page(text, text[], integer, integer)') is null and pg_temp.counts() = '108/33/75/74' and pg_temp.fn_fp() = :'fn0');
 rollback;
 select t.fails('082를 한 번 더 실행하면 멈춤 (082 파일의 실행 전 확인 그대로)', $q$do $chk$
 begin

@@ -86,9 +86,9 @@ select t.ok('새 함수 2개: 아무도(anon·authenticated·public) 실행 못 
                   and p.prosecdef and p.proconfig = array['search_path=""']) and count(*) = 2
     from pg_proc p where p.oid in ('public.grant_kept_titles(uuid, boolean)'::regprocedure, 'public.kept_titles_on_change()'::regprocedure)));
 select t.ok('068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 · 081 · 083 포함)', (
-  select count(*) = 107
+  select count(*) = 108
      and count(*) filter (where p.prosrc ~ '^\s*declare\s*\n\s*_can_write constant boolean := public\.assert_can_write\(\);'
-                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 32
+                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 33
      and count(*) filter (where exists (select 1 from public.restriction_exemptions e where e.kind = 'function'
                                          and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 75
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace

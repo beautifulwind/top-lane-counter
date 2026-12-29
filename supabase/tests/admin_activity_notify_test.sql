@@ -38,7 +38,7 @@ create function pg_temp.last_msg(u uuid, k text) returns text language sql stabl
   select message from public.notifications where user_id = u and kind = k order by id desc limit 1 $$;
 
 -- ===== 1. 함수 수·권한 =====
-select t.ok('함수 수: 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75 그대로 · 읽기 74 → 75 (' || pg_temp.counts() || ')', pg_temp.counts() = '107/32/75/75');
+select t.ok('함수 수: 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75 그대로 · 읽기 74 → 75 (' || pg_temp.counts() || ')', pg_temp.counts() = '108/33/75/75');
 select t.ok('admin_member_activity: 비로그인 실행 권한 없음 · 로그인은 실행 가능(안에서 운영자 검사)',
   not has_function_privilege('anon', 'public.admin_member_activity(uuid, text, integer, integer)', 'execute')
   and has_function_privilege('authenticated', 'public.admin_member_activity(uuid, text, integer, integer)', 'execute'));
