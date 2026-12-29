@@ -49,7 +49,7 @@ test('공개 정보: 활동 6 + 한정판(숨김 빼고), 비밀은 누군가 �
   expect(fakeState.rpcCalls).toEqual([]); // 앱이 알아서 부르는 것이라 남기지 않음
 });
 
-test('비로그인 게시판: 한정판 3개가 닉네임 옆 22px 배지로 — 그림 파일 / 공통 훈장에 색 / 비밀 칭호도 단 사람 것은 이름', async () => {
+test('비로그인 글 상세: 한정판 3개가 닉네임 옆 22px 배지로(목록 줄에는 없음) — 그림 파일 / 공통 훈장에 색 / 비밀 칭호도 단 사람 것은 이름', async () => {
   addLimited();
   TABLES.posts.push(
     fakePost(1, { title: '그림 칭호 글', author_id: 'u-a', author: person('u-a', '우승자', 'cup_winner') }),
@@ -57,11 +57,19 @@ test('비로그인 게시판: 한정판 3개가 닉네임 옆 22px 배지로 —
     fakePost(3, { title: '비밀 칭호 글', author_id: 'u-c', author: person('u-c', '고수', 'secret_one') }),
     fakePost(5, { title: '기존 칭호 글', author_id: 'u-d', author: { nickname: '탑고수', level: 7, main_title: 'solid_heavy' } }),
   );
-  start('/board');
-  const rowOf = async (title) => (await screen.findByText(title)).closest('li');
-
-  await waitFor(async () => expect((await rowOf('그림 칭호 글')).querySelector('.title-badge-art')).not.toBeNull());
-  const cup = badgeOf(await rowOf('그림 칭호 글'));
+  // 6-195: 목록 줄에는 작성자 정보(칭호 배지 포함)가 없고, 글 상세에서 닉네임 옆 배지로 보인다
+  const list = start('/board');
+  await screen.findByText('그림 칭호 글');
+  expect(document.querySelector('.post-list .title-badge')).toBeNull();
+  list.unmount();
+  const detail = async (id, title) => {
+    const r = start(`/board/${id}`);
+    await screen.findByRole('heading', { level: 1, name: title });
+    return r;
+  };
+  let r = await detail(1, '그림 칭호 글');
+  await waitFor(() => expect(document.querySelector('.title-badge-art')).not.toBeNull());
+  const cup = badgeOf(document);
   expect(cup.textContent).toBe('티확찢');
   expect(cup.getAttribute('title')).toBe("칭호 '티확찢'");
   expect(cup.className).toBe('title-badge title-badge-art');
@@ -70,16 +78,25 @@ test('비로그인 게시판: 한정판 3개가 닉네임 옆 22px 배지로 —
   expect(img.getAttribute('src')).toBe('/titles/cup_winner.png');
   expect([img.getAttribute('width'), img.getAttribute('height')]).toEqual(['18', '18']);
   expect(cup.querySelector('.title-badge-medal').getAttribute('aria-hidden')).toBe('true');
+  r.unmount();
 
-  const star = badgeOf(await rowOf('색 칭호 글'));
+  r = await detail(2, '색 칭호 글');
+  await waitFor(() => expect(badgeOf(document)).not.toBeNull());
+  const star = badgeOf(document);
   expect(star.textContent).toBe('시즌1 별');
   expect(star.style.getPropertyValue('--t')).toBe('#7cc4ff');
   expect(star.querySelector('svg.medal-icon')).not.toBeNull(); // 그림이 없으면 공통 훈장에 색
   expect(star.querySelector('img')).toBeNull();
+  r.unmount();
 
-  expect(badgeOf(await rowOf('비밀 칭호 글')).textContent).toBe('숨은 고수');
+  r = await detail(3, '비밀 칭호 글');
+  await waitFor(() => expect(badgeOf(document)).not.toBeNull());
+  expect(badgeOf(document).textContent).toBe('숨은 고수');
+  r.unmount();
 
-  const old = badgeOf(await rowOf('기존 칭호 글')); // 기존 6개는 예전 글자 칸 그대로
+  r = await detail(5, '기존 칭호 글'); // 기존 6개는 예전 글자 칸 그대로
+  await waitFor(() => expect(badgeOf(document)).not.toBeNull());
+  const old = badgeOf(document);
   expect(old.className).toBe('title-badge solid_heavy');
   expect(old.textContent).toBe('단단묵직');
   expect(old.querySelector('svg, img')).toBeNull();

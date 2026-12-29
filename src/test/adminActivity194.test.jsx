@@ -146,7 +146,7 @@ test('일반 회원은 운영자 회원 정보를 열 수 없고 활동 목록�
 
 // ---------------- 6-195 커뮤니티 목록 닉네임 ----------------
 
-test('커뮤니티 목록: 일반 글 줄은 닉네임 없이 레벨·칭호·날짜, 공지 줄은 닉네임까지 그대로, 글 상세에는 닉네임', async () => {
+test('커뮤니티 목록: 일반·공지 줄 모두 작성자 정보(레벨·칭호·닉네임) 없음, 제목·날짜·공지 배지는 그대로, 글 상세에는 닉네임·레벨·칭호', async () => {
   TABLES.posts.push(
     fakePost(1, { author_id: 'u-x', author: { nickname: '숨길닉네임', level: 7, main_title: 'tool_hater' } }),
     fakePost(2, { author_id: 'u-op', author: { nickname: '공지쓴이', level: 0, main_title: null, role: 'admin' }, is_notice: true }),
@@ -155,14 +155,20 @@ test('커뮤니티 목록: 일반 글 줄은 닉네임 없이 레벨·칭호·�
   const list = await screen.findByRole('list', { name: '글 목록' });
   const row = within(list).getByText('글 1').closest('li');
   expect(row.textContent).not.toContain('숨길닉네임');
-  expect(row.querySelector('.user-lv').textContent).toBe('Lv.7');
-  expect(row.querySelector('.title-badge')).not.toBeNull();
-  expect(row.querySelector('time, .post-meta').textContent).toMatch(/2026/);
+  expect(row.querySelector('.user-name, .user-lv, .title-badge')).toBeNull();
+  expect(row.textContent).not.toMatch(/Lv\./);
+  expect(row.querySelector('.post-meta').textContent).toMatch(/2026/);
   const notice = screen.getByText('글 2').closest('li');
-  expect(notice.textContent).toContain('공지쓴이');
+  expect(notice.querySelector('.notice-badge').textContent).toBe('공지');
+  expect(notice.querySelector('.post-meta').textContent).toMatch(/2026/);
+  expect(notice.textContent).not.toContain('공지쓴이');
+  expect(notice.textContent).not.toMatch(/Lv\./);
+  expect(notice.querySelector('.user-name')).toBeNull();
   cleanup();
   start('/board/1');
   expect(await screen.findByText('숨길닉네임')).toBeDefined();
+  expect(document.querySelector('.user-lv').textContent).toBe('Lv.7');
+  expect(document.querySelector('.title-badge')).not.toBeNull();
 });
 
 // ---------------- 6-196 알림 ----------------

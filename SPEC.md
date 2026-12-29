@@ -3356,11 +3356,11 @@ RLS 원칙:
 - 089 전 DB에서는 펼친 칸에만 오류(「목록을 불러오지 못했습니다」)가 보이고 나머지 화면은 그대로.
 - 시험: DB `admin_activity_notify_test`(권한 6가지, 상태·쪽 나누기·최신순, 일반 회원 RLS), 화면 `adminActivity194`.
 
-### 6-195. 커뮤니티 글 목록 줄에서 닉네임 빼기 (2026-12-29, 브랜치 admin-activity-1, 화면만, DB 변경 없음)
-- `/board` 목록의 일반 글 줄은 닉네임(장인 표시·비회원 표시 포함) 없이 **레벨·대표 칭호 배지·날짜**만 (`UserLevel`, `src/components/UserName.jsx`). 탈퇴한 사람 글은 날짜만.
-- 공지 글 줄(맨 위 고정 공지와 목록 속 공지)은 예전대로 닉네임까지. 글 상세(`/board/:id`)는 그대로 닉네임이 보인다.
-- 목록 데이터(board_page)는 그대로 — 화면에서만 그리지 않는다. 6-112 운영자 회원 링크는 목록 줄에 원래 없었다.
-- 시험 `adminActivity194`(일반 줄 닉네임 없음·레벨·칭호, 공지 줄 닉네임, 상세 닉네임), `memberLink112` 기대값 조정.
+### 6-195. 커뮤니티 글 목록 줄에서 작성자 정보 빼기 (2026-12-29, 브랜치 admin-activity-1, 화면만, DB 변경 없음)
+- `/board` 목록(검색 결과 포함, 같은 `PostRow`)의 모든 줄에서 작성자 정보 — 레벨(Lv.N)·칭호 배지·닉네임(장인·비회원 표시 포함) — 를 그리지 않는다. 남는 것: 제목, 사진 아이콘, 숨김 표시, 작성일시, 댓글 수·추천 수. 공지 줄(맨 위 고정 공지와 목록 속 공지)도 「공지」 배지·제목·날짜만(작성자 정보 없음).
+- 글 상세(`/board/:id`)와 댓글·빌드·그 밖의 `UserName` 사용처는 그대로 — 닉네임·레벨·칭호가 보인다. 처음에는 일반 줄에 레벨·칭호를 남겼다가(`UserLevel`) 같은 날 레벨·칭호까지 빼도록 바꾸고 `UserLevel`을 없앴다.
+- 목록 데이터(board_page)는 그대로 — 화면에서만 그리지 않는다.
+- 시험 `adminActivity194`(일반·공지 줄 모두 작성자 정보 없음·날짜·공지 배지 유지, 상세에는 닉네임·레벨·칭호), `memberLink112` 기대값 조정.
 
 ### 6-196. 알림 누락 점검·보완 — 추천·회원 팔로우 알림, 댓글 알림 하나씩 + 댓글 자리 이동 (2026-12-29, 브랜치 admin-activity-1, DB 089 — 운영 DB 적용 전, Edge Function·push 설정 변경 없음)
 - **점검(089 전)**: 알림은 모두 DB가 만든다(화면은 읽기·읽음 처리만). 댓글 → `create_comment`/`create_doc_comment` RPC 안의 `notify_new_comment`, 그 밖은 RPC·트리거(`notify`, `notify_staff_*`, `notify_build_edit` 등)와 pg_cron 함수(`follow_notify_dispatch`, `new_follower_digest`, `notice_notify_dispatch` 등).
