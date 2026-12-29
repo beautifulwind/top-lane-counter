@@ -144,3 +144,7 @@ android/app/release/
 android/app/google-services.json
 ios/App/App/GoogleService-Info.plist
 ios/App/*.xcworkspace/xcuserdata/
+
+# 운영 DB 백업 (scripts/db-backup.sh, SPEC 6-197) — 회원 개인정보가 들어 있어 절대 커밋하지 않는다
+/backups/
+*.sql.gz
