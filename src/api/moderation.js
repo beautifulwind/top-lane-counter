@@ -150,3 +150,17 @@ export async function getDeletedWritings(userId) {
   if (error) throw korean(error, '지운 글·댓글을 불러오지 못했습니다.');
   return data;
 }
+
+export const MEMBER_ACTIVITY_PAGE = 20;
+/**
+ * 그 회원이 쓴 항목 (089 admin_member_activity, 운영자 전용): kind = 'posts' | 'comments' | 'matchups' | 'builds'.
+ * 승인 대기·숨김·거절·삭제된 것까지 최신순 20개씩, offset = 이미 불러온 개수. 돌려주는 값: { rows, more }
+ */
+export async function getMemberActivity(userId, kind, offset = 0) {
+  const { data, error } = await db().rpc('admin_member_activity', { p_user: userId, p_kind: kind, p_offset: offset, p_limit: MEMBER_ACTIVITY_PAGE });
+  if (error) {
+    const msg = error.message ?? '';
+    throw new Error(/[가-힣]/.test(msg) ? msg : `목록을 불러오지 못했습니다. (${msg})`);
+  }
+  return data;
+}

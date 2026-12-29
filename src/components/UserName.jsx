@@ -114,3 +114,16 @@ export default function UserName({ profile, plain = false, linkTo = null, member
     </span>
   );
 }
+
+/**
+ * 6-195: 닉네임 없이 레벨·대표 칭호 배지만 (커뮤니티 글 목록 줄 — 닉네임은 글 상세에서만 보인다). 탈퇴한 사람(profile 없음)은 아무것도 그리지 않는다
+ */
+export function UserLevel({ profile }) {
+  if (!profile) return null;
+  return (
+    <span className="user-name user-level-only">
+      <span className="user-lv">Lv.{profile.level}</span>
+      {profile.main_title && <>{' '}<TitleBadge titleKey={profile.main_title} /></>}
+    </span>
+  );
+}

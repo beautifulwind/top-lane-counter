@@ -75,6 +75,20 @@ export default function CommentThread({
     q.delete('focus'); // 한 번 옮긴 뒤 주소에서 뺀다 (새로고침·공유 때 다시 옮기지 않게). 화면 안내(state)는 그대로
     navigate({ pathname, search: q.toString() ? `?${q}` : '', hash: location.hash }, { replace: true, state: location.state });
   }, [focus, sectionId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 6-196: 알림·운영자 활동 목록에서 #comment-번호(또는 #comments)로 오면 댓글이 그려진 뒤 그 자리로 한 번 옮긴다.
+  // 그 댓글이 지워졌거나 숨겨져 없으면 댓글 칸으로. 같은 주소에서는 다시 옮기지 않는다(댓글을 새로 불러와도 그대로)
+  const hashDone = useRef(null);
+  const { hash } = location;
+  useEffect(() => {
+    if (!hash || hashDone.current === hash) return;
+    const m = new RegExp(`^#${idPrefix}-(\\d+)$`).exec(hash);
+    if (!m && hash !== `#${sectionId}`) return;
+    const target = m && document.getElementById(`${idPrefix}-${m[1]}`);
+    if (m && !target && comments.length === 0) return; // 댓글을 아직 못 받았을 수 있다 - 받은 뒤 다시
+    hashDone.current = hash;
+    const el = target || document.getElementById(sectionId);
+    el?.scrollIntoView?.({ block: target ? 'center' : 'start' });
+  }, [hash, comments.length, idPrefix, sectionId]);
   // 061: 내가 차단한 사람의 댓글·답글은 빼고 그린다 (답글이 남은 부모 자리는 "차단한 사용자의 댓글입니다.")
   const blockedIds = new Set(comments.filter((c) => isBlocked(auth, c.author_id)).map((c) => c.id));
   const shownComments = blockedIds.size > 0 ? comments.filter((c) => !blockedIds.has(c.id)) : comments;

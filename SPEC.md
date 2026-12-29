@@ -3345,3 +3345,43 @@ RLS 원칙:
 - **내용**: `public/riot.txt` — `4a64b77f-f179-45a5-881b-6b39c7fe6ddf` 한 줄만(앞뒤 공백·끝 개행 없음, `printf`로 만듦, 36바이트). 파일 이름은 소문자.
 - **배포 뒤 기대**: `https://topsinbyeongja.com/riot.txt`가 index.html(SPA)이 아니라 위 글자 그대로, 200, `text/plain`, 리다이렉트·`X-Robots-Tag` 없음. `public/`의 실제 파일이라 Cloudflare Pages가 SPA 대체보다 먼저 내보낸다. `_redirects`는 없고, `_headers`의 어느 규칙과도 겹치지 않으며, `_routes.json`이 Functions를 `/`·`/champion/*`로만 제한해 가로채이지 않는다. 서비스 워커는 페이지 이동을 네트워크로 그대로 보낸다.
 - **시험** `riotVerify`: 파일 내용이 정확히 코드 한 줄인지, `_redirects` 없음·`_headers` 규칙 미충돌·Functions 범위 밖(`route('/riot.txt')` null)인지.
+
+### 6-194. 운영자 회원 정보 — 활동 숫자를 누르면 그 회원이 쓴 항목 목록 (2026-12-29, 브랜치 admin-activity-1, DB 089 새 읽기 함수 `admin_member_activity` — 운영 DB 적용 전, version.json·앱 버전·go.html·codemagic.yaml·Capacitor 설정·riot.txt·Supabase Auth 설정 변경 없음)
+- **화면**: `/admin/members/:id` 「정보·조치」 탭의 「활동 글 N개 · 댓글 N개 · 상대법 N개 · 빌드 N개」에서 숫자가 버튼(`aria-expanded`, 읽는 이름 「글 22개」 등). 누르면 그 줄 아래에 목록이 펼쳐지고, 다시 누르면 접힌다. 한 번에 하나만 펼친다(다른 숫자를 누르면 바뀜). 컴포넌트 `src/components/MemberActivity.jsx`.
+- **한 줄**: 제목(글 제목 / 「글 「제목」에 쓴 댓글」·「상대법 「매치업」에 쓴 댓글」 + 댓글 앞 80자 / 매치업 / 「매치업 · 빌드 N (이름)」), 작성일, 상태 라벨(공개는 라벨 없음, 숨김·삭제됨·승인 대기·거절·보완 요청·글 삭제됨·상대법 삭제됨·상대법 숨김). 공지 글은 「공지」 배지.
+- **이동**: 글 `/board/:id`, 글 댓글 `/board/:id#comment-번호`, 문서 댓글 `/champion/:t/counter/:c#comment-번호`, 상대법 `/champion/:t/counter/:c`, 공개 상대법의 공개 빌드 `?build=번호`, 그 밖의 빌드(대기·숨김·거절·보완 요청·상대법이 숨겨짐)는 운영자 빌드 검토 `/admin/builds/:id`. 지워져 열 수 없는 항목(지운 글·지운 댓글·지운 글의 댓글·지운 상대법)은 링크 없이 제목 + 「삭제됨」.
+- **목록 범위**: 승인 대기·숨김·거절·삭제까지 모두, 최근순 20개씩 [더 보기](건너뛸 수 = 이미 받은 수). 지운 상대법(`counter_deletions`)은 쓴 날이 남지 않아 지운 날로 줄을 세운다. 숫자(예전 그대로: 글·댓글은 지운 것 제외, 상대법은 공개만)와 목록 줄 수는 다를 수 있다 — 목록 제목에 「승인 대기·숨김·삭제 포함」.
+- **DB `admin_member_activity(회원 id, 'posts'|'comments'|'matchups'|'builds', 건너뛸 수, 개수≤50)`**: stable·security definer, 맨 앞 `require_operator()`(= `admin_member_detail`과 같은 검사: role admin + 운영자 모드). 감독관·일반 회원(본인 포함)·운영자 모드 끈 운영자는 「운영자만 할 수 있습니다.」, 비로그인은 실행 권한 없음. 공개 프로필(개인 페이지) 여부와 상관없이 회원 id만 있으면 된다. 댓글 본문 전체는 돌려주지 않는다(앞 80자).
+- 일반 회원은 RLS 그대로 남의 숨김·지운 글·댓글, 대기·숨김 상대법, 대기·숨김·거절 빌드를 읽지 못한다(시험으로 확인).
+- 089 전 DB에서는 펼친 칸에만 오류(「목록을 불러오지 못했습니다」)가 보이고 나머지 화면은 그대로.
+- 시험: DB `admin_activity_notify_test`(권한 6가지, 상태·쪽 나누기·최신순, 일반 회원 RLS), 화면 `adminActivity194`.
+
+### 6-195. 커뮤니티 글 목록 줄에서 닉네임 빼기 (2026-12-29, 브랜치 admin-activity-1, 화면만, DB 변경 없음)
+- `/board` 목록의 일반 글 줄은 닉네임(장인 표시·비회원 표시 포함) 없이 **레벨·대표 칭호 배지·날짜**만 (`UserLevel`, `src/components/UserName.jsx`). 탈퇴한 사람 글은 날짜만.
+- 공지 글 줄(맨 위 고정 공지와 목록 속 공지)은 예전대로 닉네임까지. 글 상세(`/board/:id`)는 그대로 닉네임이 보인다.
+- 목록 데이터(board_page)는 그대로 — 화면에서만 그리지 않는다. 6-112 운영자 회원 링크는 목록 줄에 원래 없었다.
+- 시험 `adminActivity194`(일반 줄 닉네임 없음·레벨·칭호, 공지 줄 닉네임, 상세 닉네임), `memberLink112` 기대값 조정.
+
+### 6-196. 알림 누락 점검·보완 — 추천·회원 팔로우 알림, 댓글 알림 하나씩 + 댓글 자리 이동 (2026-12-29, 브랜치 admin-activity-1, DB 089 — 운영 DB 적용 전, Edge Function·push 설정 변경 없음)
+- **점검(089 전)**: 알림은 모두 DB가 만든다(화면은 읽기·읽음 처리만). 댓글 → `create_comment`/`create_doc_comment` RPC 안의 `notify_new_comment`, 그 밖은 RPC·트리거(`notify`, `notify_staff_*`, `notify_build_edit` 등)와 pg_cron 함수(`follow_notify_dispatch`, `new_follower_digest`, `notice_notify_dispatch` 등).
+  | 경우 | 089 전 | 089 뒤 |
+  |---|---|---|
+  | 내 글에 댓글 | 생성됨 (안 읽은 동안 「새 댓글 N개」 한 줄로 묶음) | 하나씩 전부 + 댓글 번호 |
+  | 내 댓글에 답글 (글·상대법 문서) | 생성됨 (묶음) | 하나씩 전부 + 댓글 번호 |
+  | 내가 처음 제안한 상대법 문서에 댓글 | 생성됨 (묶음) | 하나씩 전부 + 댓글 번호 |
+  | 위키 방식(create_matchup)으로 만든 상대법 문서에 댓글 | **안 됨** (제안 기록이 없어 받는 사람 없음) | 만든 사람(`counters.proposed_by`)에게 |
+  | 빌드 댓글 | 기능 없음 (060에서 빌드 댓글을 없앰) | 그대로 없음 |
+  | 내 글 추천 | **안 됨** | `post_voted` 「내 글 「제목」에 N명이 추천했습니다」 |
+  | 내 빌드 추천 | **안 됨** | `build_voted` 「내 빌드에 N명이 추천했습니다」 (비추천은 알리지 않음) |
+  | 상대법 추천·댓글 추천 | 기능 없음 (투표 표가 없음) | 그대로 없음 |
+  | 장인 팔로우 | 생성됨 (`new_followers`, 하루 한 번 「오늘 새 팔로워 N명」) | 그대로 |
+  | 회원(개인 페이지) 팔로우 | **안 됨** | `member_followed` 「새 팔로워 N명이 생겼습니다」 → 내 개인 페이지 |
+  | 팔로우한 장인의 새 빌드 · 공지 · 빌드 수정 · 승인/거절/숨김 등 내 결과 · 운영진용 새 글 알림 · 경고 · 개인 페이지 열림 | 생성됨 | 그대로 |
+- **본인·차단 제외**: 본인이 자기 글·댓글·빌드에 한 행동은 알리지 않는다(추천은 RPC가 이미 막고 트리거도 한 번 더 거른다). 받는 사람이 행동한 사람을 차단했으면 알리지 않는다(댓글과 같음).
+- **추천·팔로우 폭주 방지**: 새 표 `reaction_notices(종류, 대상, 누른 사람)` — 한 사람이 한 대상에 평생 한 번만 센다. 취소·다시 추천·비추천↔추천·팔로우 취소·다시 팔로우를 반복해도 다시 가지 않는다. 받는 사람의 같은 대상 안 읽은 알림이 있으면 그 줄의 「N명」만 고치고, 읽은 뒤 새 사람이 누르면 새 줄. 알림을 만들다 실패해도 추천·팔로우는 그대로 된다(트리거 안에서 잡음). 기존 추천·팔로우로 소급 알림은 만들지 않는다. 탈퇴하면 그 사람의 기록 줄은 함께 지워진다(FK cascade). 테스트 데이터 초기화 스크립트(`reset_test_data`·`_preview`)에 이 표를 더했다.
+- **댓글 알림**: 묶지 않고 댓글 하나마다 한 줄, `notifications.comment_id`(새 칸, 참조 없음)에 그 댓글 번호. 이미 묶여 있는 예전 줄은 그대로. 댓글은 예전처럼 휴대폰 알림 묶음 `comments`라서 **댓글마다 휴대폰 알림도 한 번씩** 간다(전에는 안 읽은 동안 한 번).
+- **화면 `/notifications`**: 종류별 아이콘 — 댓글(말풍선), 답글(말풍선, 다른 색 `reply`), 추천(엄지 `thumb`), 회원 팔로우(사람 `follow`). 댓글·답글을 누르면 그 댓글 자리(`#comment-번호`), 댓글 번호가 없는 예전 알림은 댓글 칸(`#comments`). 추천은 그 글 / 그 빌드(`?build=`), 숨겨진 글·빌드는 링크 없음. 글 상세·상대법 화면(`CommentThread`)이 주소의 `#comment-번호`·`#comments`를 보고 댓글을 받은 뒤 한 번 옮긴다(그 댓글이 없으면 댓글 칸). 조회는 칸 이름 대신 `*`(089 전 DB에서도 동작).
+- **읽음·빨간 점**: `mark_notifications_read`·`mark_all_notifications_read`·안 읽은 수(`notifications` 본인 RLS, read_at null)는 종류를 가리지 않아 새 종류에도 그대로 동작(시험으로 확인).
+- **휴대폰 알림(앱 밖) 현황 — 새로 만들지 않음**: 있다. 알림 줄이 생기면 트리거 `push_on_notification` → `push_wanted`(설정 묶음 `push_group` + 웹 구독 또는 앱 기기 토큰) → Edge Function `web-push`가 웹 푸시(VAPID)와 앱 푸시(APNs·FCM, 072~074)를 보낸다. 묶음: staff_new · my_results · follow_builds · notice · new_followers · build_edits · comments. 새 종류 3개(`post_voted`·`build_voted`·`member_followed`)는 `push_group`에 넣지 않아 **휴대폰 알림 없음**(알림함·빨간 점만). Edge Function은 바꾸지 않아 휴대폰 알림을 누르면 예전처럼 글·상대법 댓글 칸으로 간다.
+- **DB 089** (`supabase/migrations/089_admin_activity_notify.sql`, 맨 위 되돌리기, 실행 전 확인: 바꾸는 함수 3개 본문 지문·이미 실행 여부): `admin_member_activity`(6-194), 알림 종류 검사 + 3, `notifications.comment_id`, `reaction_notices`, 내부 `notify_reaction`, 트리거 `post_votes_notify`·`build_votes_notify`·`member_follows_notify`, `notify_new_comment`에 댓글 번호 인자(옛 5인자 함수 삭제), `create_comment`·`create_doc_comment`는 알림 줄만 바꿈(이름·인자·첫 줄 활동 제한 검사 그대로). 함수 수 쓰기 107/32/75 그대로, 읽기 74 → 75. 확인 스크립트 `check_admin_activity_before.sql`·`check_admin_activity_after.sql`. pg_cron 없음.
+- 시험: DB `admin_activity_notify_test`(종류별 생성·본인 제외·차단 제외·반복 무시·「N명」 묶음·읽은 뒤 새 줄·비추천 제외·탈퇴로 user_id만 비워짐 제외·댓글 하나씩·comment_id·위키 상대법·휴대폰 요청 없음·실패해도 추천 성공·읽음 처리), 예전 묶음을 검사하던 board·comments·doc_comments·doc_replies·comment_push·user_blocks·builds 시험과 함수 수·탈퇴 표 수(43) 고정값 갱신. 화면 `adminActivity194`, `notifications`·`commentReplies`·`push`(목록은 댓글 칸까지, 휴대폰 알림과 같은 화면) 기대값 조정.

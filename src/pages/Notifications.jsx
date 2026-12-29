@@ -11,7 +11,7 @@ import { useAsync } from '../lib/useAsync';
 import { ErrorBox, Loading } from '../components/Status';
 import TitleMedal, { titleColorClass, titleColorStyle } from '../components/TitleMedal';
 import {
-  AlertIcon, BanIcon, BellIcon, CheckCircleIcon, EyeIcon, EyeOffIcon, FlagIcon, LayersIcon, MessageIcon, TrendingUpIcon, UsersIcon,
+  AlertIcon, BanIcon, BellIcon, CheckCircleIcon, EyeIcon, EyeOffIcon, FlagIcon, LayersIcon, MessageIcon, ThumbIcon, TrendingUpIcon, UserIcon, UsersIcon,
 } from '../components/Icons';
 
 const ICONS = {
@@ -19,6 +19,7 @@ const ICONS = {
   comment: MessageIcon, level: TrendingUpIcon, bell: BellIcon, build: LayersIcon, // build: 050 팔로우한 장인의 새 빌드
   users: UsersIcon, // users: 052 장인 새 팔로워
   alert: AlertIcon, // alert: 069 운영자 경고
+  reply: MessageIcon, thumb: ThumbIcon, follow: UserIcon, // 6-196: 답글(색으로 댓글과 구분)·추천·회원 팔로우
 };
 
 /**

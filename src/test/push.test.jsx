@@ -409,10 +409,12 @@ describe('describePush: 댓글·답글 (074) — 알림 목록과 같은 문장�
       ...(refs.counter_id ? { target_champion: 'Darius', counter_champion: 'Garen' } : {}) };
     const push = describePush(n);
     expect(push).toEqual({ title, body: refs.message, url, tag: 'n-9' });
-    // 알림 목록: 제목 = 같은 DB 문장(「새 댓글 N개」 포함), 누르면 같은 곳
+    // 알림 목록: 제목 = 같은 DB 문장(「새 댓글 N개」 포함), 누르면 같은 화면
+    // 6-196: 목록은 댓글 칸(#comments, 댓글 번호가 있으면 #comment-번호)까지 간다. 휴대폰 알림(Edge Function)은 바꾸지 않아 글 화면까지 - 화면(#앞)은 같다
     const row = describeNotification({ ...n, counter: refs.counter_id ? counter : null }, NAME);
     expect(row.title).toBe(push.body);
-    expect(row.to).toBe(push.url);
+    expect(row.to.split('#')[0]).toBe(push.url.split('#')[0]);
+    expect(row.to).toMatch(/#comments$/);
   });
   test('갈 곳을 모르면 알림 목록 (글 번호 없음 · 상대법 정보 없음), 문장이 없으면 안내 문구', () => {
     expect(describePush({ id: 1, kind: 'post_comment', message: '내 글에 새 댓글이 달렸습니다.', proposal_id: null, build_id: null, post_id: null }).url).toBe('/notifications');

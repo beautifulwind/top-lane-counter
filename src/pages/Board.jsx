@@ -8,7 +8,7 @@ import { useArrivalNotice } from '../lib/historyNav';
 import { useAsync } from '../lib/useAsync';
 import { fmtDateTime } from '../lib/format';
 import { ErrorBox, Loading } from '../components/Status';
-import UserName from '../components/UserName';
+import UserName, { UserLevel } from '../components/UserName';
 import { ChevronIcon, ImageIcon, MessageIcon, PencilIcon, SearchIcon, ThumbIcon } from '../components/Icons';
 
 /**
@@ -97,7 +97,7 @@ export default function Board() {
   );
 }
 
-/** 목록 한 줄 (공지·숨김 표시, 제목, 사진, 글쓴이·시각, 댓글·추천 수) */
+/** 목록 한 줄 (공지·숨김 표시, 제목, 사진, 글쓴이 레벨·칭호(공지는 닉네임까지)·시각, 댓글·추천 수) */
 function PostRow({ p }) {
   const cls = ['post-row', p.status === 'hidden' && 'hidden-row', p.is_notice && 'notice-row'].filter(Boolean).join(' ');
   return (
@@ -110,7 +110,10 @@ function PostRow({ p }) {
           {p.media_count > 0 && <span className="post-media" role="img" aria-label="사진 있음" title="사진 있음"><ImageIcon size={16} /></span>}
         </span>
         <span className="post-meta">
-          {p.author ? <UserName profile={p.author} /> : <span>{WITHDRAWN_USER}</span>}
+          {/* 6-195: 일반 글 줄은 닉네임 없이 레벨·칭호만 (닉네임은 글 상세에서). 공지 줄은 예전대로 닉네임까지 */}
+          {p.is_notice
+            ? (p.author ? <UserName profile={p.author} /> : <span>{WITHDRAWN_USER}</span>)
+            : <UserLevel profile={p.author} />}
           <span>{fmtDateTime(p.created_at)}</span>
         </span>
         <span className="post-stats">

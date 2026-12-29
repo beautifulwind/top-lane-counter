@@ -154,7 +154,7 @@ export const EMPTY_USAGE = () => ({
 // 테스트가 바꾸는 상태. setupTests.js가 테스트마다 초기화한다.
 export const fakeState = {
   error: null, session: null, initError: null, oauthCalls: [], linkCalls: [], linkError: null, listeners: new Set(), followsPageCalls: [], // 083
-  queryLog: [], inserts: [], insertError: null, pendingCounts: null, pendingCountsAsked: 0, rpcCalls: [], memberCalls: [], memberStats: { total: 0, members: 0, guests: 0, google: 0, kakao: 0, both: 0, new_7d: 0, new_7d_members: 0 }, members: [], memberInfo: {}, memberDetail: {}, deletedWritings: {}, buildRevisions: {}, rpcError: null, rpcErrorCode: null, reviewCalls: [], reviewers: {}, boardError: null,
+  queryLog: [], inserts: [], insertError: null, pendingCounts: null, pendingCountsAsked: 0, rpcCalls: [], memberCalls: [], memberStats: { total: 0, members: 0, guests: 0, google: 0, kakao: 0, both: 0, new_7d: 0, new_7d_members: 0 }, members: [], memberInfo: {}, memberDetail: {}, memberActivity: {}, deletedWritings: {}, buildRevisions: {}, rpcError: null, rpcErrorCode: null, reviewCalls: [], reviewers: {}, boardError: null,
   functionCalls: [], functionError: null, deleteApple: null, // Edge Function 호출 (017 delete-account, 6-65 Apple 결과)
   anonCalls: [], anonError: null, anonDelay: null, hideCounts: {}, signOutCalls: [], touched: 0, // 비회원 (020)
   uploads: [], removed: [], photoProblem: null, uploadError: null, mediaProblem: null, mediaUsage: EMPTY_USAGE(), // 사진 (023, mediaUsage = media_usage 결과)
@@ -252,6 +252,7 @@ export function resetFake() {
   fakeState.memberInfo = {};
   fakeState.newMembers = [];
   fakeState.memberDetail = {};
+  fakeState.memberActivity = {};
   fakeState.buildRevisions = {};
   fakeState.revertRemoved = 0;
   fakeState.deletedWritings = {};
@@ -865,7 +866,7 @@ async function rpc(name, args) {
     if (fakeState.pendingCounts === 'error') return { data: null, error: { message: 'function admin_pending_counts() does not exist', code: '42883' } };
     return { data: { proposals: 0, builds: 0, inquiries: 0, wiki_reports: 0, influencers: 0, ...fakeState.pendingCounts }, error: null };
   }
-  if (['admin_member_stats', 'admin_search_members', 'admin_member_info', 'admin_member_list', 'admin_member_detail', 'admin_deleted_writings', 'admin_new_members'].includes(name)) {
+  if (['admin_member_stats', 'admin_search_members', 'admin_member_info', 'admin_member_list', 'admin_member_detail', 'admin_deleted_writings', 'admin_new_members', 'admin_member_activity'].includes(name)) {
     // 036: 운영자 전용 (감독관·일반 회원·운영자 모드 끈 운영자는 거부). 화면이 알아서 부르는 것이라 rpcCalls에는 넣지 않는다.
     // fakeState.memberStats = 숫자들, fakeState.members = 프로필 줄들 (검색은 부분 일치, 최대 10명), fakeState.memberInfo = { id: 정보 }
     if (!isAdminNow()) return { data: null, error: { message: '운영자만 할 수 있습니다.', code: '42501' } };
@@ -903,6 +904,14 @@ async function rpc(name, args) {
       const d = fakeState.memberDetail[args.p_user];
       if (!d) return { data: null, error: { message: '회원을 찾지 못했습니다.', code: 'P0002' } };
       return { data: d, error: null };
+    }
+    if (name === 'admin_member_activity') {
+      // 089: fakeState.memberActivity = { 회원 id: { posts: [...], comments: [...], matchups: [...], builds: [...] } } (최신순으로 넣는다), 20개씩
+      if (fakeState.memberActivity === 'missing') return { data: null, error: { message: 'Could not find the function public.admin_member_activity', code: 'PGRST202' } };
+      const all = fakeState.memberActivity?.[args.p_user]?.[args.p_kind] ?? [];
+      const off = args.p_offset ?? 0;
+      const lim = args.p_limit ?? 20;
+      return { data: { rows: all.slice(off, off + lim), more: all.length > off + lim }, error: null };
     }
     if (name === 'admin_deleted_writings') {
       return { data: fakeState.deletedWritings[args.p_user] ?? { keep_days: 365, posts: [], comments: [], doc_comments: [] }, error: null };

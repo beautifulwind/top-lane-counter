@@ -212,8 +212,8 @@ test('답글 알림: 문서 답글은 그 문서의 댓글 칸으로, 글의 답
   const doc = await row('상대법 문서에 쓴 내 댓글에 새 답글이 달렸습니다.');
   expect(href(doc)).toBe(`${MATCHUP}#comments`);
   expect(doc.textContent).toContain('퀸으로 다리우스 이기는 법');
-  expect(doc.querySelector('.noti-icon.comment')).not.toBeNull();
-  expect(href(await row('내 댓글에 새 답글 2개가 달렸습니다.'))).toBe('/board/5');
+  expect(doc.querySelector('.noti-icon.reply')).not.toBeNull(); // 6-196: 답글은 댓글과 다른 아이콘
+  expect(href(await row('내 댓글에 새 답글 2개가 달렸습니다.'))).toBe('/board/5#comments'); // 6-196: 댓글 번호가 없는 089 전 알림은 댓글 칸으로
 });
 
 // ---------------- 운영진 ----------------

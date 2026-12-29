@@ -32,7 +32,8 @@ export async function getUnreadCount(userId) {
 
 export const NOTIFICATIONS_PAGE = 20;
 const FIELDS = [
-  'id, kind, message, created_at, read_at, proposal_id, build_id, post_id, counter_id',
+  // 089: comment_id(댓글 알림의 그 댓글)를 위해 칸 이름 대신 * — 089 전 DB에서도 같은 조회가 그대로 동작한다(없는 칸을 묻지 않음)
+  '*',
   'counter:counters!notifications_counter_id_fkey(target_champion, counter_champion, status)',
   'proposal:edit_proposals!notifications_proposal_id_fkey(type, target_champion, counter_champion)',
   // author_id: 050 팔로우한 장인의 새 빌드 알림 → 그 장인 페이지 (숨겨진 빌드는 RLS가 빼서 null)

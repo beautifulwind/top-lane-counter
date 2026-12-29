@@ -152,6 +152,7 @@ values (:'W', 'pro', '탈퇴장인', '예전희망', 'https://youtube.com/@w086'
 insert into public.moderation_log (actor_id, actor_nickname, actor_role, action, target_kind, target_id, target_nickname, note)
 values (:'OP', '운영', 'admin', 'rename_member', 'user', :'W', '탈퇴장인', '예전희망 → 탈퇴장인'),
        (:'OP', '운영', 'admin', 'hide', 'post', (select id from ids where name = 'm_post')::text, null, '대조용');
+insert into public.reaction_notices (kind, target, actor_id) values ('post_voted', (select id from ids where name = 'm_post')::text, :'W');  -- 089: W가 남의 글을 추천한 기록
 set session_replication_role = origin;
 
 -- 탈퇴 정리에 걸리는 표(사용자·프로필을 가리키는 FK가 있는 표 + 이름으로 묶인 표) 전부에 W의 줄이 있는지 — 빠진 표가 있으면 시나리오를 고칠 것
@@ -174,7 +175,7 @@ begin
   return missing;
 end $$;
 select t.ok('준비: 탈퇴 정리 대상 표 전부(' || (select count(distinct tbl) from w_tables) || '개)에 W의 줄이 있음 (빠진 표: ' || pg_temp.w_rows() || ')', pg_temp.w_rows() = '');
-select t.ok('준비: 탈퇴 정리 대상 표 42개 (새 표가 생기면 이 시나리오와 reset 스크립트를 함께 고칠 것)', (select count(distinct tbl) from w_tables) = 42);
+select t.ok('준비: 탈퇴 정리 대상 표 43개 (089 reaction_notices 포함 - 새 표가 생기면 이 시나리오와 reset 스크립트를 함께 고칠 것)', (select count(distinct tbl) from w_tables) = 43);
 
 -- 모든 표 지문: public 표 전부 + auth.users·identities + storage.objects.
 -- 086이 일부러 바꾸는 칸·줄은 뺀 지문(base)과 그 칸만의 지문(diff)을 따로 낸다.
@@ -434,7 +435,7 @@ end;
 $function$;
 select t.ok('되돌리기 블록: 5개 함수가 085 본문 (085 지문 일치 / 086 표시 남음 = ' || pg_temp.five() || ')', pg_temp.five() = '5/0');
 select t.ok('되돌리기 블록: 다른 함수 지문·5개 함수 권한·설정 그대로, 함수 수 107/32/75/74 (' || pg_temp.counts() || ')',
-  pg_temp.fn_fp() = :'fn0' and pg_temp.five_attrs() = :'attrs0' and pg_temp.counts() = '107/32/75/74');
+  pg_temp.fn_fp() = :'fn0' and pg_temp.five_attrs() = :'attrs0' and pg_temp.counts() = '107/32/75/75');
 select public.withdraw_account_unchecked(:'W');
 select pg_temp.snap('base') as old_base, pg_temp.snap('diff') as old_diff, pg_temp.table_counts() as old_counts,
        (select count(*) from public.profile_photo_changes) as old_photo \gset
@@ -528,7 +529,7 @@ select t.ok('남의 신청은 여전히 취소 불가', pg_temp.call(:'Y', $q$se
 reset role;
 
 -- ===== 5. 함수 수·지문·권한 그대로, 다시 실행하면 멈춤 =====
-select t.ok('086 뒤: 함수 수 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75 / 읽기 74 (' || pg_temp.counts() || ')', pg_temp.counts() = '107/32/75/74');
+select t.ok('086 뒤: 함수 수 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75 / 읽기 74 (' || pg_temp.counts() || ')', pg_temp.counts() = '107/32/75/75');
 select t.ok('086 뒤: 바꾼 5개 말고 다른 함수 지문 그대로 · 5개 함수 권한·설정 그대로 · 086 본문 5개', pg_temp.fn_fp() = :'fn0' and pg_temp.five_attrs() = :'attrs0' and pg_temp.five() = '0/5');
 select t.ok('cancel_influencer_application은 허용 목록 그대로, 첫 줄 검사 없음',
   exists (select 1 from public.restriction_exemptions where kind = 'function' and name = 'cancel_influencer_application(bigint)')

@@ -72,7 +72,7 @@ test('게시판·문서 댓글 알림: DB 문장이 제목, 메모는 둘째 줄
   );
   fakeLogin(ME);
   start('/notifications');
-  expect(href(await rowOf('내 글 「첫 글」에 새 댓글 3개가 달렸습니다.'))).toBe('/board/5');
+  expect(href(await rowOf('내 글 「첫 글」에 새 댓글 3개가 달렸습니다.'))).toBe('/board/5#comments'); // 6-196: 댓글 번호가 없는 089 전 알림은 댓글 칸으로
   const postHidden = await rowOf('내 글 「광고」을 운영자가 숨겼습니다.');
   expect(postHidden.textContent).toContain('메모: 광고');
   expect(href(postHidden)).toBeNull();

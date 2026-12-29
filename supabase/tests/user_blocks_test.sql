@@ -121,8 +121,8 @@ select create_comment(:pb, '디 또 댓글');
 set request.jwt.claim.sub = :'F';
 select create_comment(:pb, '에프 또 댓글');
 reset role;
-select t.ok('다른 사람 댓글은 알림 + 합친 수에서 차단한 사람 것은 뺌 (2개)',
-  pg_temp.notes(:'B', 'post_comment') = 1 and pg_temp.msg(:'B', 'post_comment') like '%새 댓글 2개%');
+select t.ok('다른 사람 댓글은 알림, 차단한 사람 것은 뺌 (089부터 하나씩 - 에프 2줄)',
+  pg_temp.notes(:'B', 'post_comment') = 2 and pg_temp.msg(:'B', 'post_comment') like '%새 댓글이 달렸습니다.');
 set role authenticated;
 set request.jwt.claim.sub = :'F';
 select create_comment(:pb, '에프 답글', '{}', :cb);
@@ -131,8 +131,8 @@ select create_comment(:pb, '디 또 답글', '{}', :cb);
 set request.jwt.claim.sub = :'F';
 select create_comment(:pb, '에프 또 답글', '{}', :cb);
 reset role;
-select t.ok('답글 알림도 차단한 사람 것은 빼고 셈 (2개)',
-  pg_temp.notes(:'B', 'comment_reply') = 1 and pg_temp.msg(:'B', 'comment_reply') like '%새 답글 2개%');
+select t.ok('답글 알림도 차단한 사람 것은 뺌 (089부터 하나씩 - 에프 2줄)',
+  pg_temp.notes(:'B', 'comment_reply') = 2 and pg_temp.msg(:'B', 'comment_reply') like '%새 답글이 달렸습니다.');
 -- 차단당한 사람은 그대로 알림을 받는다 (차단 사실이 드러나지 않게)
 set role authenticated;
 set request.jwt.claim.sub = :'D';

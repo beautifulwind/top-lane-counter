@@ -2031,3 +2031,15 @@ a.member-link:hover .user-nick, a.member-link:focus-visible .user-nick { text-de
 .faq-item:last-child { border-bottom: 1px solid var(--line); }
 .faq-q { margin: 0 0 var(--gap-xs); font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--text); }
 .faq-a { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-relaxed); color: var(--muted); }
+
+/* 6-194 운영자 회원 정보: 활동 숫자 → 펼치는 목록 */
+.activity-count { min-height: 0; padding: 0; text-decoration: underline; }
+.member-activity { margin: var(--gap-sm) 0; }
+.activity-title { margin: var(--gap-sm) 0 0; font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.activity-list .act-state { display: inline-block; padding: 0 var(--gap-xs); border-radius: var(--radius-tag); background: var(--field); color: var(--text); font-size: var(--fs-xs); line-height: 18px; }
+.activity-list .act-state.gone, .activity-list .gone { color: var(--muted); }
+.activity-list .act-state.gone { text-decoration: none; }
+/* 6-196 알림 종류별 아이콘 색: 답글·추천·회원 팔로우 */
+.noti-icon.reply { color: var(--brand-dark); }
+.noti-icon.thumb { color: var(--brand); }
+.noti-icon.follow { color: var(--text); }

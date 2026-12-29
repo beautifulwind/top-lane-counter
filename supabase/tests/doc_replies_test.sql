@@ -57,20 +57,20 @@ select t.ok('답글: 부모 작성자 D에게 comment_reply (상대법 id만)',
   (select count(*) = 1 and bool_and(counter_id = :garen and post_id is null and build_id is null
                                      and message = '상대법 문서에 쓴 내 댓글에 새 답글이 달렸습니다.')
      from notifications where user_id = :'D' and kind = 'comment_reply'));
-select t.ok('답글: 첫 제안자 B의 새 댓글 알림이 합쳐짐 (2개)',
-  pg_temp.notes(:'B', 'doc_comment') = 1 and pg_temp.msg(:'B', 'doc_comment') like '%새 댓글 2개%');
+select t.ok('089 답글: 첫 제안자 B에게도 새 댓글 알림이 하나 더 (묶지 않음, 2줄)',
+  pg_temp.notes(:'B', 'doc_comment') = 2 and pg_temp.msg(:'B', 'doc_comment') like '%새 댓글이 달렸습니다.');
 set role authenticated;
 set request.jwt.claim.sub = :'B';
 select create_doc_comment(:garen, 'B 답글', :d1) as r2 \gset
 reset role;
-select t.ok('또 답글: D의 답글 알림이 합쳐짐 (2개)',
-  pg_temp.notes(:'D', 'comment_reply') = 1 and pg_temp.msg(:'D', 'comment_reply') = '상대법 문서에 쓴 내 댓글에 새 답글 2개가 달렸습니다.');
-select t.ok('첫 제안자가 쓴 답글: 본인에게 알림 없음', pg_temp.msg(:'B', 'doc_comment') like '%새 댓글 2개%');
+select t.ok('089 또 답글: D의 답글 알림도 하나씩 (2줄)',
+  pg_temp.notes(:'D', 'comment_reply') = 2 and pg_temp.msg(:'D', 'comment_reply') = '상대법 문서에 쓴 내 댓글에 새 답글이 달렸습니다.');
+select t.ok('첫 제안자가 쓴 답글: 본인에게 알림 없음 (그대로 2줄)', pg_temp.notes(:'B', 'doc_comment') = 2);
 set role authenticated;
 set request.jwt.claim.sub = :'D';
 select create_doc_comment(:garen, 'D 자기 댓글에 답글', :d1) as r3 \gset
 reset role;
-select t.ok('내 댓글에 내가 답글: 나에게 알림 없음', pg_temp.msg(:'D', 'comment_reply') like '%새 답글 2개%');
+select t.ok('내 댓글에 내가 답글: 나에게 알림 없음', pg_temp.notes(:'D', 'comment_reply') = 2); -- 089: 그대로 2줄
 update notifications set read_at = now() where user_id in (:'B', :'D');
 
 -- 첫 제안자가 쓴 댓글에 남이 답글 → 답글 알림 하나만

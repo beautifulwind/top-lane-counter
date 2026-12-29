@@ -44,18 +44,18 @@ reset role;
 select t.ok('답글 저장 (parent_id)', (select parent_id = :c1 from post_comments where id = :r1));
 select t.ok('답글: 부모 작성자 D에게 comment_reply (글 id 포함)',
   pg_temp.notes(:'D', 'comment_reply') = 1 and (select post_id = :p1 from notifications where user_id = :'D' and kind = 'comment_reply'));
-select t.ok('답글: 글 주인 B는 새 댓글 알림이 합쳐짐 (2개)', pg_temp.notes(:'B', 'post_comment') = 1 and pg_temp.msg(:'B', 'post_comment') like '%새 댓글 2개%');
+select t.ok('089 답글: 글 주인 B에게도 새 댓글 알림이 하나 더 (묶지 않음, 2줄)', pg_temp.notes(:'B', 'post_comment') = 2 and pg_temp.msg(:'B', 'post_comment') like '%새 댓글이 달렸습니다.');
 set role authenticated;
 set request.jwt.claim.sub = :'B';
 select create_comment(:p1, 'B 답글', '{}', :c1) as r2 \gset
 reset role;
-select t.ok('같은 글에 또 답글: D의 답글 알림이 합쳐짐', pg_temp.notes(:'D', 'comment_reply') = 1 and pg_temp.msg(:'D', 'comment_reply') like '%새 답글 2개%');
-select t.ok('글 주인이 쓴 답글: 글 주인 본인에게 알림 없음', pg_temp.msg(:'B', 'post_comment') like '%새 댓글 2개%');
+select t.ok('089 같은 글에 또 답글: D의 답글 알림도 하나씩 (2줄)', pg_temp.notes(:'D', 'comment_reply') = 2 and pg_temp.msg(:'D', 'comment_reply') like '%새 답글이 달렸습니다.');
+select t.ok('글 주인이 쓴 답글: 글 주인 본인에게 알림 없음 (그대로 2줄)', pg_temp.notes(:'B', 'post_comment') = 2);
 set role authenticated;
 set request.jwt.claim.sub = :'D';
 select create_comment(:p1, 'D 자기 댓글에 답글', '{}', :c1) as r3 \gset
 reset role;
-select t.ok('내 댓글에 내가 답글: 나에게 알림 없음', pg_temp.msg(:'D', 'comment_reply') like '%새 답글 2개%');
+select t.ok('내 댓글에 내가 답글: 나에게 알림 없음', pg_temp.notes(:'D', 'comment_reply') = 2); -- 089: 그대로 2줄
 update notifications set read_at = now() where user_id in (:'B', :'D');
 -- 글 주인이 쓴 댓글에 남이 답글 → 글 주인은 답글 알림 하나만
 set role authenticated;
@@ -160,8 +160,8 @@ select t.ok('1년 정리: 답글도 모두 정리 대상이면 부모와 함께 
 -- ===================================================================
 -- 7. 권한
 -- ===================================================================
-select t.ok('내부 도우미는 아무도 못 부름',
-  not has_function_privilege('authenticated', 'public.notify_new_comment(text, bigint, uuid, uuid, boolean)', 'execute')
+select t.ok('내부 도우미는 아무도 못 부름 (089부터 notify_new_comment는 댓글 번호까지 인자 6개)',
+  not has_function_privilege('authenticated', 'public.notify_new_comment(text, bigint, uuid, uuid, boolean, bigint)', 'execute')
   and not has_function_privilege('authenticated', 'public.check_comment_depth()', 'execute'));
 select t.ok('화면 함수는 로그인한 사람만',
   has_function_privilege('authenticated', 'public.create_comment(bigint, text, text[], bigint)', 'execute')
