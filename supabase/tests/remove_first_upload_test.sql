@@ -179,7 +179,7 @@ begin
     raise exception 'grant_kept_titles 본문이 076과 다릅니다(이미 077을 실행했거나 다른 변경이 있음). 실행을 멈춥니다. check_remove_first_upload_before.sql 1번을 알려 주세요.';
   end if;
   if md5(replace((select prosrc from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure), E'\r', ''))
-     <> 'd31e09d02d8344c09ec4adc3a2a00992' then
+     not in ('d31e09d02d8344c09ec4adc3a2a00992', '14a3f528ef5126a675b7e97eb0f669ed') then  -- 검사용: 090이 장군 조건을 바꾼 본문도 받는다
     raise exception 'sync_rewards 본문이 076과 다릅니다. 실행을 멈춥니다.';
   end if;
 end $$;
@@ -275,7 +275,7 @@ select t.ok('다른 칭호의 받은 줄·대표 칭호·모든 다른 알림(�
 select t.ok('grant_kept_titles만 077 본문(3370625…)으로, 나머지 함수 지문은 그대로(sync_rewards 포함)',
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.grant_kept_titles(uuid, boolean)'::regprocedure) = '3370625539c7ce4bd794a96b4609b03f'
   and pg_temp.fn_fp() = :'fn77'
-  and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure) = 'd31e09d02d8344c09ec4adc3a2a00992');
+  and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure) = '14a3f528ef5126a675b7e97eb0f669ed'); -- 090 본문
 select t.ok('grant_kept_titles 모양·권한 그대로 (integer, security definer, search_path, 아무도 실행 못 함)',
   (select pg_get_function_result(oid) = 'integer' and prosecdef and proconfig = array['search_path=""'] and array_to_string(proacl, ',') = 'postgres=X/postgres'
      from pg_proc where oid = 'public.grant_kept_titles(uuid, boolean)'::regprocedure));

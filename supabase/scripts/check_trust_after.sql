@@ -7,7 +7,15 @@ with
 fp(sig, want) as (values
   ('rate_build(bigint, integer)', '382461780a2d405f14e5447a4a23b061'),
   ('apply_build_rating()', 'c8d1917c58245ae65eb7b59bf59b87b9'),
-  ('all_builds_page(text, integer, integer)', 'c28a037ba243a5a494601ccefc65e4a5')
+  ('rewards_on_rating()', 'dbd6070c18fd41cda711ec73b093a34d'),
+  ('all_builds_page(text, integer, integer)', '3d08031f3144518a7fbb498d1cabe678'),
+  ('champion_counters_page(text, text[], integer, integer)', '71233fe396e38546124797b08760c200'),
+  ('my_champion_builds(text, integer)', '6f2a9b7921354898b1212d9ca896ddaa'),
+  ('my_saved_builds()', '8559f57d18759f64b8437f02ecad9365'),
+  ('follow_build_card(bigint)', '3bc9c2af2389838318ad554291dada55'),
+  ('build_votes_notify()', '9017904441246859ec18ce2e1b7ec612'),
+  ('stamp_first_up()', 'ce023ffd9bc049e7164fbca39fabe862'),
+  ('sync_rewards(uuid, boolean)', '14a3f528ef5126a675b7e97eb0f669ed')
 ),
 uf as (
   select p.oid, p.provolatile, p.proname || '(' || oidvectortypes(p.proargtypes) || ')' as sig, p.prosrc
@@ -18,20 +26,21 @@ uf as (
 wf as (select * from uf where provolatile = 'v')
 select ord as "순서", what as "항목", now_value as "지금 값", ok_value as "정상 값", memo as "메모"
 from (
-  select 1 as ord, '새·바뀐 함수 3개 본문 지문이 저장소와 같은 수' as what,
+  select 1 as ord, '새 함수 3개 + 바뀐 함수 8개 본문 지문이 저장소와 같은 수' as what,
     (select count(*) from fp join pg_proc p on p.oid = to_regprocedure('public.' || fp.sig) where md5(replace(p.prosrc, E'\r', '')) = fp.want)::text as now_value,
-    '3' as ok_value, 'rate_build · apply_build_rating · all_builds_page' as memo
+    '11' as ok_value, '새: rate_build · apply_build_rating · rewards_on_rating / 바뀜: 순서 3 · 칸 2 · 추천 알림 · 추천 경험치 · 칭호' as memo
   union all select 2, 'builds 새 칸 4개 (trust_count · trust_sum · trust_score 자동 · trust_rank 자동)',
     (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'builds'
       and column_name in ('trust_count', 'trust_sum', 'trust_score', 'trust_rank'))
       || ' · 자동 ' || (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'builds'
       and column_name in ('trust_score', 'trust_rank') and is_generated = 'ALWAYS'),
     '4 · 자동 2', ''
-  union all select 3, 'build_ratings: RLS · 정책 수 · 집계 트리거',
+  union all select 3, 'build_ratings: RLS · 정책 수 · 트리거(집계 · 칭호) / 추천 알림 트리거 남아 있음',
     (select relrowsecurity::text from pg_class where oid = to_regclass('public.build_ratings')) || ' · '
       || (select count(*) from pg_policies where schemaname = 'public' and tablename = 'build_ratings') || ' · '
-      || (select count(*) from pg_trigger where tgname = 'build_ratings_count' and not tgisinternal),
-    'true · 1 · 1', '정책은 「내 평가 읽기」 하나 (쓰기는 rate_build로만)'
+      || (select count(*) from pg_trigger where tgname in ('build_ratings_count', 'build_ratings_rewards') and not tgisinternal) || ' / '
+      || (select count(*) from pg_trigger where tgname = 'build_votes_notify'),
+    'true · 1 · 2 / 1', '정책은 「내 평가 읽기」 하나 (쓰기는 rate_build로만). 추천 표·vote_build·추천 알림 트리거는 지우지 않음'
   union all select 4, '권한: 비로그인 표 읽기 · 로그인 표 쓰기 · 비로그인 rate_build · 로그인 rate_build',
     has_table_privilege('anon', 'public.build_ratings', 'select') || ' · '
       || (has_table_privilege('authenticated', 'public.build_ratings', 'insert') or has_table_privilege('authenticated', 'public.build_ratings', 'update')
@@ -61,5 +70,12 @@ from (
     (select jsonb_array_length(public.all_builds_page() -> 'items') || ' · '
        || (select count(*) from jsonb_array_elements(public.all_builds_page() -> 'items') i where i ? 'trust'))::text,
     '(두 숫자가 같음, 최대 20)', ''
+  union all select 9, '칭호 「장군」: 규칙(사람 수 · 평균) · 설명',
+    public.xp_rule('title_general') || ' · ' || public.xp_rule('title_general_avg') || ' · ' || (select how_to from public.title_catalog where key = 'general'),
+    '100 · 70 · 평균 신뢰도 70 이상, 평가 {n}명 이상', ''
+  union all select 10, '칭호 「장군」 다시 계산: 090 전 보유자(기록 표) · 지금 보유자 · 기준 변경 회수 알림',
+    (select count(*) from public.general_title_backup_090) || ' · ' || (select count(*) from public.user_titles where title_key = 'general') || ' · '
+      || (select count(*) from public.notifications where kind = 'title_revoked' and message like '%기준이 바뀌어 회수됐습니다.%'),
+    '(before 6번 앞 숫자) · 0 · (before 6번 앞 숫자)', '평가가 쌓여 새 기준을 넘는 사람이 생기면 가운데 숫자가 는다'
 ) x
 order by ord;

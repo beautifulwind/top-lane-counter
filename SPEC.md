@@ -3434,3 +3434,14 @@ RLS 원칙:
   - 함수 수 고정값(18개 파일)과 탈퇴 정리 대상 표 수(43 → 44)를 갱신했다.
   - `reset_test_data`·`reset_test_data_preview`에 `build_ratings`를 넣었다.
 - **설계 문서** `docs/trust-bar-v1.md`: 추천 영향 범위 표(DB·화면), 화면 구성안(목차 오른쪽 막대·눈금·안내 상자·탭 점수·낮은 평가 안내·모바일 세로 쌓기·운영자 일괄 평가 `/admin/rate`), 위험 요소 8개, 질문 12개.
+- **2단계 전 수정 (2026-12-29, 질문 Q1~Q12 답변 반영)** — 아래가 위 내용보다 우선:
+  - 정렬은 **전부 신뢰도순**: 090이 `champion_counters_page`(대표 빌드)·`my_champion_builds`도 바꾸고, `my_saved_builds`·`follow_build_card`에 `trust` 칸을 더한다. 장인 먼저 정렬은 없앤다.
+  - 홈 「라인전 100프로 보장 빌드 top3」 섹션은 **삭제**한다(웹만, DB 없음).
+  - 평가에는 알림·경험치가 없다. 평가 인원수는 API에서 숨기지 않고 화면에만 표시하지 않는다. 크게 고쳐도 옛 평가를 유지한다. 취소는 없다.
+  - **칭호 장군**: 내 공개 빌드에 평가한 사람 수(같은 사람 1명, 탈퇴 제외) `title_general` 100 이상, 평균이 새 `title_general_avg` 70 이상. 설명은 「평균 신뢰도 70 이상, 평가 {n}명 이상」이다. 평가가 바뀌면 작성자를 바로 다시 계산한다(지연 트리거 `build_ratings_rewards`). 090 실행 때 기존 보유자를 다시 계산해 회수하고 알림 한 줄을 보낸다(기록 표 `general_title_backup_090`, 되돌리기로 복구).
+  - **추천**: 화면에서 전부 제거한다(2단계). DB 표·`vote_build`·추천 알림 트리거는 유지한다. 090 뒤 새 추천에는 경험치가 없고(`stamp_first_up`가 first_up을 false로, 과거 경험치는 유지), `build_voted` 알림을 만들지 않는다(`build_votes_notify` 첫 줄에서 바로 끝).
+  - 실행 전 확인은 바꿀 함수 8개의 본문 지문을 본다. 확인 스크립트는 before 6줄(장군 보유자 수 추가), after 10줄(함수 11개 지문·장군 규칙·재계산 수)이다.
+  - 낮은 평가 안내는 [댓글에 의견 남기기](상대법 댓글 칸, 「[빌드 이름] 빌드 의견: 」 미리 채움, 새 DB 없음)와 [직접 보완해 보시겠어요?](빌드 수정)이다.
+  - 090 적용과 2단계 웹 배포는 같은 날 한다.
+  - 시험: `build_trust_test` 52개(장군·옛 추천 부작용·다른 화면 함수 추가). 기대값을 바꾼 파일은 `admin_activity_notify`·`champion_counters_page`·`my_champions`·`kept_titles`·`remove_first_upload`·`title_catalog`·`withdraw`·`xp`이다. 로컬 DB 시험은 전부 통과했고, 되돌리기 뒤 스키마·데이터 차이는 0이다.
+  - 2단계 작업 목록·090 쉬운 설명·나중 완전 삭제(6장)는 `docs/trust-bar-v1.md`에 있다.

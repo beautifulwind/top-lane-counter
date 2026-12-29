@@ -199,7 +199,7 @@ select t.ok('순서: 활동 6 -> 장인 -> 한정판, 숨김은 빠짐',
 select t.ok('숨김 칭호는 가진 사람에게도 빠짐', pg_temp.item(:'bv'::jsonb, 'lim_hidden') is null and pg_temp.item(:'bu'::jsonb, 'lim_hidden') is null);
 select t.ok('활동 칭호 얻는 방법: {n}이 지금 기준 숫자로',
   pg_temp.item(:'bu'::jsonb, 'tool_hater') ->> 'how_to' = '상대법 관련 승인 10개'
-  and pg_temp.item(:'bu'::jsonb, 'general') ->> 'how_to' = '공개 중인 내 빌드들의 추천 합계 100'
+  and pg_temp.item(:'bu'::jsonb, 'general') ->> 'how_to' = '평균 신뢰도 70 이상, 평가 100명 이상' -- 090
   and pg_temp.item(:'bu'::jsonb, 'top_addict') ->> 'how_to' like '처음으로 승인받은 기여 1개 또는%');
 select t.ok('가진 칭호: owned + 얻은 시각, 못 가진 칭호: false + null',
   (pg_temp.item(:'bu'::jsonb, 'top_addict') ->> 'owned')::boolean and pg_temp.item(:'bu'::jsonb, 'top_addict') ->> 'earned_at' is not null

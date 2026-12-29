@@ -202,7 +202,7 @@ select t.ok('모두 읽음(mark_all_notifications_read)도 새 종류 포함 →
   :'marked_all'::boolean and (select count(*) from public.notifications where user_id = '00000000-0000-0000-0000-000000000941' and read_at is null) = 0);
 reset role;
 
--- ===== 7. 빌드 추천 알림 (비추천은 알리지 않음) =====
+-- ===== 7. 빌드 추천 알림 — 090부터 만들지 않음 (트리거는 남음, 추천 자체는 옛 앱용으로 그대로 동작) =====
 create function pg_temp.vb(u uuid, b bigint, v smallint) returns jsonb language plpgsql as $$ begin perform pg_temp.as_user(u); return public.vote_build(b, v); end $$;
 select id as b1 from public.builds where author_id = :'M' and status = 'approved' \gset
 set role authenticated;
@@ -212,19 +212,19 @@ select t.ok('비추천은 알림 없음', pg_temp.notes(:'M', 'build_voted') = 0
 set role authenticated;
 select pg_temp.vb(:'B', :b1, 1::smallint);
 reset role;
-select t.ok('비추천 → 추천으로 바꿈 → build_voted 「1명」, 빌드 번호 연결',
-  pg_temp.notes(:'M', 'build_voted') = 1 and pg_temp.last_msg(:'M', 'build_voted') = '내 빌드에 1명이 추천했습니다.'
-  and (select build_id from public.notifications where user_id = :'M' and kind = 'build_voted') = :b1);
+select t.ok('[090] 비추천 → 추천으로 바꿈: 추천은 들어가고(up 1) build_voted 알림은 없음 (트리거 build_votes_notify는 그대로 있음)',
+  pg_temp.notes(:'M', 'build_voted') = 0 and (select up_count from public.builds where id = :b1) = 1
+  and exists (select 1 from pg_trigger where tgname = 'build_votes_notify' and tgrelid = 'public.build_votes'::regclass));
 set role authenticated;
 select pg_temp.vb(:'B', :b1, null), pg_temp.vb(:'B', :b1, 1::smallint), pg_temp.vb(:'B', :b1, -1::smallint), pg_temp.vb(:'B', :b1, 1::smallint);
 select pg_temp.vb(:'C', :b1, 1::smallint);
 reset role;
-select t.ok('B 반복은 무시, C 추천만 더해져 한 줄 「2명」', pg_temp.notes(:'M', 'build_voted') = 1 and pg_temp.last_msg(:'M', 'build_voted') like '%2명이 추천%');
+select t.ok('[090] B 반복·C 추천: 추천 수는 2, 알림은 여전히 없음', pg_temp.notes(:'M', 'build_voted') = 0 and (select up_count from public.builds where id = :b1) = 2);
 set role authenticated;
 select t.fails('본인 빌드는 투표 불가(RPC)', $q$ select pg_temp.vb('00000000-0000-0000-0000-000000000941', (select id from public.builds where author_id = '00000000-0000-0000-0000-000000000941' and status = 'approved'), 1::smallint) $q$, '내 빌드에는 투표할 수 없습니다');
 reset role;
 update public.build_votes set user_id = null where build_id = :b1 and user_id = :'C';  -- 탈퇴로 user_id만 비워짐 흉내
-select t.ok('user_id만 비워지는 변경은 알림 없음', pg_temp.notes(:'M', 'build_voted') = 1 and pg_temp.last_msg(:'M', 'build_voted') like '%2명이 추천%');
+select t.ok('user_id만 비워지는 변경도 알림 없음', pg_temp.notes(:'M', 'build_voted') = 0);
 
 -- ===== 8. 회원 팔로우 알림 =====
 -- B의 개인 페이지를 연다 (공개 빌드 5개)

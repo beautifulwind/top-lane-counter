@@ -103,12 +103,12 @@ select t.ok('트리거 2개(077에서 edit_proposals_kept_titles 삭제): deferr
     from pg_trigger where tgname in ('builds_kept_titles', 'counters_kept_titles', 'edit_proposals_kept_titles')));
 select t.ok('grant_kept_titles: 077 본문(첫 발자국 조건 없음) 지문 3370625…', (select md5(replace(prosrc, E'\r', '')) from pg_proc
   where oid = 'public.grant_kept_titles(uuid, boolean)'::regprocedure) = '3370625539c7ce4bd794a96b4609b03f');
-select t.ok('sync_rewards: 076 지문, 바뀐 줄을 되돌리면 076 전 지문(c405f791…), 모양·권한 그대로',
-  (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure) = 'd31e09d02d8344c09ec4adc3a2a00992'
+select t.ok('sync_rewards: 090 지문(076 줄 + 090 장군 조건), 076 줄만 되돌리면 c958ea38…(090 장군 조건만 남음), 모양·권한 그대로',
+  (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure) = '14a3f528ef5126a675b7e97eb0f669ed'
   and (select md5(replace(replace(prosrc, E'\r', ''),
          $s$and c.kind = 'activity' and not c.permanent and not (ut.title_key = any (want)) loop  -- 053: 활동 칭호만 회수, 076: 유지 칭호 제외$s$,
          $s$and c.kind = 'activity' and not (ut.title_key = any (want)) loop  -- 053: 활동 칭호만 회수$s$))
-         from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure) = 'c405f7913721afcaf02a560d0427dd40'
+         from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure) = 'c958ea38d189d074e9410c79e7f9da00'
   and (select pg_get_function_result(oid) = 'void' and prosecdef and proconfig = array['search_path=""'] and array_to_string(proacl, ',') = 'postgres=X/postgres'
          from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure));
 select t.ok('push_group(083 줄 뺌)·push_wanted 본문은 074 그대로, title_earned·title_revoked는 묶음 없음',

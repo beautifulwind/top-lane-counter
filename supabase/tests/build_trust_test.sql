@@ -2,6 +2,7 @@
 -- 090 빌드 신뢰도: 표·RLS·권한·함수 수, rate_build 거절(비로그인·비회원·닉네임 없음·내 빌드·숨김/대기 빌드·숨긴 상대법·없는 빌드·범위 밖 점수·활동 제한),
 --   1인 1표 고치기, 단순 평균(반올림)·정렬 점수(베이즈 평균)·평가 없음 null, 평가 수는 돌려주지 않음, 운영자도 한 표(가중치 없음),
 --   남의 평가는 못 봄(운영자 포함), 직접 쓰기 불가, 추천 수·추천 기능 그대로, 탈퇴(점수 남음)·빌드 삭제(평가 지움), 기존 빌드 0명 시작
+--   090 답변판: 칭호 장군(평가한 사람 수·평균), 옛 앱 추천의 부작용(경험치·알림 없음), 다른 화면 함수(대표 빌드·내 챔피언·저장·장인 카드) 신뢰도 칸·순서
 \set ON_ERROR_STOP 1
 \set QUIET 1
 \set A  '00000000-0000-0000-0000-000000000981'
@@ -185,3 +186,62 @@ select t.ok('all_builds_page 최신순은 신뢰도와 상관없이 최신 → i
   from jsonb_array_elements(public.all_builds_page('recent') -> 'items') with ordinality x(i, k))
   = (select string_agg(b.id::text, ',' order by b.created_at desc, b.id desc) from public.builds b join public.counters c on c.id = b.counter_id
       where b.status = 'approved' and c.status = 'approved'));
+
+-- ===== 8. 다른 화면 함수: 신뢰도 칸·순서 =====
+select t.ok('follow_build_card: trust · trust_rank 칸 (옛 앱용 up_count · down_count도 그대로)',
+  (select public.follow_build_card(:pub) ?& array['trust', 'trust_rank', 'up_count', 'down_count'])
+  and (public.follow_build_card(:pub) ->> 'trust')::int = 47);
+select t.ok('champion_counters_page: 대표 빌드는 신뢰도 높은 pub2(51), 평가 없는 빌드는 뒤',
+  (select (i ->> 'top_build_id')::bigint from jsonb_array_elements(public.champion_counters_page('Garen', array['TrA'], 1, 20) -> 'items') i) = :pub2);
+select t.ok('함수 본문: champion_counters_page · my_champion_builds · all_builds_page에 장인 먼저 정렬 없음, 신뢰도 정렬 있음',
+  (select bool_and(prosrc !~ 'influencer is not null\) desc' and prosrc ~ 'trust_rank( end)? desc nulls last')
+     from pg_proc where proname in ('champion_counters_page', 'my_champion_builds', 'all_builds_page') and pronamespace = 'public'::regnamespace));
+insert into public.user_champions (user_id, champion) values (:'R1', 'TrA') on conflict do nothing;
+set role authenticated;
+select pg_temp.as_user(:'R1');
+select public.my_champion_builds('TrA', 1) as mc \gset
+select public.save_build(:pub2) is not null as saved \gset
+select public.my_saved_builds() as ms \gset
+reset role;
+select t.ok('my_champion_builds: trust 칸 · 신뢰도순 (pub2 51 → pub 47)',
+  (select string_agg(i ->> 'trust', ',' order by k) from jsonb_array_elements(:'mc'::jsonb -> 'items') with ordinality x(i, k)) = '51,47');
+select t.ok('my_saved_builds: trust 칸', (select (i ->> 'trust')::int from jsonb_array_elements(:'ms'::jsonb -> 'items') i where (i ->> 'id')::bigint = :pub2) = 51);
+
+-- ===== 9. 옛 앱 추천의 부작용 =====
+select t.ok('추천 알림 트리거는 남아 있지만 새 알림 없음 (R3의 추천에도 build_voted 0)',
+  exists (select 1 from pg_trigger where tgname = 'build_votes_notify')
+  and not exists (select 1 from public.notifications where user_id = :'A' and kind = 'build_voted'));
+select t.ok('추천 기록은 남고 「처음 추천」 표시가 없음 → 추천 경험치 없음',
+  exists (select 1 from public.build_vote_log where build_id = :pub and voter_id = :'R3' and new_value = 1 and not first_up)
+  and not exists (select 1 from public.xp_events where user_id = :'A' and type = 'vote'));
+select t.ok('평가에는 알림·경험치 없음 (작성자 A에게 평가 관련 알림 0 · 경험치 기록에 평가 종류 없음)',
+  not exists (select 1 from public.notifications where user_id = :'A' and message like '%평가%')
+  and not exists (select 1 from public.xp_events where user_id = :'A' and type ~ 'rat|trust'));
+
+-- ===== 10. 칭호 「장군」: 평가한 사람 수(같은 사람 1명, 탈퇴 제외) + 평균 =====
+select t.ok('규칙: title_general 100 · title_general_avg 70, 설명 「평균 신뢰도 70 이상, 평가 {n}명 이상」, 090 실행 때 다시 계산한 기록 표는 아무도 못 읽음',
+  public.xp_rule('title_general') = 100 and public.xp_rule('title_general_avg') = 70
+  and (select how_to from public.title_catalog where key = 'general') = '평균 신뢰도 70 이상, 평가 {n}명 이상'
+  and (select relrowsecurity from pg_class where oid = 'public.general_title_backup_090'::regclass)
+  and not has_table_privilege('authenticated', 'public.general_title_backup_090', 'select')
+  and not has_table_privilege('anon', 'public.general_title_backup_090', 'select'));
+update public.xp_rules set value = 2 where key = 'title_general';
+select public.sync_rewards(:'A');
+-- A의 공개 빌드: pub = R1 40 · 탈퇴한 R2 100 · OP(운영자) 0 / pub2 = R1 50 · 탈퇴한 R2 51 → 지금 회원 평가자 R1 · OP = 2명, 평균 (40 + 0 + 50) / 3 = 30
+select t.ok('평가자 2명(R1은 두 빌드에 평가했어도 1명, 탈퇴한 R2 제외)이지만 평균 30 < 70 → 장군 없음',
+  not exists (select 1 from public.user_titles where user_id = :'A' and title_key = 'general'));
+set role authenticated;
+select pg_temp.as_user(:'R1');
+select public.rate_build(:pub, 100), public.rate_build(:pub2, 100);
+select pg_temp.as_user(:'OP');
+select public.rate_build(:pub, 90);
+reset role;
+select t.ok('R1 100 · 100, 운영자 90 → 평균 96.7 · 2명 → 장군 (평가하면 트랜잭션 끝에 바로 다시 계산)',
+  exists (select 1 from public.user_titles where user_id = :'A' and title_key = 'general'));
+update public.xp_rules set value = 3 where key = 'title_general';
+select public.sync_rewards(:'A');
+select t.ok('기준 3명이면 R1 · 운영자 2명뿐 → 회수 (같은 사람 1명, 탈퇴 제외)',
+  not exists (select 1 from public.user_titles where user_id = :'A' and title_key = 'general'));
+update public.xp_rules set value = 100 where key = 'title_general';
+select t.ok('내 빌드에는 내가 평가할 수 없으므로 자기 평가가 장군에 들어갈 길 없음 (rate_build 거절 · 표 직접 쓰기 권한 없음)',
+  not exists (select 1 from public.build_ratings r join public.builds b on b.id = r.build_id where r.user_id = b.author_id));
