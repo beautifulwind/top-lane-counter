@@ -91,15 +91,16 @@ set request.jwt.claim.sub = :'F';
 select public.create_comment(:p1, '에프의 댓글') as c2 \gset
 insert into ids values ('c2', :c2);
 reset role;
-select t.ok('안 읽은 알림은 합친다: 새 댓글 2개',
-  pg_temp.notes(:'B', 'post_comment') = 1
-  and (select message = '내 글 「첫 글 (고침)」에 새 댓글 2개가 달렸습니다.' from notifications where user_id = :'B' and kind = 'post_comment'));
+select t.ok('089: 안 읽은 알림이 있어도 묶지 않고 댓글마다 하나씩 (2줄, 각 줄에 그 댓글 번호)',
+  pg_temp.notes(:'B', 'post_comment') = 2
+  and (select bool_and(message = '내 글 「첫 글 (고침)」에 새 댓글이 달렸습니다.') from notifications where user_id = :'B' and kind = 'post_comment')
+  and (select comment_id = :c2 from notifications where user_id = :'B' and kind = 'post_comment' order by id desc limit 1));
 update notifications set read_at = now() where user_id = :'B';
 set role authenticated;
 set request.jwt.claim.sub = :'D';
 select public.create_comment(:p1, '디의 두 번째') as c3 \gset
 reset role;
-select t.ok('읽은 뒤에는 새 알림', pg_temp.notes(:'B', 'post_comment') = 2);
+select t.ok('읽은 뒤에도 새 알림 (모두 3줄 - 089부터 묶지 않음)', pg_temp.notes(:'B', 'post_comment') = 3);
 select t.ok('댓글 수 = 보이는 댓글 4', (select comment_count = 4 from posts where id = :p1));
 select t.ok('댓글 경험치 +1, 탑신병자 (첫 댓글)', pg_temp.xp(:'D') = 2 and pg_temp.titles(:'D') = array['top_addict']
   and pg_temp.xp(:'F') = 1 and pg_temp.titles(:'F') = array['top_addict']);
@@ -300,9 +301,9 @@ set request.jwt.claim.sub = :'F';
 select public.create_comment(pg_temp.id('cap6'), '댓글 ' || n) from generate_series(1, 12) n;
 reset role;
 select t.ok('댓글 12개 → 오늘은 10만', (select coalesce(sum(amount), 0) = 10 from xp_events where user_id = :'F' and type = 'comment'));
-select t.ok('댓글 알림은 하나로 합쳐짐 (12개)',
-  (select count(*) = 1 from notifications where user_id = :'D' and kind = 'post_comment' and read_at is null)
-  and (select message like '%새 댓글 12개%' from notifications where user_id = :'D' and kind = 'post_comment' and read_at is null));
+select t.ok('089: 댓글 알림은 묶지 않고 12개 모두 하나씩',
+  (select count(*) = 12 from notifications where user_id = :'D' and kind = 'post_comment' and read_at is null)
+  and (select bool_and(message like '%새 댓글이 달렸습니다.') from notifications where user_id = :'D' and kind = 'post_comment' and read_at is null));
 
 -- ===================================================================
 -- 8. 도배 간격 (글 30초, 댓글 5초)

@@ -229,7 +229,8 @@ reset role;
 select t.ok('운영자가 자기 제안을 승인하면 알림 없음', (select count(*) = 0 from notifications where user_id = '00000000-0000-0000-0000-00000000000a' and kind in ('proposal_approved', 'proposal_rejected')));
 select t.ok('알림 종류 검사', (select count(*) = 0 from notifications where kind not in
   ('revision_request','proposal_approved','proposal_rejected','build_approved','build_rejected','build_hidden','build_restored',
-   'level_up','level_down','title_earned','title_revoked','proposal_submitted','build_submitted','inquiry_received')));
+   'level_up','level_down','title_earned','title_revoked','proposal_submitted','build_submitted','inquiry_received',
+   'build_voted')));  -- 089: 빌드 추천 알림
 
 -- ===== 10. 탈퇴(계정 삭제) =====
 -- 유저(b): 공개 빌드 b1(추천 2), 거절 b2·b3 / 유저2(d): b1에 추천

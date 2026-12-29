@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { WITHDRAWN_USER } from '../lib/nickname';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BOARD_SEO, seoProps } from '../lib/seo';
 import { PAGE_SIZE, getBoardPage } from '../api/board';
@@ -8,7 +7,6 @@ import { useArrivalNotice } from '../lib/historyNav';
 import { useAsync } from '../lib/useAsync';
 import { fmtDateTime } from '../lib/format';
 import { ErrorBox, Loading } from '../components/Status';
-import UserName from '../components/UserName';
 import { ChevronIcon, ImageIcon, MessageIcon, PencilIcon, SearchIcon, ThumbIcon } from '../components/Icons';
 
 /**
@@ -97,7 +95,7 @@ export default function Board() {
   );
 }
 
-/** 목록 한 줄 (공지·숨김 표시, 제목, 사진, 글쓴이·시각, 댓글·추천 수) */
+/** 목록 한 줄 (공지·숨김 표시, 제목, 사진, 시각, 댓글·추천 수 — 작성자 정보 없음) */
 function PostRow({ p }) {
   const cls = ['post-row', p.status === 'hidden' && 'hidden-row', p.is_notice && 'notice-row'].filter(Boolean).join(' ');
   return (
@@ -110,7 +108,7 @@ function PostRow({ p }) {
           {p.media_count > 0 && <span className="post-media" role="img" aria-label="사진 있음" title="사진 있음"><ImageIcon size={16} /></span>}
         </span>
         <span className="post-meta">
-          {p.author ? <UserName profile={p.author} /> : <span>{WITHDRAWN_USER}</span>}
+          {/* 6-195: 목록 줄에는 작성자 정보(레벨·칭호·닉네임)를 그리지 않는다 — 공지 줄도 같다. 작성자는 글 상세에서만 */}
           <span>{fmtDateTime(p.created_at)}</span>
         </span>
         <span className="post-stats">

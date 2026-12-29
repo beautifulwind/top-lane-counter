@@ -192,21 +192,21 @@ select create_comment(:p1, 'F 댓글') as c2 \gset
 set request.jwt.claim.sub = :'M';
 select create_comment(:p1, 'M 댓글') as c3 \gset
 reset role;
-select t.ok('안 읽은 동안 댓글 2개 더: 새 줄 없이 문장만 「새 댓글 3개」, Edge Function은 그대로 1번 (다시 안 울림)',
-  pg_temp.notes(:'B', 'post_comment') = 1 and pg_temp.msg(:'B', 'post_comment') = '내 글 「B 글」에 새 댓글 3개가 달렸습니다.'
-  and pg_temp.calls(:'B', 'post_comment') = 1);
-select id as bn from public.notifications where user_id = :'B' and kind = 'post_comment' \gset
+select t.ok('089: 안 읽은 동안 댓글 2개 더 → 묶지 않고 줄 3개 · Edge Function도 하나씩 3번',
+  pg_temp.notes(:'B', 'post_comment') = 3 and pg_temp.msg(:'B', 'post_comment') = '내 글 「B 글」에 새 댓글이 달렸습니다.'
+  and pg_temp.calls(:'B', 'post_comment') = 3);
+select max(id) as bn from public.notifications where user_id = :'B' and kind = 'post_comment' \gset
 select public.push_targets(:bn) as tb \gset
-select t.ok('push_targets: 지금 문장(「새 댓글 3개」)·글 번호·웹 구독 1개 → Edge Function이 그 글로 보냄',
+select t.ok('push_targets: 그 줄의 문장·글 번호·웹 구독 1개 → Edge Function이 그 글로 보냄',
   (:'tb'::jsonb -> 'notification' ->> 'kind') = 'post_comment' and (:'tb'::jsonb -> 'notification' ->> 'post_id')::bigint = :p1
-  and (:'tb'::jsonb -> 'notification' ->> 'message') like '%새 댓글 3개%' and jsonb_array_length(:'tb'::jsonb -> 'subscriptions') = 1);
+  and (:'tb'::jsonb -> 'notification' ->> 'message') like '%새 댓글이 달렸습니다.' and jsonb_array_length(:'tb'::jsonb -> 'subscriptions') = 1);
 set role authenticated;
 set request.jwt.claim.sub = :'B';
 select mark_notifications_read(array[:bn]::bigint[]) as marked \gset
 set request.jwt.claim.sub = :'D';
 select create_comment(:p1, 'D 두 번째 댓글') as c4 \gset
 reset role;
-select t.ok('읽은 뒤 달린 댓글: 새 줄 + Edge Function 한 번 더 (모두 2번)', pg_temp.notes(:'B', 'post_comment') = 2 and pg_temp.calls(:'B', 'post_comment') = 2);
+select t.ok('읽은 뒤 달린 댓글: 새 줄 + Edge Function 한 번 더 (모두 4번)', pg_temp.notes(:'B', 'post_comment') = 4 and pg_temp.calls(:'B', 'post_comment') = 4);
 
 -- 답글: 부모 댓글 작성자에게 comment_reply
 set role authenticated;
@@ -260,9 +260,9 @@ set role authenticated;
 set request.jwt.claim.sub = :'F';
 select create_doc_comment(:garen, 'F 문서 댓글') as d3 \gset
 reset role;
-select t.ok('안 읽은 문서 댓글 알림이 있으면 「새 댓글 2개」로 고쳐지고 다시 안 부름',
-  pg_temp.notes(:'B', 'doc_comment') = 1 and pg_temp.msg(:'B', 'doc_comment') = '내가 제안한 상대법 문서에 새 댓글 2개가 달렸습니다.'
-  and pg_temp.calls(:'B', 'doc_comment') = 1);
+select t.ok('089: 안 읽은 문서 댓글 알림이 있어도 묶지 않고 줄 하나 더 + Edge Function도 한 번 더',
+  pg_temp.notes(:'B', 'doc_comment') = 2 and pg_temp.msg(:'B', 'doc_comment') = '내가 제안한 상대법 문서에 새 댓글이 달렸습니다.'
+  and pg_temp.calls(:'B', 'doc_comment') = 2);
 
 -- ===== 7. 댓글이 아닌 알림의 부르기는 전과 같음 =====
 delete from net.calls;

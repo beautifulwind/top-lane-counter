@@ -117,7 +117,7 @@ test('제외: 게시판 목록(줄 전체가 글 링크)·알림 문장·전체 
   asOp();
   start('/board');
   await screen.findByText('글 1');
-  expect(screen.getByText('글쓴이')).toBeTruthy();
+  expect(screen.queryByText('글쓴이')).toBeNull(); // 6-195: 목록 줄에는 작성자 정보(레벨·칭호·닉네임)가 없다
   expect(memberLinks()).toEqual([]);
   expect(document.querySelector('a a')).toBeNull();
   cleanup();

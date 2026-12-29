@@ -93,8 +93,11 @@ const BOARD_ICON = {
   // 040: 운영진 삭제 (지운 글은 열 수 없어 링크 없음, 댓글은 그 글·문서로)
   post_deleted: 'ban', comment_deleted: 'ban', doc_comment_deleted: 'ban',
   // 058 답글: 글의 답글은 그 글로, 059 문서 댓글의 답글(post_id 없음)은 그 문서의 댓글 칸으로 (058의 빌드 댓글 알림은 060에서 없앰)
-  comment_reply: 'comment',
+  comment_reply: 'reply', // 6-196: 답글은 댓글과 다른 아이콘
 };
+
+/** 6-196: 댓글 알림(comment_id 있음, 089)은 그 댓글 자리(#comment-번호)로, 없으면(089 전 알림) 댓글 칸(#comments)으로 */
+export const commentHash = (n) => (n.comment_id ? `#comment-${n.comment_id}` : '#comments');
 
 // 067 빌드 수정 알림: DB 문장(supabase/migrations/067 build_edit_message)으로 누구 몫인지 안다
 export function buildEditAudience(message) {
@@ -183,9 +186,11 @@ export function describeNotification(n, name = (id) => id, titleBook = []) {
   }
   if (BOARD_ICON[n.kind]) {
     const [title, memo] = (n.message ?? '').split(' 메모: ');
+    const toComment = n.kind === 'post_comment' || n.kind === 'doc_comment' || n.kind === 'comment_reply';
     const docLink = n.counter?.status === 'approved'
-      ? `/champion/${n.counter.target_champion}/counter/${n.counter.counter_champion}#comments` : null;
-    const postLink = n.post_id && n.kind !== 'post_hidden' && n.kind !== 'post_deleted' ? `/board/${n.post_id}` : null; // 숨긴·지운 글은 열 수 없다
+      ? `/champion/${n.counter.target_champion}/counter/${n.counter.counter_champion}${toComment ? commentHash(n) : '#comments'}` : null;
+    const postLink = n.post_id && n.kind !== 'post_hidden' && n.kind !== 'post_deleted'
+      ? `/board/${n.post_id}${toComment ? commentHash(n) : ''}` : null; // 숨긴·지운 글은 열 수 없다
     const onDoc = n.kind.startsWith('doc_comment') || (n.kind === 'comment_reply' && n.post_id == null);
     const counter = n.counter ?? n.build?.counter ?? null;
     return {
@@ -231,6 +236,22 @@ export function describeNotification(n, name = (id) => id, titleBook = []) {
       detail: null,
       to: staff ? (n.build_id ? `/admin/builds/${n.build_id}/history` : null) : n.counter?.status === 'approved' || n.build ? wikiPath(n) : null,
     };
+  }
+  if (n.kind === 'post_voted') {
+    // 089: 내 글 추천 (같은 사람은 한 번만, 안 읽은 동안 「N명」으로 묶임). 숨겨지거나 지워진 글은 RLS가 post를 빼서 링크 없음
+    return { icon: 'thumb', title: String(n.message ?? '내 글을 누가 추천했습니다.').replace(/\.$/, ''), subject: null, detail: null, to: n.post && n.post_id ? `/board/${n.post_id}` : null };
+  }
+  if (n.kind === 'build_voted') {
+    // 089: 내 빌드 추천 → 그 빌드의 상대법 화면(?build=). 숨긴 빌드는 RLS가 빼서 링크 없음
+    const c = n.build?.counter;
+    return {
+      icon: 'thumb', title: String(n.message ?? '내 빌드를 누가 추천했습니다.').replace(/\.$/, ''),
+      subject: c ? `[빌드] ${matchup(c)}` : null, detail: null, to: n.build ? wikiPath(n) : null,
+    };
+  }
+  if (n.kind === 'member_followed') {
+    // 089: 개인 페이지가 열린 회원을 누가 팔로우 (누구인지는 적지 않는다) → 내 개인 페이지
+    return { icon: 'follow', title: String(n.message ?? '새 팔로워가 생겼습니다.').replace(/\.$/, ''), subject: null, detail: null, to: MY_PAGE_PATH };
   }
   if (n.kind === 'warning_received') {
     // 069: 운영자 경고. 알림에는 내용이 없다 — 내용은 화면 위 안내 상자에서 본인만 본다. 누를 곳 없음

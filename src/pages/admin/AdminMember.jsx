@@ -24,6 +24,7 @@ import { MEMBER_TABS, PREVIEW_COUNT } from '../../lib/adminView';
 import { useMemberPageOpen } from '../../lib/memberPages';
 import AdminTabs, { TabPanel, useTabParam } from '../../components/AdminTabs';
 import LimitedList, { NoneLine } from '../../components/LimitedList';
+import MemberActivity, { ACTIVITY_KINDS } from '../../components/MemberActivity';
 
 const PROVIDER_LABEL = { google: '구글', kakao: '카카오' };
 const PROVIDER_LABEL_EN = { google: 'Google', kakao: 'Kakao' };
@@ -101,7 +102,7 @@ function MemberPage() {
           <AdminTabs tabs={MEMBER_TABS} active={tab} onChange={setTab} label="회원 정보 탭" idPrefix="member" />
 
           <TabPanel tabKey="info" active={tab} idPrefix="member">
-            <Info info={data.info} onDone={(text) => { setDone(text); retry(); }} />
+            <Info info={data.info} champs={data.champs} onDone={(text) => { setDone(text); retry(); }} />
             {(restrictions.data || warnings.data) && (
               <div className="row-actions member-actions" aria-label="조치">
                 {restrictions.data && (
@@ -151,8 +152,9 @@ function MemberPage() {
   );
 }
 
-function Info({ info, onDone }) {
+function Info({ info, champs = {}, onDone }) {
   const { id } = useParams();
+  const [openKind, setOpenKind] = useState(null); // 6-194: 펼친 활동 목록 (한 번에 하나, 같은 숫자를 다시 누르면 접힘)
   useTitleInfo(); // 054: 칭호 이름은 앱이 처음 읽은 칭호 정보에서 (한정판 포함, 모르는 키는 키 그대로)
   const titles = (info.titles ?? []).map(titleName);
   const pageOpen = useMemberPageOpen(info.influencer || info.role === 'admin' ? null : id); // 6-132: 개인 페이지가 열린 일반 회원에게도 [공개 프로필 보기]
@@ -167,11 +169,28 @@ function Info({ info, onDone }) {
         <li className="wide">등급 {ROLE_LABEL[info.role] ?? info.role}{info.influencer && ` · 장인 (${INFLUENCER_KINDS[info.influencer] ?? info.influencer})`}{info.nickname_state === 'pending' && ' · 장인 인증 대기'}{info.nickname_state === 'yielding' && ' · 닉네임 변경 예정'}</li>
         <li className="wide">레벨 {info.level} · 경험치 {info.xp}{info.main_title ? ` · 대표 칭호 ${titleName(info.main_title)}` : ''}</li>
         <li className="wide">얻은 칭호 {titles.length ? titles.join(', ') : '없음'}</li>
-        <li className="wide">활동 글 {info.posts}개 · 댓글 {info.comments}개 · 상대법 {info.matchups}개 · 빌드 {info.builds}개</li>
+        <li className="wide">
+          활동{' '}
+          {ACTIVITY_KINDS.map((k, i) => (
+            <span key={k.key}>
+              {i > 0 && ' · '}
+              {k.label}{' '}
+              <button
+                type="button" className="link-btn op-link activity-count" aria-label={`${k.label} ${info[k.field]}개`} aria-expanded={openKind === k.key} aria-controls={`member-activity-${k.key}`}
+                onClick={() => setOpenKind((o) => (o === k.key ? null : k.key))}
+              >
+                {info[k.field]}개
+              </button>
+            </span>
+          ))}
+        </li>
         {(info.deleted_posts > 0 || info.deleted_comments > 0) && (
           <li className="wide">지운 글 {info.deleted_posts}개 · 지운 댓글 {info.deleted_comments}개 <small className="hint">(1년 보관, 운영자만)</small></li>
         )}
       </ul>
+      {openKind && (
+        <MemberActivity userId={id} kind={openKind} name={(cid) => champs[cid]?.name ?? cid} id={`member-activity-${openKind}`} />
+      )}
       <ModeratorToggle member={info} onDone={onDone} />
       {info.role !== 'admin' && (
         <div className="row-actions" aria-label="장인·닉네임">

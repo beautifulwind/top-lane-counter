@@ -63,9 +63,9 @@ select public.create_doc_comment(:garen, '저도요') as d2 \gset
 set request.jwt.claim.sub = :'B';
 select public.create_doc_comment(:garen, '제안자 본인 댓글') as d_own \gset
 reset role;
-select t.ok('알림 합침 (새 댓글 2개), 제안자 본인 댓글은 알림 없음',
-  pg_temp.notes(:'B', 'doc_comment') = 1
-  and (select message = '내가 제안한 상대법 문서에 새 댓글 2개가 달렸습니다.' from notifications where user_id = :'B' and kind = 'doc_comment'));
+select t.ok('089: 알림은 댓글마다 하나씩 (2줄, 묶지 않음), 제안자 본인 댓글은 알림 없음',
+  pg_temp.notes(:'B', 'doc_comment') = 2
+  and (select bool_and(message = '내가 제안한 상대법 문서에 새 댓글이 달렸습니다.') from notifications where user_id = :'B' and kind = 'doc_comment'));
 
 set role authenticated;
 set request.jwt.claim.sub = :'D';
