@@ -3486,3 +3486,11 @@ RLS 원칙:
 - 화면 이름만: `ProfileBuilds.jsx PROFILE_SORTS` 의 label. 내부 값 `trust`·주소 `?sort=trust`·정렬 규칙(정렬 점수 높은 순, 평가 없음 뒤)은 그대로.
 - 다시 검색: 정렬 칩 이름으로 쓰이는 「신뢰도순」은 이것이 마지막(/builds는 091에서 이미 「추천순」). 코드 주석·문서의 낱말 「신뢰도순」은 설명이라 그대로. 빌드 상세 신뢰도 막대·평가 UI의 「신뢰도」는 안 바꿈.
 - 시험: `influencerProfile098` 칩 이름 갱신, `buildCard201`에 칩 이름 확인 추가.
+
+### 6-203. 상대법 요청 — 1단계: 설계 + SQL 초안 (2026-12-30, 브랜치 request-1, DB 092는 파일만·운영 DB 미적용, 화면 코드 없음, main 머지 전)
+- **기획(확정)**: 빌드가 없는 상대법(상대법 페이지가 없어도 됨)을 로그인 회원(비회원 제외)이 챔피언 쌍 기준으로 요청. 같은 쌍은 하나로 합치고 같은 사람은 한 번만 세어 「N명이 기다려요」. 공개 빌드 1개 이상이면 요청 불가. 목록은 최초 요청 시각 오름차순, 5개 + 더보기. 첫 공개 빌드(0 → 1)에 자동 완료 + 요청한 모든 분께 알림, 해결한 작성자에게 경험치. 운영자 숨김·삭제, 회원 신고. 지식인(Q&A)은 이번 패치에서 안 함.
+- **DB 092** (`supabase/migrations/092_build_requests.sql`, 맨 위 되돌리기 → 091 상태, `pg_dump -s` 비교로 같음 확인): 표 `build_requests`(사람 칸 없음, 기다림·숨김은 쌍마다 하나) · `build_request_members`(직접 읽기 없음) · `build_request_reports`, 회원 함수 `request_build`·`cancel_build_request`(허용 목록)·`report_build_request`, 운영자 `hide_/restore_/delete_build_request`(허용 목록, 운영 처리 기록 `build_request`), 읽기 `build_requests_page`·`build_request_for`·`admin_build_requests`, 트리거 `builds_request_solve`·`counters_request_solve`·`build_request_members_cleanup`. 알림 `request_solved`(휴대폰 묶음 `requests`, `push_settings.requests` 기본 켜짐) · `request_joined`(묶음 없음, 089 방식 묶음), `notifications.request_id`. 경험치 `request_solve` 20 · 하루 `request_solve_daily_cap` 60, 보상 대상은 완료 때 고정(요청 뒤 쓴 빌드 · 작성자가 요청자 아님 · 다른 요청자 있음), 신고 접힘 `request_report_fold` 3.
+  - 기존 함수 4개에 줄만 더함: `push_group` 518954ff→5ba43d22, `push_wanted` fa8eb83c→d52cce9f, `xp_should_have` 68033a7f→5dcaf9df, `xp_reason` 359598c5→38fa6d31. 함수 수 108/33/75/75 → 114/35/79/78. 탈퇴 정리 대상 표 44 → 46.
+- **확인 스크립트**: `check_request_before.sql`(9줄) · `check_request_after.sql`(15줄). `reset_test_data(_preview).sql`에 요청 표 지우기 추가.
+- **DB 시험** `build_requests_test.sql`(99): 거절, 합치기·한 번만, 합류 알림 묶음, 정렬·5개씩·내 요청, 완료 4가지 길 + 알림 + 설정, 보상(자기 해결·예전 빌드 없음, 하루 상한, 숨기면 회수), 다시 요청, 취소·0명 삭제·탈퇴, 신고 접힘, 운영자 숨김·다시 보이기·삭제, 옛 앱 호환, 되돌리기 블록, 다시 실행 멈춤. 함수 수·푸시 지문·표 수를 고정한 기존 시험 22개 갱신(`[092 …]` 표시).
+- **문서**: 설계·화면 구성안·2단계 작업 목록·방침/약관 초안·위험·질문 Q1~Q16 `docs/build-requests-v1.md`, 쉬운 설명 `docs/build-requests-092.md`.

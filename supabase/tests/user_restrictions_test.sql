@@ -166,7 +166,7 @@ set role authenticated;
 set request.jwt.claim.sub = :'R';
 select pg_temp.call_all() as all1 \gset
 reset role;
-select t.ok('검사가 든 쓰기 함수 33개 (071 set_build_difficulty · 080 set_my_champion · 083 follow_member · 090 rate_build 포함)', (select count(*) from jsonb_object_keys(:'all1'::jsonb)) = 33);
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 검사가 든 쓰기 함수 33개 (071 set_build_difficulty · 080 set_my_champion · 083 follow_member · 090 rate_build 포함)', (select count(*) from jsonb_object_keys(:'all1'::jsonb)) = 35);
 select t.ok('32개 모두 「활동이 제한된 상태입니다. …에 풀립니다. 사유: 욕설 반복」으로 거절',
   not exists (select 1 from jsonb_each_text(:'all1'::jsonb) e
                where e.value <> '활동이 제한된 상태입니다. ' || :'until' || '에 풀립니다. 사유: 욕설 반복'));

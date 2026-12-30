@@ -139,8 +139,8 @@ select t.ok('권한: 비로그인·로그인 실행 가능, public 회수',
   has_function_privilege('anon', 'public.all_builds_page(text, integer, integer)', 'execute')
   and has_function_privilege('authenticated', 'public.all_builds_page(text, integer, integer)', 'execute')
   and not exists (select 1 from pg_proc p, unnest(p.proacl) a where p.oid = 'public.all_builds_page(text, integer, integer)'::regprocedure and a::text like '=%'));
-select t.ok('함수 수: 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75 그대로 · 읽기 73 → 74 (' || pg_temp.counts() || ')',
-  pg_temp.counts() = '108/33/75/75' and not exists (select 1 from public.restriction_exemptions where name like 'all_builds_page%'));
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 함수 수: 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75 그대로 · 읽기 73 → 74 (' || pg_temp.counts() || ')',
+  pg_temp.counts() = '114/35/79/78' and not exists (select 1 from public.restriction_exemptions where name like 'all_builds_page%'));
 select pg_temp.fn_fp() as fn0 \gset
 
 -- ===== 2. 순서·쪽 나누기 (비로그인) =====
@@ -243,8 +243,8 @@ reset request.jwt.claim.sub;
 -- ===== 7. 되돌리기 블록 (085 파일 그대로) → 084 상태, 다시 실행하면 멈춤 =====
 begin;
 drop function if exists public.all_builds_page(text, integer, integer);
-select t.ok('되돌리기: 함수 없음 · 쓰기 107/32/75 · 읽기 73 · 다른 함수 지문 그대로 (' || pg_temp.counts() || ')',
-  to_regprocedure('public.all_builds_page(text, integer, integer)') is null and pg_temp.counts() = '108/33/75/74' and pg_temp.fn_fp() = :'fn0');
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 되돌리기: 함수 없음 · 쓰기 107/32/75 · 읽기 73 · 다른 함수 지문 그대로 (' || pg_temp.counts() || ')',
+  to_regprocedure('public.all_builds_page(text, integer, integer)') is null and pg_temp.counts() = '114/35/79/77' and pg_temp.fn_fp() = :'fn0');
 rollback;
 select t.fails('085를 한 번 더 실행하면 멈춤 (085 파일의 실행 전 확인 그대로)', $q$do $chk$
 begin

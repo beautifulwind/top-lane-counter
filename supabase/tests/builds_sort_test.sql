@@ -113,7 +113,7 @@ select t.ok('all_builds_page(text, integer, integer): 같은 이름 하나 · st
      from pg_proc where oid = 'public.all_builds_page(text, integer, integer)'::regprocedure)
   and has_function_privilege('anon', 'public.all_builds_page(text, integer, integer)', 'execute')
   and has_function_privilege('authenticated', 'public.all_builds_page(text, integer, integer)', 'execute'));
-select t.ok('함수 수 그대로: 쓰기 108 / 첫 줄 검사 33 / 허용 목록 75 · 읽기 75 (' || pg_temp.counts() || ')', pg_temp.counts() = '108/33/75/75');
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 함수 수 그대로: 쓰기 108 / 첫 줄 검사 33 / 허용 목록 75 · 읽기 75 (' || pg_temp.counts() || ')', pg_temp.counts() = '114/35/79/78');
 select t.ok('091 지문 f2cef50d… (check_sort_after.sql 1번과 같은 값)', pg_temp.abp_md5() = 'f2cef50d183c3b657005da498fd0dc0b');
 select pg_temp.fn_fp() as fn0 \gset
 
@@ -229,8 +229,8 @@ begin
     ), '[]'::jsonb));
 end;
 $function$;
-select t.ok('되돌리기: 090판 지문(3d08031f…) · 함수 수·다른 함수 지문 그대로 · 090 신뢰도순(장인 먼저 없음)으로 (' || pg_temp.walk(null) || ')',
-  pg_temp.abp_md5() = '3d08031f3144518a7fbb498d1cabe678' and pg_temp.counts() = '108/33/75/75' and pg_temp.fn_fp() = :'fn0'
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 되돌리기: 090판 지문(3d08031f…) · 함수 수·다른 함수 지문 그대로 · 090 신뢰도순(장인 먼저 없음)으로 (' || pg_temp.walk(null) || ')',
+  pg_temp.abp_md5() = '3d08031f3144518a7fbb498d1cabe678' and pg_temp.counts() = '114/35/79/78' and pg_temp.fn_fp() = :'fn0'
   and pg_temp.walk(null) = 'xTop gone iMid xEqNew xEqOld tieB tieA iLow · · iNone2 xNone iNone1');
 rollback;
 select t.fails('091을 한 번 더 실행하면 멈춤 (091 파일의 실행 전 확인 그대로)', $q$do $chk$

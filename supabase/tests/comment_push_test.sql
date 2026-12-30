@@ -59,7 +59,8 @@ create function pg_temp.old_wanted(p_user uuid, p_kind text) returns boolean lan
   and (exists (select 1 from public.push_subscriptions where user_id = p_user)
        or exists (select 1 from public.device_push_tokens where user_id = p_user)) $$;
 create function pg_temp.kinds() returns setof text language sql stable as $$
-  select (regexp_matches(pg_get_constraintdef(oid), '''([a-z_]+)''', 'g'))[1] from pg_constraint where conname = 'notifications_kind_check'
+  select k from (select (regexp_matches(pg_get_constraintdef(oid), '''([a-z_]+)''', 'g'))[1] as k from pg_constraint where conname = 'notifications_kind_check') x
+   where k not in ('request_solved', 'request_joined')  -- 092가 더한 종류는 뺀다 (092 검사는 build_requests_test)
   union select 'no_such_kind' $$;
 create function pg_temp.is_comment(k text) returns boolean language sql immutable as $$ select k in ('post_comment', 'doc_comment', 'comment_reply') $$;
 -- 트리거가 그 사람의 그 종류 알림으로 Edge Function을 부른 횟수
@@ -80,12 +81,12 @@ insert into vault.decrypted_secrets values ('push_function_url', 'https://fn.tes
 
 -- ===== 1. 함수 본문: 줄 하나씩만 더해짐, 모양·권한 그대로 =====
 select t.ok('본문 지문: push_group 2be75ed9…(083 줄 뺌) / push_wanted fa8eb83c… (074 파일 그대로)',
-  (select md5(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''member_page_opened'') then ''notice''  -- 083 개인 페이지 열림 (알림 설정 「공지」)', '')) from pg_proc where oid = 'public.push_group(text)'::regprocedure) = '2be75ed999aa158e20557beda4db0814'
-  and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'fa8eb83cd5786a7155e5f2439917b04e');
+  (select md5(replace(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''request_solved'') then ''requests''  -- 092 요청한 상대법에 빌드가 올라옴 (request_joined는 묶음 없음 = 휴대폰 알림 없음)', ''), E'\n    when ''requests'' then\n      coalesce((select s.requests from public.push_settings s where s.user_id = p_user), true)  -- 092 요청한 상대법 완료', ''), E'\n    when p_kind in (''member_page_opened'') then ''notice''  -- 083 개인 페이지 열림 (알림 설정 「공지」)', '')) from pg_proc where oid = 'public.push_group(text)'::regprocedure) = '2be75ed999aa158e20557beda4db0814'
+  and (select md5(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''request_solved'') then ''requests''  -- 092 요청한 상대법에 빌드가 올라옴 (request_joined는 묶음 없음 = 휴대폰 알림 없음)', ''), E'\n    when ''requests'' then\n      coalesce((select s.requests from public.push_settings s where s.user_id = p_user), true)  -- 092 요청한 상대법 완료', '')) from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'fa8eb83cd5786a7155e5f2439917b04e');
 select t.ok('더한 줄을 빼면 069 push_group(ba44f97f…) · 073 push_wanted(e6f1723a…) 본문 그대로',
-  (select md5(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''member_page_opened'') then ''notice''  -- 083 개인 페이지 열림 (알림 설정 「공지」)', ''), E'\n    when p_kind in (''post_comment'', ''doc_comment'', ''comment_reply'') then ''comments''  -- 074 댓글·답글', ''))
+  (select md5(replace(replace(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''request_solved'') then ''requests''  -- 092 요청한 상대법에 빌드가 올라옴 (request_joined는 묶음 없음 = 휴대폰 알림 없음)', ''), E'\n    when ''requests'' then\n      coalesce((select s.requests from public.push_settings s where s.user_id = p_user), true)  -- 092 요청한 상대법 완료', ''), E'\n    when p_kind in (''member_page_opened'') then ''notice''  -- 083 개인 페이지 열림 (알림 설정 「공지」)', ''), E'\n    when p_kind in (''post_comment'', ''doc_comment'', ''comment_reply'') then ''comments''  -- 074 댓글·답글', ''))
      from pg_proc where oid = 'public.push_group(text)'::regprocedure) = 'ba44f97f41cc99cbb3590c8528ace024'
-  and (select md5(replace(replace(prosrc, E'\r', ''), E'\n    when ''comments'' then\n      coalesce((select s.comments from public.push_settings s where s.user_id = p_user), true)  -- 074 댓글·답글', ''))
+  and (select md5(replace(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''request_solved'') then ''requests''  -- 092 요청한 상대법에 빌드가 올라옴 (request_joined는 묶음 없음 = 휴대폰 알림 없음)', ''), E'\n    when ''requests'' then\n      coalesce((select s.requests from public.push_settings s where s.user_id = p_user), true)  -- 092 요청한 상대법 완료', ''), E'\n    when ''comments'' then\n      coalesce((select s.comments from public.push_settings s where s.user_id = p_user), true)  -- 074 댓글·답글', ''))
      from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'e6f1723ae3a6b0126ece4b51488a067c');
 select t.ok('모양 그대로: push_group(text) text immutable · push_wanted(uuid,text) boolean stable security definer, search_path "", 같은 이름 1개씩', (
   select prorettype = 'text'::regtype and provolatile = 'i' and not prosecdef and proconfig = array['search_path=""']
@@ -97,12 +98,12 @@ select t.ok('push_wanted 실행 권한 그대로 (anon·authenticated·service_r
   not has_function_privilege('anon', 'public.push_wanted(uuid, text)', 'execute')
   and not has_function_privilege('authenticated', 'public.push_wanted(uuid, text)', 'execute')
   and not has_function_privilege('service_role', 'public.push_wanted(uuid, text)', 'execute'));
-select t.ok('068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 set_my_champion · 081 unselect_my_champion · 083 follow_member·unfollow_member 포함)', (
-  select count(*) = 108
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 set_my_champion · 081 unselect_my_champion · 083 follow_member·unfollow_member 포함)', (
+  select count(*) = 114
      and count(*) filter (where p.prosrc ~ '^\s*declare\s*\n\s*_can_write constant boolean := public\.assert_can_write\(\);'
-                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 33
+                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 35
      and count(*) filter (where exists (select 1 from public.restriction_exemptions e where e.kind = 'function'
-                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 75
+                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 79
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
