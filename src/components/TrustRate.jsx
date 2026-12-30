@@ -4,7 +4,7 @@ import { rateBuild } from '../api/ratings';
 import { trackEvent } from '../lib/analytics';
 import { canWrite, isGuest, useAuth } from '../lib/auth';
 import { LOW_TRUST, TRUST_START, cleanTrust, commentPrefill, trustBand, trustMarkLabel } from '../lib/trust';
-import { AlertIcon } from './Icons';
+import { AlertIcon, XIcon } from './Icons';
 
 /** 51점 이상 저장 뒤 「평가가 저장되었어요」를 보여 주는 시간 */
 export const SAVED_NOTICE_MS = 4000;
@@ -154,6 +154,7 @@ export default function TrustRate({ build, index = 0, path, onRated = null, onCo
       {after === 'ok' && <p className="trust-saved" role="status">{RATE_TEXT.saved}</p>}
       {after === 'low' && (
         <div className="trust-help" role="status" tabIndex={-1} ref={afterBox}>
+          <button type="button" className="trust-help-close" aria-label="닫기" onClick={() => setAfter(null)}><XIcon /></button>
           <p className="trust-help-title">{RATE_TEXT.saved}</p>
           <p>{RATE_TEXT.help}</p>
           <div className="trust-help-actions">

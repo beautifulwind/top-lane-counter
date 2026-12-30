@@ -85,3 +85,25 @@ export function trustBand(v) {
 /** [댓글에 의견 남기기]로 댓글 입력창에 미리 채우는 글 (Q11) — 이름이 없으면 「빌드 N 의견: 」 */
 export const commentPrefill = (build, index = 0) =>
   (build?.name ? `${build.name} 빌드 의견: ` : `빌드 ${build?.seq ?? index + 1} 의견: `);
+
+/** 막대·큰 점수 색 구간 (SPEC 6-199): 0~25 빨강 / 25~50 주황 / 50~75 노랑 / 75~100 초록. 경계 점수(25·50·75)는 아래 구간. 평가 없음 null */
+export function trustZone(v) {
+  const n = cleanTrust(v);
+  if (n === null) return null;
+  if (n <= 25) return 'red';
+  if (n <= 50) return 'orange';
+  if (n <= 75) return 'yellow';
+  return 'green';
+}
+
+/** 막대 아래 안내 (읽는 사람·작성자 모두, 평가 없음에서도) */
+export const TRUST_GUIDE = '상황별 대처법(상대 선택지, 라인 상태, 변수)까지 상세하게 적을수록 높은 평가를 받을 가능성이 높습니다.';
+export const TRUST_CRITERIA = [
+  ['상세함', '룬·아이템·스킬 순서의 이유까지 설명했는가'],
+  ['상황별 대처', '상대 선택지와 라인 상태에 따른 대응이 있는가'],
+  ['패치 반영', '현재 패치 기준으로 맞는가'],
+  ['정확성', '실제로 따라 했을 때 도움이 되는가'],
+];
+export const TRUST_CRITERIA_NOTE = '참고 기준이며, 점수는 사용자 평가의 평균입니다.';
+/** 위 문장에서 강조하는 낱말 */
+export const TRUST_CRITERIA_KEY = '평균';

@@ -2055,7 +2055,26 @@ a.member-link:hover .user-nick, a.member-link:focus-visible .user-nick { text-de
 .trust-bar-score { color: var(--brand-dark); font-size: var(--fs-2xl); font-weight: var(--fw-black); line-height: var(--lh-none); font-variant-numeric: tabular-nums; }
 .trust-bar.is-empty .trust-bar-score { color: var(--muted); }
 .trust-bar-track { position: relative; height: 14px; margin: var(--gap-md) 0 0; border-radius: var(--radius-pill); background: var(--field); }
-.trust-bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-pill); background: var(--brand); }
+/* 6-199 구간 색: 0~25 빨강 · 25~50 주황(브랜드 주황과 다른 주홍) · 50~75 노랑 · 75~100 초록. 채운 만큼 구간 색이 이어서 보인다(하드 스톱 그라데이션을 전체 폭 기준으로 깔고 점수 폭만큼 보임) */
+.trust-bar-fill {
+  position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-pill); background-repeat: no-repeat; background-size: var(--trust-full, 100%) 100%;
+  background-image: linear-gradient(to right, var(--zone-red) 0 25%, var(--zone-orange) 25% 50%, var(--zone-yellow) 50% 75%, var(--zone-green) 75% 100%);
+}
+.trust-bar.zone-red .trust-bar-score { color: var(--zone-red); }
+.trust-bar.zone-orange .trust-bar-score { color: var(--zone-orange); }
+.trust-bar.zone-yellow .trust-bar-score { color: var(--zone-yellow); }
+.trust-bar.zone-green .trust-bar-score { color: var(--zone-green); }
+.trust-guide { margin: var(--gap-xs) 0 0; color: var(--muted); font-size: var(--fs-xs); line-height: var(--lh-tight); word-break: keep-all; }
+.trust-criteria-btn { display: inline; min-height: 0; padding: 0; font-size: inherit; text-decoration: underline; }
+.trust-criteria { margin-top: var(--gap-xs); color: var(--muted); font-size: var(--fs-xs); line-height: var(--lh-tight); word-break: keep-all; }
+.trust-criteria ul { margin: 0; padding-left: var(--gap-lg); }
+.trust-criteria li + li { margin-top: var(--gap-2xs); }
+.trust-criteria-note { margin: var(--gap-xs) 0 0; }
+.trust-criteria-key { color: var(--text); font-weight: var(--fw-black); } /* 「평균」만 흰색 굵게 — 구간 색(빨강·주홍·노랑·초록)과 겹치지 않는다 */
+.trust-help { position: relative; }
+.trust-help-close { position: absolute; top: 0; right: 0; width: var(--tap-min); height: var(--tap-min); display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.trust-help-close:hover { color: var(--text); }
+.trust-help-title { padding-right: var(--tap-min); }
 .trust-bar.is-empty .trust-bar-track { height: 28px; border: 1px dashed var(--line-hover); background: transparent; display: flex; align-items: center; justify-content: center; }
 .trust-bar-none { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
 /* 0·25·50·75·100 눈금선 (막대 위아래로 조금 나온다) */

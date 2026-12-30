@@ -9,7 +9,7 @@ import { fakeFetch } from './fakeDdragon';
 import { TABLES, fakeBuild, fakeLogin, fakeRate, fakeState, fakeTrustMissing } from './fakeSupabase';
 import { TRUST_NOT_READY, isMissingTrust } from '../api/ratings';
 import { RATE_TEXT } from '../components/TrustRate';
-import { LOW_TRUST, TRUST_MARKS, commentPrefill, compareTrust, trustBand, trustLabel, trustMarkLabel, trustText } from '../lib/trust';
+import { LOW_TRUST, TRUST_CRITERIA_NOTE, TRUST_GUIDE, TRUST_MARKS, commentPrefill, compareTrust, trustBand, trustLabel, trustMarkLabel, trustText, trustZone } from '../lib/trust';
 import { titleCondition } from '../lib/titles';
 import { pickBuild } from '../prerender/html';
 
@@ -319,4 +319,96 @@ test('검색엔진용 첫 빌드(pickBuild): 신뢰도순, 평가 없는 빌드�
   expect(pickBuild([b(1, null, 99, 9), b(2, 52, 0, 1), b(3, 61, 0, 2)]).build.id).toBe(3);
   expect(pickBuild([b(1, null, 99, 1), b(2, null, 0, 5)]).build.id).toBe(2);
   expect(pickBuild([b(1, 70, 0, 1), b(2, 50, 0, 1)], 2)).toMatchObject({ build: { id: 2 }, index: 1 });
+});
+
+// ---------------- 6-199 다듬기: 구간 색 · 닫기 · 안내 문구 ----------------
+
+test('구간 색: 0~25 빨강 · 25~50 주황 · 50~75 노랑 · 75~100 초록 (경계는 아래 구간), 평가 없음은 색 없음', () => {
+  expect([0, 25, 26, 50, 51, 75, 76, 100].map(trustZone)).toEqual(['red', 'red', 'orange', 'orange', 'yellow', 'yellow', 'green', 'green']);
+  expect(trustZone(null)).toBeNull();
+});
+
+test('막대 색: 큰 점수는 그 구간 색 클래스, 채움은 구간 색 그라데이션(전체 폭 기준), 평가 없음은 회색(색 클래스·채움 없음), 탭 숫자엔 색 클래스 없음', async () => {
+  start(MATCHUP);
+  await opened();
+  expect(bar().classList.contains('zone-green')).toBe(true); // 80
+  expect(bar().querySelector('.trust-bar-fill').style.getPropertyValue('--trust-full')).toBe('125%'); // 채움 폭의 100/80 = 전체 폭
+  fireEvent.click(screen.getByRole('tab', { name: /^빌드 1/ })); // 60
+  expect(bar().classList.contains('zone-yellow')).toBe(true);
+  fireEvent.click(screen.getByRole('tab', { name: /^빌드 5/ }));
+  expect(bar().className).toBe('trust-bar is-empty');
+  expect(bar().querySelector('.trust-bar-fill')).toBeNull();
+  expect(document.querySelector('.build-tab-ups').className).not.toMatch(/zone-/);
+  // 눈금 아래 5단계 글씨는 그대로
+  expect(bar().querySelectorAll('.trust-mark')).toHaveLength(5);
+});
+
+test('CSS: 구간 색 4가지(브랜드 주황과 다른 주홍), 큰 점수 색, 안내 12px 회색, 닫기 44px', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync('src/index.css', 'utf8');
+  const tokens = readFileSync('src/styles/tokens.css', 'utf8'); // 색 값은 tokens.css 한 곳
+  for (const [k, v] of [['red', '#ef4444'], ['orange', '#f4631e'], ['yellow', '#f2e03c'], ['green', '#34c759']]) expect(tokens).toContain(`--zone-${k}: ${v};`);
+  expect(tokens).toMatch(/--brand: #fe9a00;/); // 구간 주황(#f4631e)은 브랜드 주황과 다른 톤
+  expect(css).toMatch(/linear-gradient\(to right, var\(--zone-red\) 0 25%, var\(--zone-orange\) 25% 50%, var\(--zone-yellow\) 50% 75%, var\(--zone-green\) 75% 100%\)/);
+  expect(css).toMatch(/\.trust-criteria-key \{ color: var\(--text\); font-weight: var\(--fw-black\); \}/); // 구간 색이 아닌 흰색 굵게
+  for (const z of ['red', 'orange', 'yellow', 'green']) expect(css).toContain(`.trust-bar.zone-${z} .trust-bar-score { color: var(--zone-${z}); }`);
+  expect(css).toMatch(/\.trust-guide \{[^}]*color: var\(--muted\); font-size: var\(--fs-xs\);/);
+  expect(css).toMatch(/\.trust-help-close \{[^}]*width: var\(--tap-min\); height: var\(--tap-min\);/);
+});
+
+test('낮은 평가 안내 상자: 오른쪽 위 [닫기]로 상자만 닫힘(평가 유지), 다시 50 이하로 저장하면 다시 나오고, 화면을 새로 열면 안 나온다', async () => {
+  asUser();
+  start(MATCHUP);
+  await opened();
+  await rate(20);
+  const help = await waitFor(() => { const el = document.querySelector('.trust-help'); expect(el).not.toBeNull(); return el; });
+  fireEvent.click(within(help).getByRole('button', { name: '닫기' }));
+  expect(document.querySelector('.trust-help')).toBeNull();
+  expect(document.querySelector('.trust-mine').textContent).toContain('내 평가 20');
+  expect(TABLES.build_ratings.find((r) => r.build_id === 102 && r.user_id === 'u-old').score).toBe(20);
+  fireEvent.click(screen.getByRole('button', { name: '고치기 (내 평가 20점)' }));
+  fireEvent.change(screen.getByRole('slider'), { target: { value: '30' } });
+  fireEvent.click(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByRole('button', { name: '닫기' })).toBeDefined(); // 다시 표시
+  cleanup();
+  start(MATCHUP);
+  await opened();
+  await waitFor(() => expect(document.querySelector('.trust-mine')?.textContent).toContain('내 평가 30'));
+  expect(document.querySelector('.trust-help')).toBeNull();
+});
+
+test('주황 「평가해 주세요」 안내 상자에는 닫기 버튼이 없다', async () => {
+  asUser();
+  start(MATCHUP);
+  await opened();
+  expect(within(document.querySelector('.trust-ask')).queryByRole('button', { name: '닫기' })).toBeNull();
+});
+
+test('막대 아래 안내 문구: 읽는 사람·비로그인·평가 없음에서도 보이고, [평가 기준 보기]로 4가지 기준 + 맨 아래 참고 문장이 펼쳐진다', async () => {
+  start(`${MATCHUP}?build=105`); // 비로그인 + 평가 없음
+  await opened();
+  const guide = bar().querySelector('.trust-guide');
+  expect(guide.textContent).toContain(TRUST_GUIDE);
+  expect(TRUST_GUIDE).toBe('상황별 대처법(상대 선택지, 라인 상태, 변수)까지 상세하게 적을수록 높은 평가를 받을 가능성이 높습니다.');
+  expect(bar().querySelector('.trust-marks').compareDocumentPosition(guide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // 눈금 글씨 바로 아래
+  const btn = within(guide).getByRole('button', { name: '평가 기준 보기' });
+  expect(btn).toHaveAttribute('aria-expanded', 'false');
+  expect(bar().querySelector('.trust-criteria')).toBeNull();
+  fireEvent.click(btn);
+  expect(btn).toHaveAttribute('aria-expanded', 'true');
+  const box = bar().querySelector('.trust-criteria');
+  expect([...box.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+    '상세함 (룬·아이템·스킬 순서의 이유까지 설명했는가)',
+    '상황별 대처 (상대 선택지와 라인 상태에 따른 대응이 있는가)',
+    '패치 반영 (현재 패치 기준으로 맞는가)',
+    '정확성 (실제로 따라 했을 때 도움이 되는가)',
+  ]);
+  expect(box.lastElementChild.textContent).toBe(TRUST_CRITERIA_NOTE);
+  const key = box.lastElementChild.querySelectorAll('strong');
+  expect(key).toHaveLength(1); // 「평균」 두 글자만 강조
+  expect(key[0].textContent).toBe('평균');
+  expect(key[0].className).toBe('trust-criteria-key');
+  expect(TRUST_CRITERIA_NOTE).toBe('참고 기준이며, 점수는 사용자 평가의 평균입니다.');
+  fireEvent.click(btn);
+  expect(bar().querySelector('.trust-criteria')).toBeNull();
 });
