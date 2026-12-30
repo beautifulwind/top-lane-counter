@@ -9,7 +9,7 @@ import { fakeFetch } from './fakeDdragon';
 import { TABLES, fakeBuild, fakeLogin, fakeRate, fakeState, fakeTrustMissing } from './fakeSupabase';
 import { TRUST_NOT_READY, isMissingTrust } from '../api/ratings';
 import { RATE_TEXT } from '../components/TrustRate';
-import { LOW_TRUST, TRUST_CRITERIA_NOTE, TRUST_GUIDE, TRUST_MARKS, commentPrefill, compareTrust, trustBand, trustLabel, trustMarkLabel, trustText, trustZone } from '../lib/trust';
+import { LOW_TRUST, TRUST_CRITERIA_NOTE, TRUST_GUIDE, TRUST_MARKS, commentPrefill, compareTrust, trustBand, trustColor, trustLabel, trustMarkLabel, trustText, TRUST_STOPS } from '../lib/trust';
 import { titleCondition } from '../lib/titles';
 import { pickBuild } from '../prerender/html';
 
@@ -323,35 +323,50 @@ test('검색엔진용 첫 빌드(pickBuild): 신뢰도순, 평가 없는 빌드�
 
 // ---------------- 6-199 다듬기: 구간 색 · 닫기 · 안내 문구 ----------------
 
-test('구간 색: 0~25 빨강 · 25~50 주황 · 50~75 노랑 · 75~100 초록 (경계는 아래 구간), 평가 없음은 색 없음', () => {
-  expect([0, 25, 26, 50, 51, 75, 76, 100].map(trustZone)).toEqual(['red', 'red', 'orange', 'orange', 'yellow', 'yellow', 'green', 'green']);
-  expect(trustZone(null)).toBeNull();
+test('그라데이션 색: 경계값 0·25·50·75·100은 정지점 색, 사이는 직선 보간, 평가 없음은 null', () => {
+  expect([0, 25, 50, 75, 100].map(trustColor)).toEqual(['#ef4444', '#f4631e', '#f2e03c', '#34c759', '#14b8a6']);
+  expect(trustColor(62)).toBe('#97d44a'); // 50(#f2e03c)~75(#34c759) 사이 12/25
+  expect(trustColor(12)).toBe('#f15332'); // 0~25 사이 12/25
+  expect(trustColor(90)).toBe('#21be87'); // 75~100 사이 15/25
+  expect(trustColor(null)).toBeNull();
+  expect(trustColor('')).toBeNull();
+  expect(trustColor(150)).toBe('#14b8a6');
+  expect(TRUST_STOPS.map((x) => x.at)).toEqual([0, 25, 50, 75, 100]);
 });
 
-test('막대 색: 큰 점수는 그 구간 색 클래스, 채움은 구간 색 그라데이션(전체 폭 기준), 평가 없음은 회색(색 클래스·채움 없음), 탭 숫자엔 색 클래스 없음', async () => {
+test('막대: 큰 점수는 그 점수 위치의 색, 채움은 점수 폭(전체 폭 기준 그라데이션), 읽는 이름에 점수·5단계 이름, 평가 없음은 회색 점선(채움·색 없음), 탭 숫자엔 색 없음', async () => {
   start(MATCHUP);
   await opened();
-  expect(bar().classList.contains('zone-green')).toBe(true); // 80
+  expect(bar().className).toBe('trust-bar');
+  expect(bar().querySelector('.trust-bar-score').style.color).toBe(`rgb(${hexRgb(trustColor(80))})`); // 80
   expect(bar().querySelector('.trust-bar-fill').style.getPropertyValue('--trust-full')).toBe('125%'); // 채움 폭의 100/80 = 전체 폭
+  expect(bar().querySelector('.trust-bar-track').getAttribute('aria-label')).toBe('100점 중 80점, 정말 유용함');
   fireEvent.click(screen.getByRole('tab', { name: /^빌드 1/ })); // 60
-  expect(bar().classList.contains('zone-yellow')).toBe(true);
+  expect(bar().querySelector('.trust-bar-track').getAttribute('aria-label')).toBe('100점 중 60점, 무난함');
+  expect(bar().querySelector('.trust-bar-score').style.color).toBe(`rgb(${hexRgb(trustColor(60))})`);
   fireEvent.click(screen.getByRole('tab', { name: /^빌드 5/ }));
   expect(bar().className).toBe('trust-bar is-empty');
   expect(bar().querySelector('.trust-bar-fill')).toBeNull();
-  expect(document.querySelector('.build-tab-ups').className).not.toMatch(/zone-/);
+  expect(bar().querySelector('.trust-bar-score').getAttribute('style')).toBeNull();
+  expect(document.querySelector('.build-tab-ups').getAttribute('style')).toBeNull();
   // 눈금 아래 5단계 글씨는 그대로
   expect(bar().querySelectorAll('.trust-mark')).toHaveLength(5);
 });
 
-test('CSS: 구간 색 4가지(브랜드 주황과 다른 주홍), 큰 점수 색, 안내 12px 회색, 닫기 44px', async () => {
+function hexRgb(h) { return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', '); }
+
+test('CSS: 그라데이션 정지점 5색(브랜드 주황과 다른 주홍) tokens.css, 연속 그라데이션·어두운 칠, 안내 12px 회색, 닫기 44px', async () => {
   const { readFileSync } = await import('node:fs');
   const css = readFileSync('src/index.css', 'utf8');
   const tokens = readFileSync('src/styles/tokens.css', 'utf8'); // 색 값은 tokens.css 한 곳
-  for (const [k, v] of [['red', '#ef4444'], ['orange', '#f4631e'], ['yellow', '#f2e03c'], ['green', '#34c759']]) expect(tokens).toContain(`--zone-${k}: ${v};`);
-  expect(tokens).toMatch(/--brand: #fe9a00;/); // 구간 주황(#f4631e)은 브랜드 주황과 다른 톤
-  expect(css).toMatch(/linear-gradient\(to right, var\(--zone-red\) 0 25%, var\(--zone-orange\) 25% 50%, var\(--zone-yellow\) 50% 75%, var\(--zone-green\) 75% 100%\)/);
-  expect(css).toMatch(/\.trust-criteria-key \{ color: var\(--text\); font-weight: var\(--fw-black\); \}/); // 구간 색이 아닌 흰색 굵게
-  for (const z of ['red', 'orange', 'yellow', 'green']) expect(css).toContain(`.trust-bar.zone-${z} .trust-bar-score { color: var(--zone-${z}); }`);
+  TRUST_STOPS.forEach((x, i) => expect(tokens).toContain(`--trust-c${i}: ${x.hex};`)); // JS 정지점 = 토큰
+  expect(tokens).toMatch(/--trust-rest: rgba\(10, 10, 10, 0\.82\);/);
+  expect(tokens).not.toMatch(/--zone-/);
+  expect(tokens).toMatch(/--brand: #fe9a00;/); // 주홍(#f4631e)은 브랜드 주황과 다른 톤
+  expect(css).toMatch(/linear-gradient\(to right, var\(--trust-c0\) 0%, var\(--trust-c1\) 25%, var\(--trust-c2\) 50%, var\(--trust-c3\) 75%, var\(--trust-c4\) 100%\)/);
+  expect(css).not.toMatch(/zone-(red|orange|yellow|green)/);
+  expect(css).toMatch(/\.trust-bar:not\(\.is-empty\) \.trust-bar-track \{ background: linear-gradient\(var\(--trust-rest\), var\(--trust-rest\)\), var\(--trust-grad\); \}/);
+  expect(css).toMatch(/\.trust-criteria-key \{ color: var\(--text\); font-weight: var\(--fw-black\); \}/);
   expect(css).toMatch(/\.trust-guide \{[^}]*color: var\(--muted\); font-size: var\(--fs-xs\);/);
   expect(css).toMatch(/\.trust-help-close \{[^}]*width: var\(--tap-min\); height: var\(--tap-min\);/);
 });
