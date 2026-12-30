@@ -18,7 +18,7 @@ export const RATE_PAGE = 20;
 /**
  * 운영자 일괄 평가 /admin/rate (090, SPEC 6-198 3장 11번). 운영자 전용(RequireOperator), 검색엔진 제외는 _headers의 /admin/*.
  * 공개 빌드 중 내가 아직 평가하지 않은 것(내 빌드 제외)을 오래된 순으로 20개씩. 챔피언(내 챔피언 쪽) 필터.
- * 줄마다 「내 챔피언 vs 상대 · 빌드 이름 · 선마 · 패치」, 한 줄 결론, [빌드 보기 ↗], 슬라이더 + 숫자 칸 + [저장].
+ * 줄마다 「내 챔피언 vs 상대 · 빌드 이름 · 패치」, 한 줄 결론, [빌드 보기 ↗], 슬라이더 + 숫자 칸 + [저장].
  * 저장은 상대법 화면과 같은 rate_build(운영자도 한 표, 가중치 없음). 저장하면 목록에서 빠지고 다음 줄로 초점이 간다.
  * 090 전 DB(평가 표·함수 없음)면 목록은 보이고 위에 「준비 중」 안내, 저장하면 같은 안내가 나온다.
  */
@@ -124,7 +124,7 @@ function RateRow({ b, name, onSaved, rowRef }) {
     <li className="rate-row" aria-label={`${title} · ${label}`}>
       <div className="rate-head">
         <strong ref={rowRef} tabIndex={-1}>{title}</strong>
-        <span className="muted">{` · ${label}`}{b.max_skill ? ` · 선마 ${b.max_skill}` : ''}{b.patch ? ` · 패치 ${patchMinor(b.patch)}` : ''}</span>
+        <span className="muted">{` · ${label}`}{b.patch ? ` · 패치 ${patchMinor(b.patch)}` : ''}</span>
       </div>
       {b.summary && <p className="rate-summary">{b.summary}</p>}
       <a href={path} target="_blank" rel="noopener" className="op-link">빌드 보기 ↗<span className="sr-only"> (새 창)</span></a>

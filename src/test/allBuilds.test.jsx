@@ -90,14 +90,11 @@ test('비로그인도 본다: 공개 빌드만(숨긴 상대법·승인 대기 �
   expect(matchupOf(first)).toBe('가렌 vs 다리우스'); // 내 챔피언 vs 상대
   expect(within(first).queryByText('장인 빌드')).toBeNull(); // design-1 E: 작성자 「장인」 태그가 보이는 줄은 「장인 빌드」 배지 없이
   expect(first.querySelector('.inf-build-name').textContent).toMatch(/^빌드 \d+$/); // 이름 없는 장인 빌드 = 「빌드 N」
-  expect(first.querySelector('.skill-key').textContent).toBe('W');
-  expect(first.querySelector('.trust-score .sr-only').textContent).toBe('신뢰도 90');
-  expect(first.querySelector('.vote-count')).toBeNull(); // 추천 수는 없다
+  expect(first.querySelector('.skill-key, .skill-group, .trust-score, .vote-count, .author-rating, .diff-star, .all-build-meta')).toBeNull(); // 6-201: 선마·신뢰도 숫자·난이도·추천 수·메타 줄 없음
+  expect(first.textContent).not.toMatch(/선마|신뢰도|★|난이도/);
   expect(within(third).queryByText('장인 빌드')).toBeNull();
   expect(third.textContent).toContain('착취');
-  expect(third.querySelector('.skill-key').textContent).toBe('E');
-  expect(third.querySelector('.trust-score .sr-only').textContent).toBe('신뢰도 90');
-  expect(rows()[5].querySelector('.trust-score').textContent).toBe('신뢰도-신뢰도 평가 없음'); // 평가 없음 = 「-」
+  expect(rows().every((li) => !/선마|신뢰도|★|난이도/.test(li.textContent) && !li.querySelector('small'))).toBe(true); // 메타 줄 자체가 없다
   expect(document.querySelector('.all-builds').textContent).not.toMatch(/평가 \d+명/); // 평가 인원수는 어디에도 없다
   // 강조선 = 장인 빌드 뱃지와 같은 판정 (뱃지가 있는 줄만 주황)
   expect(rows().map((li) => li.classList.contains('is-influencer'))).toEqual([true, true, false, false, false, false]);

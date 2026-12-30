@@ -220,7 +220,7 @@ test('[이 빌드로 다시 쓰기](마이페이지 내 빌드) → 새 빌드 �
   const row = await screen.findByRole('listitem', { name: '내 빌드: 퀸으로 다리우스 이기는 법' });
   expect(within(row).getByText('숨김')).toBeDefined();
   expect(within(row).getByText(/숨긴 사유: 아이템이 바뀌었습니다/)).toBeDefined();
-  expect(within(row).getByText('신뢰도 65')).toBeDefined(); // 090: 추천 수 대신 신뢰도 (평가 인원수는 없다)
+  expect(row.textContent).not.toMatch(/신뢰도|★|난이도/); // 6-201: 내 빌드 목록 줄에서 점수·난이도 뺌
   expect(within(row).queryByText(/추천/)).toBeNull();
   fireEvent.click(within(row).getByRole('link', { name: '이 빌드로 다시 쓰기' }));
   fireEvent.click(await screen.findByRole('button', { name: '지금 빌드 내용 가져오기' }));

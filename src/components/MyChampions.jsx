@@ -8,7 +8,6 @@ import {
 import { isBlocked, useAuth } from '../lib/auth';
 import { rankChampions, tokenize } from '../lib/championSearch';
 import { useAsync } from '../lib/useAsync';
-import { useBuildDifficulties } from '../lib/useBuildDifficulties';
 import Pagination, { clampPage, usePaging } from './Pagination';
 import BuildRow from './BuildRow';
 import SearchField from './SearchField';
@@ -182,7 +181,6 @@ function ChampionBuilds({ champion, championName, count, champs }) {
   const { data, error, loading, retry } = useAsync(() => getMyChampionBuilds({ champion, page }), [champion, page]);
   useEffect(() => { if (data) setKnown(data.total); }, [data]);
   const visible = (data?.items ?? []).filter((b) => !isBlocked(auth, b.author_id)); // 방금 차단한 사람도 바로 숨김 (서버는 다음에 받을 때 뺀다)
-  const ratings = useBuildDifficulties(visible.map((b) => b.id));
 
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={retry} />;
@@ -205,7 +203,7 @@ function ChampionBuilds({ champion, championName, count, champs }) {
         </p>
       ) : (
         <ul className="build-cards all-builds my-champ-builds" ref={pg.listRef} aria-label={champion ? `${championName} 빌드` : '내 챔피언 빌드'}>
-          {visible.map((b) => <BuildRow key={b.id} b={{ ...b, difficulty: ratings[b.id] ?? null }} champs={champs} />)}
+          {visible.map((b) => <BuildRow key={b.id} b={b} champs={champs} />)}
         </ul>
       )}
       <Pagination {...pg} />

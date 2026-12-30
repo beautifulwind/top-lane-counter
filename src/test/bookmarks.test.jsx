@@ -156,8 +156,8 @@ test('저장한 빌드: 최근 저장순, /builds와 같은 줄(상대법·장�
   const first = rows()[0];
   expect(first.querySelector('.inf-build-matchup').textContent).toBe('퀸 vs 다리우스');
   expect(within(first).getByText('장인 빌드')).toHaveClass('inf-build-tag');
-  expect(first.querySelector('.skill-key').textContent).toBe('E');
-  expect(first.querySelector('.trust-score .sr-only').textContent).toBe('신뢰도 75'); // 090: 추천 수 대신 신뢰도
+  expect(first.querySelector('.skill-key, .trust-score, .author-rating, .diff-star, .all-build-meta')).toBeNull(); // 6-201: 선마·신뢰도 숫자·난이도 없음 (줄 자체가 없다)
+  expect(first.textContent).not.toMatch(/선마|신뢰도|★/);
   expect(first.querySelector('.vote-count')).toBeNull();
   expect(screen.getByText(/저장한 빌드 3개 \(최대 500개\)/)).toBeDefined();
   fireEvent.click(first.querySelector('a'));

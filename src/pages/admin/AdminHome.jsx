@@ -33,7 +33,6 @@ import InquiryAdmin from '../../components/InquiryAdmin';
 import ItemPrices from '../../components/ItemPrices';
 import MediaUsage from '../../components/MediaUsage';
 import { matchupTitle } from '../../lib/josa';
-import TrustScore from '../../components/TrustScore';
 import SectionHead from '../../components/SectionHead';
 import { InfluencerLink } from '../../components/InfluencerAdmin';
 import LinkDomainAdmin from '../../components/LinkDomainAdmin';
@@ -663,7 +662,6 @@ function HiddenBuildRow({ build: b, game, name, onDone, moderator = false }) {
       <div className="proposal-meta">
         <BuildAuthor build={b} />
         {b.hidden_at && <span>숨긴 날 {fmtDateTime(b.hidden_at)}</span>}
-        <TrustScore value={b.trust} />
       </div>
       <p className="reject-reason">사유: {b.hide_reason}</p>
       {counterHidden && <p className="hint">상대법이 숨겨져 있어서, 다시 공개해도 상대법을 공개하기 전까지는 안 보입니다.</p>}

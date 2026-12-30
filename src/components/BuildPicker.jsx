@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import BuildTitle from './BuildTitle';
-import { DifficultyBadge } from './Difficulty';
 import TrustScore from './TrustScore';
 import { isInfluencerBuild } from '../lib/wikiBuild';
 
@@ -72,7 +71,7 @@ export default function BuildPicker({ builds, selectedId, onPick, onClose }) {
                   onClick={() => onPick(b.id)}
                 >
                   <span className="build-pick-check" aria-hidden="true">{on ? '✓' : ''}</span>
-                  <span className="build-pick-name"><BuildTitle build={b} index={i} /><DifficultyBadge value={b.difficulty} /></span>
+                  <span className="build-pick-name"><BuildTitle build={b} index={i} /></span>
                   <TrustScore value={b.trust} compact className="build-tab-ups" />
                   {on && <span className="sr-only"> (지금 보는 빌드)</span>}
                 </button>

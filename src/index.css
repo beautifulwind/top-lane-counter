@@ -1835,8 +1835,6 @@ ul.build-cards.home-pop-list > li.build-card.is-influencer { box-shadow: none; }
 .diff-value { min-width: 4.5em; font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
 .difficulty-stars .btn { min-height: 44px; }
 .build-pick .author-rating, .bs-text .author-rating { margin-left: var(--gap-sm); }
-.all-build-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--gap-xs) var(--gap-md); }
-.all-build-meta .skill-key { padding: 0 5px; font-size: var(--fs-xs); }
 
 /* 빌드 저장 버튼 (066, SPEC 6-82) — 추천·비추천 버튼 오른쪽 (점수는 줄 끝). 저장됨이면 주황 채움 */
 .vote.bookmark { min-width: 0; padding: 0 var(--gap-md); }
