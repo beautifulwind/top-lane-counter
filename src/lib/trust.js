@@ -86,14 +86,32 @@ export function trustBand(v) {
 export const commentPrefill = (build, index = 0) =>
   (build?.name ? `${build.name} 빌드 의견: ` : `빌드 ${build?.seq ?? index + 1} 의견: `);
 
-/** 막대·큰 점수 색 구간 (SPEC 6-199): 0~25 빨강 / 25~50 주황 / 50~75 노랑 / 75~100 초록. 경계 점수(25·50·75)는 아래 구간. 평가 없음 null */
-export function trustZone(v) {
+/**
+ * 막대 그라데이션 정지점 (연속, 0~100 전체): 빨강 → 주홍 → 노랑 → 초록 → 청록.
+ * 값은 tokens.css의 --trust-c0~c4와 같아야 한다(시험이 확인). 막대 색은 CSS가, 큰 점수 색은 trustColor가 같은 정지점으로 그린다.
+ */
+export const TRUST_STOPS = [
+  { at: 0, hex: '#ef4444' },
+  { at: 25, hex: '#f4631e' },
+  { at: 50, hex: '#f2e03c' },
+  { at: 75, hex: '#34c759' },
+  { at: 100, hex: '#14b8a6' },
+];
+
+const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const rgbToHex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+
+/** 점수 위치의 그라데이션 색 (정지점 사이 직선 보간, sRGB). 평가 없음 null */
+export function trustColor(v) {
   const n = cleanTrust(v);
   if (n === null) return null;
-  if (n <= 25) return 'red';
-  if (n <= 50) return 'orange';
-  if (n <= 75) return 'yellow';
-  return 'green';
+  const k = Math.min(TRUST_STOPS.length - 2, Math.floor(n / 25));
+  const a = TRUST_STOPS[k];
+  const b = TRUST_STOPS[k + 1];
+  const t = (n - a.at) / (b.at - a.at);
+  const ca = hexToRgb(a.hex);
+  const cb = hexToRgb(b.hex);
+  return rgbToHex(ca.map((x, i) => x + (cb[i] - x) * t));
 }
 
 /** 막대 아래 안내 (읽는 사람·작성자 모두, 평가 없음에서도) */

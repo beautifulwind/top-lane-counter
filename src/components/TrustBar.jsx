@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { TRUST_CRITERIA, TRUST_CRITERIA_KEY, TRUST_CRITERIA_NOTE, TRUST_GUIDE, TRUST_MARKS, cleanTrust, trustText, trustZone } from '../lib/trust';
+import { TRUST_CRITERIA, TRUST_CRITERIA_KEY, TRUST_CRITERIA_NOTE, TRUST_GUIDE, TRUST_MARKS, cleanTrust, trustColor, trustMarkLabel, trustText } from '../lib/trust';
 
 /**
  * 빌드 상세 신뢰도 막대 (090, SPEC 6-198 4-1): 목차 오른쪽 칸(600px 미만은 목차 아래).
@@ -9,17 +9,16 @@ import { TRUST_CRITERIA, TRUST_CRITERIA_KEY, TRUST_CRITERIA_NOTE, TRUST_GUIDE, T
 export default function TrustBar({ score }) {
   const n = cleanTrust(score);
   const none = n === null;
-  const zone = trustZone(n);
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const noteParts = TRUST_CRITERIA_NOTE.split(TRUST_CRITERIA_KEY); // 「평균」만 강조
   return (
-    <section className={none ? 'trust-bar is-empty' : `trust-bar zone-${zone}`} aria-labelledby="trust-bar-title">
+    <section className={none ? 'trust-bar is-empty' : 'trust-bar'} aria-labelledby="trust-bar-title">
       <div className="trust-bar-head">
         <h4 id="trust-bar-title" className="trust-bar-title">신뢰도</h4>
-        <strong className="trust-bar-score" aria-label={none ? '신뢰도 평가 없음' : `신뢰도 ${n}점 (100점 만점)`}>{trustText(n)}</strong>
+        <strong className="trust-bar-score" aria-label={none ? '신뢰도 평가 없음' : `신뢰도 ${n}점 (100점 만점)`} style={none ? undefined : { color: trustColor(n) }}>{trustText(n)}</strong>
       </div>
-      <div className="trust-bar-track" role="img" aria-label={none ? '아직 평가 없음' : `100점 중 ${n}점`}>
+      <div className="trust-bar-track" role="img" aria-label={none ? '아직 평가 없음' : `100점 중 ${n}점, ${trustMarkLabel(n)}`}>
         {none ? <span className="trust-bar-none">아직 평가 없음</span> : <span className="trust-bar-fill" style={{ width: `${n}%`, '--trust-full': n > 0 ? `${10000 / n}%` : '100%' }} />}
         {TRUST_MARKS.map((m) => <span key={m.at} className="trust-tick" style={{ left: `${m.at}%` }} aria-hidden="true" />)}
       </div>

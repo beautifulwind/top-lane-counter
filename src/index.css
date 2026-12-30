@@ -2053,22 +2053,20 @@ a.member-link:hover .user-nick, a.member-link:focus-visible .user-nick { text-de
 .trust-bar-score { color: var(--brand-dark); font-size: var(--fs-2xl); font-weight: var(--fw-black); line-height: var(--lh-none); font-variant-numeric: tabular-nums; }
 .trust-bar.is-empty .trust-bar-score { color: var(--muted); }
 .trust-bar-track { position: relative; height: 14px; margin: var(--gap-md) 0 0; border-radius: var(--radius-pill); background: var(--field); }
-/* 6-199 구간 색: 0~25 빨강 · 25~50 주황(브랜드 주황과 다른 주홍) · 50~75 노랑 · 75~100 초록. 채운 만큼 구간 색이 이어서 보인다(하드 스톱 그라데이션을 전체 폭 기준으로 깔고 점수 폭만큼 보임) */
+/* 연속 그라데이션: 전체 폭(0~100) 기준으로 깔고, 채움은 점수 폭만큼만 보이게 하며 나머지는 어두운 칠(--trust-rest)로 덮는다 */
+.trust-bar-track { --trust-grad: linear-gradient(to right, var(--trust-c0) 0%, var(--trust-c1) 25%, var(--trust-c2) 50%, var(--trust-c3) 75%, var(--trust-c4) 100%); }
+.trust-bar:not(.is-empty) .trust-bar-track { background: linear-gradient(var(--trust-rest), var(--trust-rest)), var(--trust-grad); }
 .trust-bar-fill {
   position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-pill); background-repeat: no-repeat; background-size: var(--trust-full, 100%) 100%;
-  background-image: linear-gradient(to right, var(--zone-red) 0 25%, var(--zone-orange) 25% 50%, var(--zone-yellow) 50% 75%, var(--zone-green) 75% 100%);
+  background-image: var(--trust-grad);
 }
-.trust-bar.zone-red .trust-bar-score { color: var(--zone-red); }
-.trust-bar.zone-orange .trust-bar-score { color: var(--zone-orange); }
-.trust-bar.zone-yellow .trust-bar-score { color: var(--zone-yellow); }
-.trust-bar.zone-green .trust-bar-score { color: var(--zone-green); }
 .trust-guide { margin: var(--gap-xs) 0 0; color: var(--muted); font-size: var(--fs-xs); line-height: var(--lh-tight); word-break: keep-all; }
 .trust-criteria-btn { display: inline; min-height: 0; padding: 0; font-size: inherit; text-decoration: underline; }
 .trust-criteria { margin-top: var(--gap-xs); color: var(--muted); font-size: var(--fs-xs); line-height: var(--lh-tight); word-break: keep-all; }
 .trust-criteria ul { margin: 0; padding-left: var(--gap-lg); }
 .trust-criteria li + li { margin-top: var(--gap-2xs); }
 .trust-criteria-note { margin: var(--gap-xs) 0 0; }
-.trust-criteria-key { color: var(--text); font-weight: var(--fw-black); } /* 「평균」만 흰색 굵게 — 구간 색(빨강·주홍·노랑·초록)과 겹치지 않는다 */
+.trust-criteria-key { color: var(--text); font-weight: var(--fw-black); } /* 「평균」만 흰색 굵게 */
 .trust-help { position: relative; }
 .trust-help-close { position: absolute; top: 0; right: 0; width: var(--tap-min); height: var(--tap-min); display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .trust-help-close:hover { color: var(--text); }
@@ -2076,7 +2074,7 @@ a.member-link:hover .user-nick, a.member-link:focus-visible .user-nick { text-de
 .trust-bar.is-empty .trust-bar-track { height: 28px; border: 1px dashed var(--line-hover); background: transparent; display: flex; align-items: center; justify-content: center; }
 .trust-bar-none { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
 /* 0·25·50·75·100 눈금선 (막대 위아래로 조금 나온다) */
-.trust-tick { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--line-hover); transform: translateX(-0.5px); }
+.trust-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--trust-tick); box-shadow: 0 0 0 1px var(--trust-tick-edge); transform: translateX(-0.5px); }
 .trust-tick:first-of-type { transform: none; }
 .trust-tick:last-of-type { transform: translateX(-1px); }
 .trust-marks { position: relative; list-style: none; margin: var(--gap-xs) 0 0; padding: 0; height: 32px; color: var(--muted); font-size: var(--fs-xs); line-height: var(--lh-tight); }
