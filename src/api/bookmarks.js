@@ -2,6 +2,7 @@
 // 066을 실행하기 전 DB(표·함수가 없음)에서도 화면이 죽지 않게: 저장 여부는 "저장 안 함"으로, 저장·목록만 "준비 중" 안내.
 import { db } from './supabase';
 import { invalidateScreenCache } from '../lib/screenCache';
+import { cleanTrust } from '../lib/trust';
 
 export const BOOKMARK_LIMIT = 500;
 export const BOOKMARKS_NOT_READY = '빌드 저장 기능을 준비하고 있습니다. 잠시 뒤 다시 시도해 주세요.';
@@ -37,7 +38,7 @@ export const saveBuild = (buildId) => call('save_build', { p_build: buildId }, '
 export const unsaveBuild = (buildId) => call('unsave_build', { p_build: buildId }, '저장을 해제하지 못했습니다.');
 
 /**
- * 내가 저장한 빌드 (최근 저장순, 공개된 것만). { total, hidden, limit, items: [{ id, name, seq, max_skill, up, created_at, author_id, author, target, mine, saved_at }] }
+ * 내가 저장한 빌드 (최근 저장순, 공개된 것만). { total, hidden, limit, items: [{ id, name, seq, max_skill, up, trust(090 전이면 null), created_at, author_id, author, target, mine, saved_at }] }
  * author = { influencer } — BuildTitle·장인 빌드 뱃지가 읽는 모양(전체 빌드 목록 /builds와 같은 줄)
  */
 export async function getMySavedBuilds() {
@@ -46,7 +47,7 @@ export async function getMySavedBuilds() {
     total: Number(data?.total ?? 0),
     hidden: Number(data?.hidden ?? 0),
     limit: Number(data?.limit ?? BOOKMARK_LIMIT),
-    items: (data?.items ?? []).map((b) => ({ ...b, up: Number(b.up ?? 0), author: { influencer: b.influencer ?? null } })),
+    items: (data?.items ?? []).map((b) => ({ ...b, up: Number(b.up ?? 0), trust: cleanTrust(b.trust), author: { influencer: b.influencer ?? null } })),
   };
 }
 

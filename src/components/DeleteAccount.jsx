@@ -55,7 +55,7 @@ export default function DeleteAccount({ auth }) {
           <ul className="hint delete-account-list">
             <li><strong>지워집니다:</strong> 계정·닉네임, 보낸 제안, 공개되지 않은 빌드, 알림, 경험치·칭호, 탑신병자 커뮤니티 댓글·추천·신고, 문서 댓글, 다른 사람 댓글이 없는 내 글</li>
             <li><strong>작성자만 지우고 남습니다:</strong> 문서에 반영된 내용과 수정 기록, 공개된 빌드, 다른 사람 댓글이 달린 내 글(내용은 지우고 보이지 않게), 다른 사람 답글이 달린 내 댓글(내용은 지우고 &ldquo;삭제된 댓글입니다&rdquo;로)</li>
-            <li><strong>수만 남습니다:</strong> 내가 누른 추천·비추천은 누른 사람 표시만 지워지고 추천 수는 그대로 남습니다.</li>
+            <li><strong>수만 남습니다:</strong> 내가 누른 추천·비추천은 누른 사람 표시만 지워지고 추천 수는 그대로 남습니다. 빌드에 매긴 신뢰도 평가도 매긴 사람 표시만 지워지고 점수는 평균에 그대로 남습니다.</li>
             {!guest && auth.profile?.influencer && (
               <li><strong>인증된 장인이라면:</strong> 링크, 팔로우, 장인 표시, 한정판 칭호가 사라지고, 닉네임은 30일 동안 다른 사람이 쓸 수 없습니다.</li>
             )}

@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import BuildTitle from './BuildTitle';
 import { DifficultyBadge } from './Difficulty';
-import { ThumbIcon } from './Icons';
+import TrustScore from './TrustScore';
 import { isInfluencerBuild } from '../lib/wikiBuild';
 
 /**
  * 빌드 [더보기] 창 (6-77): 상대법 빌드 탭이 화면 밖으로 넘칠 때 빌드 전부를 세로 목록으로 보여 주고 고르게 한다.
  * - 폰(좁은 화면)은 바닥에서 올라오는 창, PC는 가운데 작은 창 (index.css `.dialog-backdrop.sheet`). 목록만 스크롤된다.
- * - 줄마다 탭과 같은 BuildTitle(장인 빌드면 앞에 "장인 빌드") + 추천 수. 지금 고른 빌드는 ✓·강조·aria-current.
+ * - 줄마다 탭과 같은 BuildTitle(장인 빌드면 앞에 "장인 빌드") + 신뢰도 숫자(090, 평가 없으면 「-」). 지금 고른 빌드는 ✓·강조·aria-current.
  * - 열면 지금 고른 빌드에 초점(목록이 길면 그 줄까지 스크롤). ↑↓·Home·End로 옮기고 Enter·Space로 고른다.
  * - Esc·바깥 누르기·[닫기]로 닫힌다. Tab은 창 안에서만 돈다. 초점을 어디로 돌려줄지는 연 쪽(BuildTabs)이 정한다.
  */
@@ -73,9 +73,7 @@ export default function BuildPicker({ builds, selectedId, onPick, onClose }) {
                 >
                   <span className="build-pick-check" aria-hidden="true">{on ? '✓' : ''}</span>
                   <span className="build-pick-name"><BuildTitle build={b} index={i} /><DifficultyBadge value={b.difficulty} /></span>
-                  <span className="build-tab-ups">
-                    <ThumbIcon size={14} /><span className="sr-only">추천 </span>{b.up}
-                  </span>
+                  <TrustScore value={b.trust} compact className="build-tab-ups" />
                   {on && <span className="sr-only"> (지금 보는 빌드)</span>}
                 </button>
               </li>

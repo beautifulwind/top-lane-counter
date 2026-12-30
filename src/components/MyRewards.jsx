@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { setMainTitle } from '../api/rewards';
 import { useAuth } from '../lib/auth';
-import { TITLE_BOARD_ID, rememberTitle } from '../lib/titles';
+import { TITLE_BOARD_ID, rememberTitle, titleCondition } from '../lib/titles';
 import { levelProgress } from '../lib/levels';
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { SparklesIcon } from './Icons';
@@ -195,7 +195,8 @@ function TitleBoard({ activity, special, current }) {
         >
           <p className="medal-pop-name">{popSecret ? SECRET : shownItem.name}</p>
           {!popSecret && shownItem.description && <p className="medal-pop-desc">{shownItem.description}</p>}
-          <p className="medal-pop-cond">{popSecret ? '얻는 방법은 비밀입니다.' : shownItem.how_to}</p>
+          {/* 090(Q6): 「장군」은 DB 설명 대신 화면 문구(평균 신뢰도 70 이상, 평가 100명 이상) — 090 전 DB의 옛 설명(추천 합계)이 보이지 않게. 진행률·평가 수는 없다 */}
+          <p className="medal-pop-cond">{popSecret ? '얻는 방법은 비밀입니다.' : shownItem.key === 'general' ? titleCondition('general') : shownItem.how_to}</p>
           {shownItem.kind === 'limited' && (
             <p className="medal-pop-period">
               한정판 · {shownItem.period === 'ended' ? '종료' : shownItem.period === 'upcoming' ? '시작 전' : '진행 중'}

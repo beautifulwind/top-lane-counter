@@ -114,7 +114,7 @@ test('10개를 고른 뒤 또 고르면: 버튼은 그대로이고 누를 때 �
 test('칩: 최근 등록이 맨 앞, 누르면 그 챔피언의 빌드만(?champ=, aria-pressed) · 한 번 더 누르면 전체, ×로 해제하면 필터도 풀림', async () => {
   fakeLogin('u-me', { nickname: '나' });
   TABLES.builds.push(
-    fakeBuild(301, inf('장인가'), { up_count: 0, created_at: '2026-11-20T00:00:00Z', counter: GAREN_DARIUS, counter_id: 11, name: '가렌장인' }),
+    fakeBuild(301, inf('장인가'), { up_count: 0, trust_count: 9, trust_sum: 855, trust_score: 95, trust_rank: 79, created_at: '2026-11-20T00:00:00Z', counter: GAREN_DARIUS, counter_id: 11, name: '가렌장인' }),
     fakeBuild(302, user('일반가'), { up_count: 9, created_at: '2026-11-21T00:00:00Z', counter: GAREN_DARIUS, counter_id: 11 }),
     fakeBuild(303, user('숨긴상대법'), { up_count: 50, counter: GAREN_HIDDEN, counter_id: 13 }),
   );
@@ -123,8 +123,9 @@ test('칩: 최근 등록이 맨 앞, 누르면 그 챔피언의 빌드만(?champ
   const sec = await panel();
   await waitFor(() => expect(chips(sec)).toEqual(['가렌', '퀸']));
   await waitFor(() => expect(cards(sec)).toHaveLength(6)); // 퀸 4 + 가렌 2 (숨긴 상대법 밑 빌드 제외)
-  // /builds 추천순: 장인 빌드 먼저 → 추천 많은 순
+  // 090 신뢰도순 (장인 먼저 없음): 신뢰도 1등인 장인 빌드 → 퀸 빌드(80·70·60) → 추천 9지만 평가 없는 빌드는 뒤
   expect(matchupOf(cards(sec)[0])).toBe('가렌 vs 다리우스');
+  expect(cards(sec).map((li) => li.querySelector('a').getAttribute('href').split('build=')[1])).toEqual(['301', '102', '103', '101', '302', '105']);
   expect(cards(sec)[0].classList.contains('is-influencer')).toBe(true);
   const garen = within(sec).getByRole('button', { name: '가렌' });
   fireEvent.click(garen);

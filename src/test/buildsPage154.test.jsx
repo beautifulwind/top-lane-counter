@@ -42,13 +42,13 @@ const inf = (nickname) => ({ nickname, level: 5, main_title: null, influencer: '
 const user = (nickname) => ({ nickname, level: 1, main_title: null, influencer: null });
 const day = (d, h = 0) => `2026-11-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:00:00Z`;
 
-/** 섞인 빌드 n개: 장인·일반·탈퇴, 추천·시각이 겹치는 것, 숨긴 상대법 밑·대기 빌드 (규칙이 갈리는 경우를 고루) */
+/** 섞인 빌드 n개: 장인·일반·탈퇴, 신뢰도(090)·시각이 겹치는 것·평가 없는 것, 숨긴 상대법 밑·대기 빌드 (규칙이 갈리는 경우를 고루) */
 function mixed(n) {
   TABLES.builds = Array.from({ length: n }, (_, i) => {
     const who = i % 7 === 0 ? inf(`장인${i}`) : i % 11 === 0 ? null : user(`유저${i}`);
     const counter = i % 3 === 0 ? TEEMO_VAYNE : GAREN_DARIUS;
     return fakeBuild(400 + i, who, {
-      up_count: (i * 7) % 5, created_at: day(1 + (i % 9), i % 2), counter, counter_id: counter.id, name: i % 4 ? `빌드${i}` : null, seq: i + 1,
+      up_count: (i * 7) % 5, ...(i % 6 === 5 ? {} : { trust_count: 1, trust_score: 50 + ((i * 7) % 5), trust_rank: 50 + ((i * 7) % 5) }), created_at: day(1 + (i % 9), i % 2), counter, counter_id: counter.id, name: i % 4 ? `빌드${i}` : null, seq: i + 1,
     });
   });
   TABLES.builds.push(fakeBuild(399, inf('숨김밑'), { up_count: 99, counter: HIDDEN, counter_id: 13 }));
@@ -87,7 +87,7 @@ test('서버 방식: 한 쪽에 한 번 묻고(20개), 공개 빌드 전부를 �
   expect(fullReads()).toBe(0);
 });
 
-test('순서: 서버 방식으로 모든 쪽을 넘긴 순서 = 예전 방식(전부 받아 compareAllBuilds / compareRecentBuilds) — 추천순·최신순', async () => {
+test('순서: 서버 방식으로 모든 쪽을 넘긴 순서 = 예전 방식(전부 받아 compareAllBuilds / compareRecentBuilds) — 신뢰도순·최신순', async () => {
   mixed(53);
   const old = await getAllPublicBuilds();
   const expectRec = [...old].sort(compareAllBuilds).map((b) => b.id);

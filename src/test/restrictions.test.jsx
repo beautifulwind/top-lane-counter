@@ -87,7 +87,7 @@ test('제한 중 [글쓰기]: 화면이 안 바뀌고 같은 이유 안내 상�
   expect(where()).toBe('/inquiries?category=appeal');
 });
 
-test('제한 중 빌드 추천·저장·[+ 새 빌드]·[빌드 수정]: 서버를 부르지 않고 안내 — 이미 저장한 빌드의 저장 해제는 그대로', async () => {
+test('제한 중 빌드 평가(090)·저장·[+ 새 빌드]·[빌드 수정]: 서버를 부르지 않고 안내 — 이미 저장한 빌드의 저장 해제는 그대로', async () => {
   asMember();
   restrict();
   TABLES.build_bookmarks.push({ user_id: 'u-me', build_id: 102, created_at: '2026-11-20T00:00:00Z' });
@@ -95,9 +95,10 @@ test('제한 중 빌드 추천·저장·[+ 새 빌드]·[빌드 수정]: 서버�
   await band();
   await screen.findByText(/퀸으로 다리우스 이기는 법/);
   const card = screen.getByRole('article', { name: '빌드: 탑고수' });
-  fireEvent.click(within(card).getByRole('button', { name: /^추천/ }));
+  fireEvent.click(screen.getByRole('button', { name: '평가하기' }));
   expect(screen.getByRole('alert')).toHaveTextContent('사유: 욕설 반복');
-  expect(rpcCalls('vote_build')).toEqual([]);
+  expect(screen.queryByRole('slider')).toBeNull(); // 평가 칸이 열리지 않는다
+  expect(rpcCalls('rate_build')).toEqual([]);
   for (const name of [/\+ 새 빌드/, '빌드 수정']) {
     const links = screen.queryAllByRole('link', { name });
     links.forEach((l) => { fireEvent.click(l); expect(where()).toBe(MATCHUP); });

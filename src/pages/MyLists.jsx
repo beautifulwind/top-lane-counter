@@ -11,7 +11,7 @@ import { BookmarkIcon } from '../components/Icons';
 import MyChampions from '../components/MyChampions';
 import { FollowingList, GUEST_FOLLOWING_TEXT } from './Following';
 
-export const NO_SAVED_TEXT = '아직 저장한 빌드가 없습니다. 빌드 카드의 추천 버튼 옆 [저장]을 누르면 여기에 모입니다.';
+export const NO_SAVED_TEXT = '아직 저장한 빌드가 없습니다. 빌드 화면의 [저장]을 누르면 여기에 모입니다.';
 
 /**
  * 내 목록 (/lists, SPEC 6-82). ☰ 메뉴 [내 목록 보기]로 온다. 위쪽 탭 세 개 (?tab=following · ?tab=champions로 주소에 남는다):

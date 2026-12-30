@@ -166,8 +166,8 @@ function Spy() { authNow = useAuth(); return null; }
 test('차단·해제하면 목록을 다시 요청해 요약이 바뀐다', async () => {
   seed(1);
   TABLES.builds = [
-    fakeBuild(501, PERSON, { counter_id: 1000, author_id: 'u-102', up_count: 9, summary: '고수 요약' }),
-    fakeBuild(502, PERSON, { counter_id: 1000, author_id: 'u-103', up_count: 1, summary: '다음 요약' }),
+    fakeBuild(501, PERSON, { counter_id: 1000, author_id: 'u-102', up_count: 9, trust_count: 2, trust_score: 90, trust_rank: 61.4, summary: '고수 요약' }),
+    fakeBuild(502, PERSON, { counter_id: 1000, author_id: 'u-103', up_count: 1, trust_count: 1, trust_score: 60, trust_rank: 51.7, summary: '다음 요약' }),
   ];
   fakeLogin('u-old');
   render(

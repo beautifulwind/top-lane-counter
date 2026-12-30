@@ -33,7 +33,7 @@ const makeInfluencer = () => {
 const manyBuilds = (n) => {
   for (let i = 0; i < n; i += 1) {
     TABLES.builds.push(fakeBuild(200 + i, { nickname: '탑고수', influencer: 'creator' }, {
-      author_id: 'u-102', name: `빌드이름${i}`, seq: 10 + i, up_count: i % 5, updated_at: `2026-10-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
+      author_id: 'u-102', name: `빌드이름${i}`, seq: 10 + i, up_count: 9, ...(i % 5 ? { trust_count: 1, trust_score: 50 + (i % 5), trust_rank: 50 + (i % 5) } : {}), updated_at: `2026-10-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
     }));
   }
 };
@@ -131,23 +131,25 @@ test('팔로워 목록: 본인과 운영자에게만, 다른 사람·비로그�
   expect(await screen.findByText('팔로워01')).toBeTruthy();
 });
 
-test('빌드 목록: 기본은 최신순(최근 수정순) 칩 눌림·주소에 없음, 인기순은 ?sort=popular, 추천 많은 순(같으면 최근 수정순)', async () => {
+test('빌드 목록: 기본은 최신순(최근 수정순) 칩 눌림·주소에 없음, 신뢰도순(090)은 ?sort=trust, 정렬 점수 높은 순(평가 없음 뒤, 같으면 최근 수정순)', async () => {
   makeInfluencer();
-  manyBuilds(6); // up_count 0 1 2 3 4 0, 수정일 10-01 … 10-06
+  manyBuilds(6); // 정렬 점수 없음 51 52 53 54 없음, 수정일 10-01 … 10-06 (추천 수는 모두 같다 — 보지 않는다)
   start('/u/u-102');
   await screen.findByRole('heading', { name: '처음 만든 빌드' });
   expect(chip('최신순')).toHaveAttribute('aria-pressed', 'true');
   expect(names().slice(0, 3)).toEqual(['빌드 2', '빌드이름5', '빌드이름4']);
-  fireEvent.click(chip('인기순'));
-  await waitFor(() => expect(where).toBe('/u/u-102?sort=popular'));
-  await waitFor(() => expect(chip('인기순')).toHaveAttribute('aria-pressed', 'true'));
-  await waitFor(() => expect(names().slice(0, 3)).toEqual(['빌드 2', '빌드이름4', '빌드이름3'])); // 102는 추천 5로 가장 앞
+  expect(screen.queryByRole('button', { name: '인기순' })).toBeNull();
+  fireEvent.click(chip('신뢰도순'));
+  await waitFor(() => expect(where).toBe('/u/u-102?sort=trust'));
+  await waitFor(() => expect(chip('신뢰도순')).toHaveAttribute('aria-pressed', 'true'));
+  await waitFor(() => expect(names().slice(0, 3)).toEqual(['빌드 2', '빌드이름4', '빌드이름3'])); // 102는 신뢰도 80으로 가장 앞
+  expect(names().slice(-2)).toEqual(['빌드이름5', '빌드이름0']); // 평가 없는 빌드는 뒤 (최근 수정순)
   fireEvent.click(chip('최신순'));
   await waitFor(() => expect(where).toBe('/u/u-102'));
   expect(names()[0]).toBe('빌드 2');
 });
 
-test('빌드 목록: 잘못된 ?sort=는 최신순, 칩을 바꾸면 1쪽으로, 쪽 번호는 정렬을 유지 (인기순은 쪽 전체에 걸쳐 정렬)', async () => {
+test('빌드 목록: 잘못된 ?sort=는 최신순, 칩을 바꾸면 1쪽으로, 쪽 번호는 정렬을 유지 (신뢰도순은 쪽 전체에 걸쳐 정렬), 예전 ?sort=popular는 신뢰도순', async () => {
   makeInfluencer();
   manyBuilds(24); // 102 포함 25개 → 2쪽
   const first = start('/u/u-102?sort=weird');
@@ -156,15 +158,19 @@ test('빌드 목록: 잘못된 ?sort=는 최신순, 칩을 바꾸면 1쪽으로,
   first.unmount();
   start('/u/u-102?page=2');
   await waitFor(() => expect(names()).toHaveLength(5));
-  fireEvent.click(chip('인기순'));
-  await waitFor(() => expect(where).toBe('/u/u-102?sort=popular')); // page 삭제 = 1쪽
+  fireEvent.click(chip('신뢰도순'));
+  await waitFor(() => expect(where).toBe('/u/u-102?sort=trust')); // page 삭제 = 1쪽
   await waitFor(() => expect(names()).toHaveLength(20));
-  expect(names()[0]).toBe('빌드 2'); // 인기순 1쪽 맨 앞 (추천 5) — 최신순 2쪽에 있던 빌드도 쪽을 가로질러 정렬된다
+  expect(names()[0]).toBe('빌드 2'); // 신뢰도순 1쪽 맨 앞 (80) — 최신순 2쪽에 있던 빌드도 쪽을 가로질러 정렬된다
   fireEvent.click(within(screen.getByRole('navigation', { name: '쪽 이동' })).getByRole('button', { name: '2쪽' }));
-  await waitFor(() => expect(where).toBe('/u/u-102?sort=popular&page=2'));
+  await waitFor(() => expect(where).toBe('/u/u-102?sort=trust&page=2'));
   await waitFor(() => expect(names()).toHaveLength(5));
-  expect(chip('인기순')).toHaveAttribute('aria-pressed', 'true');
+  expect(chip('신뢰도순')).toHaveAttribute('aria-pressed', 'true');
   expect(names()).not.toContain('빌드 2');
+  cleanup();
+  start('/u/u-102?sort=popular'); // 앱 1.5.x·예전 공유 주소
+  await screen.findByRole('heading', { name: '처음 만든 빌드' });
+  expect(chip('신뢰도순')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('빌드 목록: 숨김·승인 대기 빌드는 나오지 않고, 영상 링크가 있는 카드에만 영상 버튼', async () => {

@@ -63,6 +63,7 @@ const AdminInquiries = lazyPage(() => import('./pages/admin/AdminInquiries'));
 const AdminMembers = lazyPage(() => import('./pages/admin/AdminMembers'));
 const AdminMember = lazyPage(() => import('./pages/admin/AdminMember'));
 const AdminInfluencers = lazyPage(() => import('./pages/admin/AdminInfluencers'));
+const AdminRate = lazyPage(() => import('./pages/admin/AdminRate')); // 090 빌드 일괄 평가 (운영자 전용)
 const InfluencerApply = lazyPage(() => import('./pages/InfluencerApply'));
 const MyLinks = lazyPage(() => import('./pages/MyLinks')); // 047 장인 링크 관리
 const PublicProfile = lazyPage(() => import('./pages/PublicProfile')); // 047 장인 공개 프로필
@@ -179,6 +180,7 @@ export function AppRoutes() {
           <Route path="admin/members" element={<AdminMembers />} />
           <Route path="admin/members/:id" element={<AdminMember />} />
           <Route path="admin/influencers" element={<AdminInfluencers />} />
+          <Route path="admin/rate" element={<AdminRate />} />
           <Route path="admin/moderators" element={<Navigate to="/admin/members?role=moderator" replace />} />
           <Route path="board" element={<Board />} />
           <Route path="board/new" element={<BoardWrite />} />

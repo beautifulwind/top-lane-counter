@@ -11,15 +11,25 @@ export const LEGAL = {
   revisions: [],
   /** 개인정보처리방침의 첫 판 시행일 (약관과 따로 정할 수 있다). 지금은 둘 다 2026-12-02 (6-134). revisions의 날짜보다 앞이어야 한다. */
   privacyEffectiveDate: '2026-12-02',
+  /**
+   * 방침만 바뀌는 개정판 시행일 (약관은 그대로). 판 목록은 revisions와 합쳐 날짜순.
+   * 2026-12-30 (6-198): 빌드 신뢰도 평가 기록 — 약관은 바꾸지 않았다(보고만, 사용자 지시).
+   */
+  privacyRevisions: ['2026-12-30'],
 };
 
 /** 개정판마다 방침·약관에서 무엇이 달라졌는지 한 줄 (시행 예정 안내 상자에 보인다) */
-export const LEGAL_REVISION_NOTES = {};
+export const LEGAL_REVISION_NOTES = {
+  '2026-12-30': { privacy: '빌드 신뢰도 평가 기록(누가 어떤 빌드에 몇 점을 매겼는지와 그 시각)을 수집 항목에 더하고, 이용 목적·공개 범위·탈퇴 때 처리를 적었습니다.' },
+};
 
 /** 판 목록 (오래된 것부터). kind: 'privacy'면 방침, 아니면 약관. 첫 판의 시행일이 비어 있으면 빈 목록 */
 export const legalVersions = (kind) => {
   const first = kind === 'privacy' ? LEGAL.privacyEffectiveDate : LEGAL.effectiveDate;
-  return first ? [first, ...(LEGAL.revisions ?? [])] : [];
+  const later = kind === 'privacy'
+    ? [...new Set([...(LEGAL.revisions ?? []), ...(LEGAL.privacyRevisions ?? [])])].sort()
+    : (LEGAL.revisions ?? []);
+  return first ? [first, ...later] : [];
 };
 
 /** 한국 날짜 'YYYY-MM-DD' (시행일은 한국 시각 0시에 바뀐다) */

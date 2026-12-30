@@ -260,14 +260,16 @@ test('이미 다른 회원의 카카오면: 합치지 않고 [기존 계정으�
 
 // ---------------- 투표·추천·신고 막기 ----------------
 
-test('비회원이 추천을 누르면 투표 대신 연결 안내', async () => {
+test('비회원: 빌드에 추천 버튼은 없고(090), 평가 칸 대신 연결 안내', async () => {
   guestWithName();
   start(MATCHUP);
   const card = await screen.findByRole('article', { name: '빌드: 탑고수' });
-  fireEvent.click(within(card).getByRole('button', { name: '추천 5' }));
-  expect(within(card).getByText(/비회원은 추천·비추천을 누를 수 없습니다/)).toBeDefined();
-  expect(within(card).getByRole('link', { name: '구글·카카오 연결하기' }).getAttribute('href')).toBe('/me#upgrade');
-  expect(fakeState.rpcCalls.filter((c) => c.name === 'vote_build')).toEqual([]);
+  expect(within(card).queryByRole('button', { name: /^추천|^비추천/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: '평가하기' })).toBeNull();
+  const box = document.querySelector('.trust-ask');
+  expect(box.textContent).toContain('비회원은 평가할 수 없습니다.');
+  expect(within(box).getByRole('link', { name: '구글·카카오 연결하기' }).getAttribute('href')).toBe('/me#upgrade');
+  expect(fakeState.rpcCalls.filter((c) => c.name === 'vote_build' || c.name === 'rate_build')).toEqual([]);
 });
 
 test('탑신병자 커뮤니티 글: 비회원은 [추천]을 누르면 안내만, [신고] 없음, 댓글·답글도 못 쓴다 (안내만)', async () => {

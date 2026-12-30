@@ -18,7 +18,10 @@ import WikiReportBox from '../components/WikiReport';
 import { LevelList, SummaryBox } from '../components/DocView';
 import SectionHead from '../components/SectionHead';
 import { useArrivalNotice } from '../lib/historyNav';
-import { AlertIcon, LayersIcon, ThumbIcon, TrendingUpIcon } from '../components/Icons';
+import { AlertIcon, LayersIcon, TrendingUpIcon } from '../components/Icons';
+import TrustBar from '../components/TrustBar';
+import TrustRate from '../components/TrustRate';
+import TrustScore from '../components/TrustScore';
 import NotFound from './NotFound';
 import { matchupTitle } from '../lib/josa';
 import { matchupHeading, matchupSeo, seoProps } from '../lib/seo';
@@ -66,7 +69,7 @@ function useGameData() {
 
 /**
  * 상대법 화면 (038): 플레이할 챔피언 vs 상대 챔피언. 빌드(공략 한 벌)가 여러 개 → 가로로 넘기는 탭으로 고른다.
- * 처음에는 추천 → 점수 → 최신 순으로 맨 앞 빌드. ?build=빌드 id로 고른 빌드를 주소에 남긴다 (공유·뒤로 가기).
+ * 처음에는 신뢰도순(090: 정렬 점수 → 평가 없음은 뒤 → 최신)으로 맨 앞 빌드. ?build=빌드 id로 고른 빌드를 주소에 남긴다 (공유·뒤로 가기).
  * 댓글: 상대법 전체 댓글(제목 「댓글」, 번호 없음 — 6-83) 하나 — 059부터 답글(2단계, 정식 회원만). 058의 빌드 댓글은 없앴다 (6-60).
  */
 export default function Matchup() {
@@ -105,12 +108,15 @@ export default function Matchup() {
     // 6-171: 화면 데이터 기억 — 키에 사용자 id(내 표·저장 여부가 섞임). 댓글 미리 받기 약속은 저장하지 않는다(다음에 그리면 댓글 칸이 새로 받는다)
     { enabled: auth.status !== 'loading', cache: 'matchup', store: (d) => (d.preload ? { ...d, preload: null } : d) },
   );
-  // 6-79: 추천을 누른 결과 {빌드 id: {up, down, mine}} — 빌드 탭·[더보기] 창의 추천 수와, 다른 빌드를 봤다가 돌아왔을 때 내 표 표시에 쓴다.
-  // 정렬 순서는 불러온 그대로(누를 때마다 탭이 뒤바뀌지 않게). 새로 불러오면 비운다
+  // 090: 평가 결과 {빌드 id: {trust, myScore}} — 빌드 탭·[더보기] 창·막대의 점수와, 다른 빌드를 봤다가 돌아왔을 때 내 평가 표시에 쓴다.
+  // 정렬 순서는 불러온 그대로(평가할 때마다 탭이 뒤바뀌지 않게). 새로 불러오면 비운다
   const [voted, setVoted] = useState({});
   useEffect(() => { setVoted((m) => (Object.keys(m).length ? {} : m)); }, [data]);
-  // 066: 저장(북마크) 결과 { saved }도 같은 곳에 합쳐 둔다 (추천 결과와 서로 지우지 않게 합친다)
+  // 066: 저장(북마크) 결과 { saved }도 같은 곳에 합쳐 둔다 (평가 결과와 서로 지우지 않게 합친다)
   const onVoted = useCallback((id, next) => setVoted((m) => ({ ...m, [id]: { ...m[id], ...next } })), []);
+  // 090 낮은 평가 뒤 [댓글에 의견 남기기]: 댓글 칸으로 옮기고 새 댓글 입력창에 미리 채울 글 { text, n } (n = 누를 때마다 바뀜)
+  const [say, setSay] = useState(null);
+  const onComment = useCallback((text) => setSay((prev) => ({ text, n: (prev?.n ?? 0) + 1 })), []);
   const game = useGameData();
   // 050: 장인 [+] 팔로우 상태 — 빌드 목록의 장인 작성자를 한 번에 묻는다(follow_status). { 장인 id: true/false }
   const [follows, setFollows] = useState({});
@@ -271,6 +277,7 @@ export default function Matchup() {
           key={selected.id}
           build={selected}
           onVoted={onVoted}
+          onComment={onComment}
           index={index}
           doc={doc}
           auth={auth}
@@ -313,7 +320,7 @@ export default function Matchup() {
         />
       )}
 
-      <DocComments counterRowId={data.matchup.counter.id} auth={auth} live preload={data.preload} />
+      <DocComments counterRowId={data.matchup.counter.id} auth={auth} live preload={data.preload} prefill={say} />
       <RelatedMatchups target={target} mine={counter} /> {/* 6-186: 같은 상대를 이기는 다른 챔피언 + 챔피언 화면 링크 */}
     </article>
   );
@@ -343,7 +350,7 @@ function tabsLayout(row, tabs) {
 }
 
 /**
- * 빌드 탭: 가로로 넘긴다 (폰). 이름(없으면 "빌드 N", 장인 빌드면 앞에 "장인 빌드") + 추천 수. ←→·Home·End로 옮기면 바로 그 빌드가 보인다.
+ * 빌드 탭: 가로로 넘긴다 (폰). 이름(없으면 "빌드 N", 장인 빌드면 앞에 "장인 빌드") + 신뢰도 숫자(090, 평가 없으면 「-」 — 예전 추천 수 자리). ←→·Home·End로 옮기면 바로 그 빌드가 보인다.
  * 6-77: 탭이 화면 폭을 넘치면 [더보기]가 나타나고, 누르면 빌드 전부를 담은 창(BuildPicker)에서 고른다.
  * 넘치는지는 개수가 아니라 실제 폭으로 잰다 (tabsLayout) — 넓은 PC에서 다 보이면 버튼이 없다.
  */
@@ -429,9 +436,7 @@ function BuildTabs({ builds, selected, onSelect, newTo }) {
               onClick={() => onSelect(b.id)}
             >
               <span className="build-tab-name"><BuildTitle build={b} index={i} /></span>{' '}
-              <span className="build-tab-ups">
-                <ThumbIcon size={14} /><span className="sr-only">추천 </span>{b.up}
-              </span>
+              <TrustScore value={b.trust} compact className="build-tab-ups" />
             </button>
           );
         })}
@@ -454,8 +459,10 @@ function BuildTabs({ builds, selected, onSelect, newTo }) {
   );
 }
 
-/** 고른 빌드 한 벌: 이름·패치·최근 수정 → 한 줄 결론 → 룬·주문·아이템·선마·추천 → 레벨별 딜교법 → 특이사항 → [빌드 수정]·[수정 기록] */
-function BuildPanel({ build, onVoted, index, doc, auth, data, game, path, isOperator, canHide, lastOne, hiding, setHiding, onHidden, reportItem, blockItem, reportBox, canLink, onLinkSaved, follow }) {
+/**
+ * 고른 빌드 한 벌: 이름·패치·최근 수정 → 한 줄 결론 → 목차 + 신뢰도 막대(090) → 평가 칸 → 룬·주문·아이템·선마·저장 → 레벨별 딜교법 → 특이사항 → [빌드 수정]·[수정 기록]
+ */
+function BuildPanel({ build, onVoted, onComment, index, doc, auth, data, game, path, isOperator, canHide, lastOne, hiding, setHiding, onHidden, reportItem, blockItem, reportBox, canLink, onLinkSaved, follow }) {
   const [showPeople, setShowPeople] = useState(false);
   const peopleBtn = useRef(null);
   const label = buildTitleText(build, index);
@@ -499,7 +506,7 @@ function BuildPanel({ build, onVoted, index, doc, auth, data, game, path, isOper
         <NoteForm
           id={`hide-build-${build.id}`}
           label="숨기는 사유 (필수, 처음 만든 분에게 보입니다)"
-          hint="숨기면 다른 사람에게 이 빌드가 안 보입니다. 추천 수는 그대로 남고, 운영자 페이지의 숨긴 빌드에서 다시 공개할 수 있습니다."
+          hint="숨기면 다른 사람에게 이 빌드가 안 보입니다. 평가는 그대로 남고, 운영자 페이지의 숨긴 빌드에서 다시 공개할 수 있습니다."
           confirmLabel="숨기기 확정"
           busyLabel="숨기는 중…"
           onCancel={() => setHiding(null)}
@@ -511,15 +518,20 @@ function BuildPanel({ build, onVoted, index, doc, auth, data, game, path, isOper
       )}
       {summary && <SummaryBox summary={summary} />}
 
-      <nav className="toc" aria-label="목차">
-        <strong>목차</strong>
-        <ol>
-          <li><a href="#builds">빌드</a></li>
-          <li><a href="#levels">레벨별 딜교법</a></li>
-          <li><a href="#cautions">특이사항</a></li>
-          <li><a href="#comments">댓글</a></li>
-        </ol>
-      </nav>
+      {/* 090: 목차 오른쪽 칸에 신뢰도 막대 (600px 미만은 목차 아래로 세로 — index.css .toc-row) */}
+      <div className="toc-row">
+        <nav className="toc" aria-label="목차">
+          <strong>목차</strong>
+          <ol>
+            <li><a href="#builds">빌드</a></li>
+            <li><a href="#levels">레벨별 딜교법</a></li>
+            <li><a href="#cautions">특이사항</a></li>
+            <li><a href="#comments">댓글</a></li>
+          </ol>
+        </nav>
+        <TrustBar score={build.trust} />
+      </div>
+      <TrustRate build={build} index={index} path={path} onRated={onVoted} onComment={onComment} />
 
       <BuildCard
         build={build} {...data} {...game} interactive onVoted={onVoted}
@@ -566,7 +578,7 @@ function BuildPanel({ build, onVoted, index, doc, auth, data, game, path, isOper
  * 문서 댓글·답글 (SPEC 6-5, 059 답글 6-60): 문서와 따로 불러온다 → 댓글을 달거나 처리해도 문서 전체가 다시 그려지지 않는다.
  * live = 카운터가 공개 중인가 (숨긴 카운터 미리보기에서는 false: 새 댓글·고치기·신고 없음, 운영자 숨기기·다시 공개만)
  */
-export function DocComments({ counterRowId, auth, live, num, preload = null }) {
+export function DocComments({ counterRowId, auth, live, num, preload = null, prefill = null }) {
   const [notice, setNotice] = useState(null);
   // preload = 상대법 화면이 문서를 읽자마자 미리 보낸 요청 { counterRowId, result }. 첫 로딩에만 쓰고, 댓글을 단 뒤 다시 읽을 때는 새로 읽는다
   const early = useRef(preload);
@@ -593,7 +605,7 @@ export function DocComments({ counterRowId, auth, live, num, preload = null }) {
       {notice && <p className="notice" role="status">{notice}</p>}
       <CommentThread
         ops={DOC_COMMENT_OPS} parentId={counterRowId} comments={shown.comments} auth={auth} rules={shown.rules}
-        open={live} live={live} num={num}
+        open={live} live={live} num={num} prefill={prefill}
         closedHint={live ? null : '숨긴 상대법이라 새 댓글은 달 수 없습니다.'}
         onDone={(message) => {
           setNotice(message);

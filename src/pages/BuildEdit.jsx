@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { leaveTo } from '../lib/historyNav';
 import { getChampionMap } from '../api/ddragon';
 import { getMatchup } from '../api/content';
-import { BUILD_CONFLICT, editBuild, getBuildCautionUps, getBuildGame, getBuilds, setBuildDifficulty } from '../api/builds';
+import { BUILD_CONFLICT, editBuild, getBuildGame, getBuilds, setBuildDifficulty } from '../api/builds';
+import { TRUST_CAUTION_COUNT } from '../lib/trust';
 import { isGuest, useAuth } from '../lib/auth';
 import { useAsync } from '../lib/useAsync';
 import { patchMinor } from '../lib/buildContent';
@@ -19,7 +20,7 @@ import NotFound from './NotFound';
  * 빌드 수정 (위키 방식): /champion/:targetId/counter/:counterId/build/:buildId/edit
  * 누구나 고칠 수 있다. 단, 남의 빌드는 구글·카카오 회원만 (DB edit_build가 막고, 화면도 미리 알려 준다).
  * 난이도 별점(6-104)은 처음 만든 분(작성자) 본인에게만 보인다. 별점만 바뀌면 빌드 수정 함수를 부르지 않는다(수정 기록·수정 알림이 생기지 않음).
- * 추천이 많은 빌드는 "신중히 수정해 주세요" 안내. 다른 분이 먼저 고쳤으면(TL412) [최신 내용 불러오기].
+ * 평가가 있는 빌드(평가 TRUST_CAUTION_COUNT명 이상, 090 — 예전 추천 3 기준을 바꿈)는 "신중히 수정해 주세요" 안내. 인원수는 보이지 않는다. 다른 분이 먼저 고쳤으면(TL412) [최신 내용 불러오기].
  */
 export default function BuildEdit() {
   return (
@@ -37,12 +38,12 @@ function BuildEditForm() {
   const location = useLocation();
   const [reloaded, setReloaded] = useState(false);
   const { data, error, loading, retry } = useAsync(async () => {
-    const [champs, matchup, game, cautionUps] = await Promise.all([
-      getChampionMap(), getMatchup(targetId, counterId), getBuildGame(), getBuildCautionUps(),
+    const [champs, matchup, game] = await Promise.all([
+      getChampionMap(), getMatchup(targetId, counterId), getBuildGame(),
     ]);
     const builds = matchup ? await getBuilds(matchup.counter.id) : [];
     const index = builds.findIndex((b) => b.id === id);
-    return { champs, matchup, game, cautionUps, build: builds[index] ?? null, index };
+    return { champs, matchup, game, build: builds[index] ?? null, index };
   }, [targetId, counterId, id]);
 
   if (loading) return <Loading />;
@@ -93,8 +94,8 @@ function BuildEditForm() {
       ) : (
         <>
           {reloaded && <p className="notice" role="status">최신 내용을 불러왔습니다. 다시 고쳐 주세요.</p>}
-          {build.up >= data.cautionUps && (
-            <p className="notice caution" role="note">많은 분이 추천한 빌드입니다. 신중히 수정해 주세요.</p>
+          {build.trustCount >= TRUST_CAUTION_COUNT && (
+            <p className="notice caution" role="note">여러 분이 평가한 빌드입니다. 신중히 수정해 주세요.</p>
           )}
           <p className="lead">
             고치면 바로 모두에게 보입니다. 누가 고쳤는지는 [수정 기록]에 남습니다.

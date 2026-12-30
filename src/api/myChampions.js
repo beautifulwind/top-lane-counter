@@ -1,6 +1,7 @@
 // 내 챔피언 (080, SPEC 6-116). 나만 보는 기능 — 다른 사람의 등록 챔피언을 읽는 길은 없다(DB가 언제나 부른 사람 본인 것만).
 // 080을 실행하기 전 DB(함수가 없음)에서도 화면이 죽지 않게: 함수가 없다는 오류는 missing 표시를 붙여 던지고, 탭은 「준비 중」 안내만 보인다.
 import { db } from './supabase';
+import { cleanTrust } from '../lib/trust';
 
 export const MY_CHAMPION_LIMIT = 10;
 export const MY_CHAMPION_LIMIT_TEXT = '최대 10개까지 선택할 수 있습니다. 하나를 해제한 뒤 선택해 주세요.';
@@ -56,8 +57,8 @@ export async function setMyChampion(champion, selected) {
 }
 
 /**
- * 내 챔피언들의 공개 빌드 (champion을 주면 그 챔피언 하나만). 20개씩, /builds 추천순(장인 → 추천 → 최신)은 DB가 정한다.
- * → { total, blocked, page, size, items: [{ id, name, seq, max_skill, up, created_at, author_id, author: { influencer, nickname, photo_path } | null, target, mine }] }
+ * 내 챔피언들의 공개 빌드 (champion을 주면 그 챔피언 하나만). 20개씩, 신뢰도순(090: 정렬 점수 → 평가 없음은 뒤 → 최신)은 DB가 정한다.
+ * → { total, blocked, page, size, items: [{ id, name, seq, max_skill, up, trust(090 전이면 null), created_at, author_id, author: { influencer, nickname, photo_path } | null, target, mine }] }
  * 별점(difficulty)은 없다 — 화면이 기존처럼 build_difficulties로 붙인다.
  */
 export async function getMyChampionBuilds({ champion = null, page = 1 } = {}) {
@@ -67,6 +68,6 @@ export async function getMyChampionBuilds({ champion = null, page = 1 } = {}) {
     blocked: Number(data?.blocked ?? 0),
     page: Number(data?.page ?? page),
     size: Number(data?.size ?? 20),
-    items: (data?.items ?? []).map((b) => ({ ...b, up: Number(b.up ?? 0), author: b.author ?? null })),
+    items: (data?.items ?? []).map((b) => ({ ...b, up: Number(b.up ?? 0), trust: cleanTrust(b.trust), author: b.author ?? null })),
   };
 }

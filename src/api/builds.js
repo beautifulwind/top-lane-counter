@@ -9,7 +9,9 @@ import { invalidateChampionCounts } from './championCounts';
 import { invalidateBuildCount } from './buildCount';
 import { invalidateAllBuilds } from './allBuilds';
 import { freshGameData, getItems, getLatestVersion, getRunes, getSummonerSpells } from './ddragon';
-import { START_GOLD_MAX, compareBuilds, toProposalBuild, toRow } from '../lib/buildContent';
+import { START_GOLD_MAX, toProposalBuild, toRow } from '../lib/buildContent';
+import { cleanTrust, compareTrust } from '../lib/trust';
+import { getMyRatingsInCounter, withTrust } from './ratings';
 import { toWikiPayload } from '../lib/wikiBuild';
 import { DIFFICULTY_BATCH, cleanDifficulty } from '../lib/difficulty';
 import { invalidateContentScreens } from '../lib/screenCache';
@@ -21,6 +23,9 @@ const BUILD_FIELDS =
   'name, seq, summary, level_notes, lane_cautions, updated_at, ' + // 038: 빌드 = 공략 한 벌
   'skill_sequence, ' + // 065: 스킬 순서 상세 — DB 065를 먼저 실행해야 한다 (칸이 없으면 빌드 읽기가 통째로 실패)
   'difficulty'; // 071: 난이도 별점(0.5~5.0, 비어 있으면 null) — DB 071을 먼저 실행해야 한다 (6-104)
+/** 090 신뢰도 칸. 090 전 DB면 withTrust가 빼고 다시 묻는다 (점수 = null → 화면 「-」) */
+const TRUST_FIELDS = 'trust_score, trust_count, trust_rank';
+const fields = (trust) => (trust ? `${BUILD_FIELDS}, ${TRUST_FIELDS}` : BUILD_FIELDS);
 const AUTHOR = `author:profiles!builds_author_id_fkey(${PERSON})`;
 const COUNTER = 'counter:counters!builds_counter_id_fkey(id, target_champion, counter_champion, status)';
 const REVIEW_FIELDS =
@@ -44,6 +49,9 @@ async function run(query, fallback) {
   return data;
 }
 
+/** 빌드 칸을 읽는 요청: make(cols) — 090 칸을 넣어 묻고, 칸이 없으면 빼고 한 번 더 */
+const runBuilds = (make, fallback) => run(withTrust((trust) => make(fields(trust))), fallback);
+
 const READ_ONLY_RPC = new Set(['vote_build', 'build_contributors', 'admin_build_revisions', 'build_editor_counts', 'build_difficulties']);
 
 async function rpc(name, args, fallback) {
@@ -54,7 +62,14 @@ async function rpc(name, args, fallback) {
   return data;
 }
 
-const shape = ({ up_count, down_count, ...b }) => ({ ...b, up: up_count, down: down_count });
+/**
+ * DB 줄 → 화면 빌드. up·down(옛 추천 수)은 화면에 보이지 않지만 옛 앱 호환 데이터라 그대로 실어 둔다.
+ * trust = 화면 점수 | null, trustCount = 평가 수(화면에는 안 보임 — 수정 주의 안내 기준만), trust_rank = 정렬 점수 | null
+ */
+const shape = ({ up_count, down_count, trust_score, trust_count, trust_rank, ...b }) => ({
+  ...b, up: up_count, down: down_count,
+  trust: cleanTrust(trust_score), trustCount: Number(trust_count ?? 0) || 0, trust_rank: trust_rank ?? null,
+});
 
 /** 일찍 시작한 요청이 먼저 실패해도 처리 안 된 거부(unhandled rejection)가 되지 않게 결과를 담아 두고, 원래 순서대로 풀어 본다 */
 const settle = (p) => Promise.resolve(p).then((value) => ({ value }), (error) => ({ error }));
@@ -64,35 +79,29 @@ const unwrap = (r) => {
 };
 
 /**
- * 상대법의 공개된 빌드 (추천 수 → 점수 → 최신순). userId를 주면 내 표(mine: 1 | -1 | null)와 저장 여부(saved, 066)도 붙인다.
- * 저장 여부는 못 읽어도(066 전·오류) false — 빌드 화면은 그대로 열린다.
- * 빌드·내 표·편집자 수·링크는 서로 기다릴 필요가 없어 한 번에 보낸다 (내 표는 빌드 id 대신 builds 관계로 상대법을 좁힌다).
- * 오류는 예전 순서(빌드 → 내 표)대로 먼저 난 쪽을 던진다.
+ * 상대법의 공개된 빌드 (신뢰도순, lib/trust compareTrust). userId를 주면 내 평가(myScore: 0~100 | null, 090)와 저장 여부(saved, 066)도 붙인다.
+ * 내 평가·저장 여부는 못 읽어도(090·066 전·오류) 없음으로 — 빌드 화면은 그대로 열린다.
+ * 빌드·내 평가·편집자 수·링크는 서로 기다릴 필요가 없어 한 번에 보낸다. 오류는 빌드 쪽만 던진다.
+ * 090: 추천은 화면에서 없앴다 — 내 추천(build_votes)은 더 읽지 않는다 (DB·옛 앱 1.5.x는 그대로).
  */
 export async function getBuilds(counterRowId, userId = null) {
-  const rowsReq = settle(run(
-    db().from('builds').select(`${BUILD_FIELDS}, ${AUTHOR}`).eq('counter_id', counterRowId).eq('status', 'approved'),
+  const rowsReq = settle(runBuilds(
+    (cols) => db().from('builds').select(`${cols}, ${AUTHOR}`).eq('counter_id', counterRowId).eq('status', 'approved'),
     '빌드를 불러오지 못했습니다.',
   ));
-  const votesReq = settle(userId
-    ? run(
-      db().from('build_votes').select('build_id, value, builds!inner(counter_id)').eq('user_id', userId).eq('builds.counter_id', counterRowId),
-      '내 투표를 불러오지 못했습니다.',
-    )
-    : []);
+  const ratingsReq = getMyRatingsInCounter(userId, counterRowId); // 실패하지 않는다 (빈 값)
   const sideReq = settle(Promise.all([getBuildEditorCounts(counterRowId), getBuildLinks(counterRowId)]));
   const savedReq = getSavedInCounter(userId, counterRowId); // 실패하지 않는다 (빈 Set)
   const rows = unwrap(await rowsReq);
-  const votes = unwrap(await votesReq);
   const [editors, links] = rows.length > 0 ? unwrap(await sideReq) : [{}, {}];
-  const saved = await savedReq;
+  const [saved, mine] = await Promise.all([savedReq, ratingsReq]);
   return rows
     .map((b) => ({
-      ...shape(b), mine: votes.find((v) => v.build_id === b.id)?.value ?? null, editors: editors[b.id] ?? 0,
+      ...shape(b), myScore: mine[b.id] ?? null, editors: editors[b.id] ?? 0,
       link: links[b.id] ?? null, // 047: 장인 빌드 링크 (공개된 것만)
       saved: saved.has(b.id), // 066: 내가 저장한 빌드
     }))
-    .sort(compareBuilds);
+    .sort(compareTrust);
 }
 
 /** 빌드마다 처음 만든 분을 뺀 기여자 수 {빌드 id: N} (046, 장인 빌드 "이후 N명이 수정했습니다"). 못 읽으면 빈 값 — 라벨만 빠진다 */
@@ -181,23 +190,14 @@ export async function getBuildContributors(buildId) {
   return (await rpc('build_contributors', { p_build: buildId }, '기여자 목록을 불러오지 못했습니다.')) ?? [];
 }
 
-/** 이 추천 수 이상인 빌드를 고칠 때 "신중히 수정해 주세요" 안내 (xp_rules.build_caution_ups, 없으면 3) */
-export async function getBuildCautionUps() {
-  const row = await run(
-    db().from('xp_rules').select('value').eq('key', 'build_caution_ups').maybeSingle(),
-    '빌드 규칙을 불러오지 못했습니다.',
-  );
-  return row?.value ?? 3;
-}
-
-/** 추천(1)·비추천(-1)·취소(null). 돌려주는 값: { up, down, mine } */
+/** 추천(1)·비추천(-1)·취소(null). 돌려주는 값: { up, down, mine }. 090부터 화면에는 버튼이 없다(옛 앱 1.5.x 호환으로만 남김) */
 export const voteBuild = (buildId, value) =>
   rpc('vote_build', { p_build_id: buildId, p_value: value }, '투표하지 못했습니다.');
 
 /** 내 빌드 (최근 순, 모든 상태). RLS가 내 것만 돌려준다. counter: 숨긴 카운터면 null */
 export async function getMyBuilds(userId) {
-  const rows = await run(
-    db().from('builds').select(`${BUILD_FIELDS}, ${REVIEW_FIELDS}, ${COUNTER}`)
+  const rows = await runBuilds(
+    (cols) => db().from('builds').select(`${cols}, ${REVIEW_FIELDS}, ${COUNTER}`)
       .eq('author_id', userId).order('created_at', { ascending: false }),
     '내 빌드를 불러오지 못했습니다.',
   );
@@ -206,8 +206,8 @@ export async function getMyBuilds(userId) {
 
 /** 내 빌드 하나 ([이 빌드로 다시 쓰기], [고쳐서 다시 제출]) */
 export async function getMyBuild(userId, id) {
-  const row = await run(
-    db().from('builds').select(`${BUILD_FIELDS}, ${REVIEW_FIELDS}, ${COUNTER}`).eq('author_id', userId).eq('id', id).maybeSingle(),
+  const row = await runBuilds(
+    (cols) => db().from('builds').select(`${cols}, ${REVIEW_FIELDS}, ${COUNTER}`).eq('author_id', userId).eq('id', id).maybeSingle(),
     '빌드를 불러오지 못했습니다.',
   );
   return row && shape(row);
@@ -240,8 +240,8 @@ export async function getPendingBuilds() {
 
 /** 숨긴 빌드 (최근 숨긴 순) + 기록 */
 export async function getHiddenBuilds() {
-  const rows = await run(
-    db().from('builds').select(`${BUILD_FIELDS}, ${REVIEW_FIELDS}, ${AUTHOR}, ${COUNTER}`).eq('status', 'hidden')
+  const rows = await runBuilds(
+    (cols) => db().from('builds').select(`${cols}, ${REVIEW_FIELDS}, ${AUTHOR}, ${COUNTER}`).eq('status', 'hidden')
       .order('hidden_at', { ascending: false }),
     '숨긴 빌드를 불러오지 못했습니다.',
   );

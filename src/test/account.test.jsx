@@ -22,15 +22,17 @@ const section = (name) => screen.getByRole('region', { name });
 
 // ---------------- 닉네임 없이 둘러보기 ----------------
 
-test('닉네임 없음: 매치업 문서는 읽히고, 댓글 칸 대신 안내, 추천은 닉네임 설정으로', async () => {
+test('닉네임 없음: 매치업 문서는 읽히고, 댓글 칸 대신 안내, 빌드 평가(090)는 닉네임 설정으로', async () => {
   fakeLogin('u-new');
   start(MATCHUP);
   await screen.findByText(/퀸으로 다리우스 이기는 법/);
   expect(screen.getByText(/닉네임을 정하면 제안·빌드·투표·글·댓글을 쓸 수 있습니다/)).toBeDefined();
   expect(await screen.findByText((_, el) => el?.tagName === 'P' && el.textContent === '닉네임을 정하면 댓글을 달 수 있습니다.')).toBeDefined();
-  fireEvent.click(within(card('탑고수')).getByRole('button', { name: '추천 5' }));
+  expect(within(card('탑고수')).queryByRole('button', { name: /^추천/ })).toBeNull();
+  expect(screen.getByText('닉네임을 정하면 이 빌드를 평가할 수 있습니다.')).toBeDefined();
+  fireEvent.click(within(document.querySelector('.trust-ask')).getByRole('link', { name: '닉네임 정하기' }));
   expect(await screen.findByRole('heading', { name: '닉네임 정하기' })).toBeDefined();
-  expect(fakeState.rpcCalls.filter((c) => c.name === 'vote_build')).toEqual([]);
+  expect(fakeState.rpcCalls.filter((c) => c.name === 'rate_build')).toEqual([]);
 });
 
 // 6-161: /me·/me/settings는 닉네임 없는 정식 회원에게 열린다(memberNickname161.test.jsx). 닉네임이 필요한 /me 하위 화면은 그대로 막힘
@@ -159,6 +161,7 @@ test('탈퇴 안내: 추천은 수만 남고, 장인 안내는 장인에게만 �
   start('/me/settings');
   let del = await screen.findByRole('region', { name: '회원 탈퇴' });
   expect(del.textContent).toMatch(/누른 사람 표시만 지워지고 추천 수는 그대로 남습니다/);
+  expect(del.textContent).toContain('빌드에 매긴 신뢰도 평가도 매긴 사람 표시만 지워지고 점수는 평균에 그대로 남습니다.'); // 6-198 (방침 12-30판과 같은 내용)
   expect(del.textContent).not.toMatch(/빌드에 누른 추천·비추천/);
   expect(del.textContent).not.toMatch(/한정판 칭호/);
   cleanup();

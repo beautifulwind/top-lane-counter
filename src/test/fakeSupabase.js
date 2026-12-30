@@ -2,7 +2,7 @@
 // 행 모양은 supabase/schema.sql + content.js의 select(관계 포함)가 돌려주는 모양을 따른다.
 import { hasReservedMark, mimicsInfluencer } from '../lib/nickname';
 import { hostOf, linkProblem } from '../lib/links';
-import { compareBuilds } from '../lib/buildContent';
+import { compareTrust } from '../lib/trust';
 const runes = (keystone) => ({ primaryPath: 8000, keystone, primary: [9111, 9104, 8014], secondaryPath: 8100, secondary: [8143, 8106], shards: [5005, 5008, 5011] });
 const QUINN = { id: 1, target_champion: 'Darius', counter_champion: 'Quinn', status: 'approved' };
 const QUINN_DOC = {
@@ -15,6 +15,7 @@ const build = (id, author, extra = {}) => ({
   summoner_spells: ['SummonerFlash', 'SummonerTeleport'], starting_items: ['1055', '2003'],
   core_items: ['6672', '3006', '3031'], max_skill: 'Q', patch: '99.1.1',
   up_count: 0, down_count: 0, created_at: `2026-11-0${id - 100}T00:00:00Z`, counter: QUINN, logs: [],
+  trust_count: 0, trust_sum: 0, trust_score: null, trust_rank: null, // 090 신뢰도 (fakeRate·rate_build가 맞춘다)
   approve_note: null, reject_reason: null, hide_reason: null, hidden_at: null, reviewed_at: null, version: 1, edited_at: null,
   // 038: 빌드 = 공략 한 벌. 038 이전으로 예전 문서 내용이 공개 빌드마다 채워진 모양 (이름 없음 → "빌드 N")
   name: null, seq: id - 100, summary: QUINN_DOC.summary, level_notes: { ...QUINN_DOC.level_notes }, lane_cautions: QUINN_DOC.lane_cautions,
@@ -23,12 +24,38 @@ const build = (id, author, extra = {}) => ({
 /** 테스트에서 쓰는 빌드 한 줄 (기본: 퀸 매치업에 공개된 빌드) */
 export const fakeBuild = (id, author, extra) => build(id, author, extra);
 
+/** 090 전 DB 흉내: 신뢰도 칸 오류 + 빌드 줄에서 신뢰도 칸 자체를 없앤다 (가짜 DB는 select 칸을 거르지 않으므로) */
+export function fakeTrustMissing() {
+  fakeState.trustMissing = true;
+  TABLES.builds.forEach((b) => { delete b.trust_count; delete b.trust_sum; delete b.trust_score; delete b.trust_rank; });
+}
+
+/** 090 평가 한 줄 넣기·고치기 + 빌드 집계 칸 맞추기 (DB 트리거·생성 칸 흉내: 화면 점수 = 평균 반올림, 정렬 점수 = (합 + 250) / (수 + 5)) */
+export function fakeRate(buildId, userId, score) {
+  const old = TABLES.build_ratings.find((r) => r.build_id === buildId && r.user_id === userId);
+  const now = new Date().toISOString();
+  const before = old ? old.score : null;
+  if (old) Object.assign(old, { score, updated_at: now });
+  else TABLES.build_ratings.push({ build_id: buildId, user_id: userId, score, created_at: now, updated_at: now });
+  const b = TABLES.builds.find((x) => x.id === buildId);
+  if (!b) return;
+  // 집계 칸에 더한다 (기본 빌드는 평가 줄 없이 집계만 들고 있다 — 트리거처럼 차이만 반영)
+  if (before === null) b.trust_count = (b.trust_count ?? 0) + 1;
+  b.trust_sum = (b.trust_sum ?? 0) + score - (before ?? 0);
+  b.trust_score = b.trust_count > 0 ? Math.round(b.trust_sum / b.trust_count) : null;
+  b.trust_rank = b.trust_count > 0 ? Math.round(((b.trust_sum + 250) / (b.trust_count + 5)) * 10000) / 10000 : null;
+}
+
+// 090: 기본 빌드에 신뢰도 집계를 넣어 예전 추천순과 같은 순서(102 → 103 → 101 → 105)가 되게 한다 (평가 줄은 없다 — 집계 칸만)
+const trust = (count, sum) => ({
+  trust_count: count, trust_sum: sum, trust_score: Math.round(sum / count), trust_rank: Math.round(((sum + 250) / (count + 5)) * 10000) / 10000,
+});
 const INITIAL_BUILDS = () => [
-    build(101, null, { patch: '14.1.1', up_count: 1 }),
-    build(102, { nickname: '탑고수', level: 7, main_title: 'solid_heavy' }, { up_count: 5, down_count: 1 }),
-    build(103, { nickname: '칭호없음', level: 3, main_title: null }, { up_count: 2 }),
+    build(101, null, { patch: '14.1.1', up_count: 1, ...trust(1, 60) }), // 신뢰도 60
+    build(102, { nickname: '탑고수', level: 7, main_title: 'solid_heavy' }, { up_count: 5, down_count: 1, ...trust(3, 240) }), // 80
+    build(103, { nickname: '칭호없음', level: 3, main_title: null }, { up_count: 2, ...trust(2, 140) }), // 70
     build(104, { nickname: '대기중', level: 1, main_title: null }, { status: 'pending', up_count: 99 }),
-    build(105, { nickname: '영자', role: 'admin', level: 0, main_title: null }), // 운영자가 쓴 빌드 (점수 0)
+    build(105, { nickname: '영자', role: 'admin', level: 0, main_title: null }), // 운영자가 쓴 빌드 (평가 없음 → 「-」)
 ];
 
 /** 053 칭호 도감 처음 7줄 (migrations/053_title_catalog.sql과 같음). 한정판 줄 모양은 fakeLimitedTitle */
@@ -76,6 +103,7 @@ export const TABLES = {
   counter_status_log: [],
   counter_deletions: [],
   build_votes: [],
+  build_ratings: [], // 090
   notifications: [],
   influencer_applications: [], // 046 장인 신청 (influencerRpc가 쓴다)
   ext_links: [], // 047 장인 외부 링크 (linkRpc가 쓴다)
@@ -180,6 +208,8 @@ export function resetFake() {
   TABLES.counter_status_log = [];
   TABLES.counter_deletions = [];
   TABLES.build_votes = [];
+  TABLES.build_ratings = []; // 090 { build_id, user_id, score, created_at, updated_at }
+  fakeState.trustMissing = false; // true = 090 실행 전 DB (신뢰도 칸·평가 표·rate_build 없음)
   TABLES.notifications = [];
   TABLES.influencer_applications = [];
   TABLES.ext_links = [];
@@ -355,6 +385,12 @@ function visibleRows(table) {
     });
   }
   if (table === 'build_votes') return rows.map((v) => ({ ...v, builds: { counter_id: TABLES.builds.find((b) => b.id === v.build_id)?.counter_id ?? null } }));
+  // 090 RLS 흉내: 내 평가만. builds!inner(counter_id) 관계를 붙여 준다
+  if (table === 'build_ratings') {
+    const mine = fakeState.session?.user.id;
+    return rows.filter((r) => mine && r.user_id === mine)
+      .map((r) => ({ ...r, builds: { counter_id: TABLES.builds.find((b) => b.id === r.build_id)?.counter_id ?? null } }));
+  }
   // 066 RLS 흉내: 내 저장만 (비로그인은 권한 없음 → run이 오류). builds!inner(counter_id) 관계를 붙여 준다
   if (table === 'build_bookmarks') {
     const mine = fakeState.session?.user.id;
@@ -417,8 +453,15 @@ function query(table) {
       rows = rows.filter((r) => (r[col] ?? '').toLowerCase().includes(word));
       return q;
     },
-    order: (col, { ascending = true } = {}) => {
-      rows.sort((a, b) => (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0) * (ascending ? 1 : -1));
+    order: (col, { ascending = true, nullsFirst } = {}) => {
+      (logged.order ??= []).push(col);
+      const nullLast = nullsFirst === false;
+      rows.sort((a, b) => {
+        const x = a[col] ?? null;
+        const y = b[col] ?? null;
+        if (nullLast && (x === null) !== (y === null)) return x === null ? 1 : -1;
+        return (x < y ? -1 : x > y ? 1 : 0) * (ascending ? 1 : -1);
+      });
       return q;
     },
     maybeSingle: () => { single = true; return q; },
@@ -429,6 +472,12 @@ function query(table) {
   function run() {
     if (fakeState.error) return { data: null, error: { message: fakeState.error } };
     const me = fakeState.session?.user.id;
+    // 090 전 DB 흉내: 신뢰도 칸을 읽거나 그 칸으로 줄 세우면 없는 칸 오류, 평가 표는 없음
+    if (fakeState.trustMissing) {
+      if (table === 'build_ratings') return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.build_ratings' in the schema cache" } };
+      const col = /trust_(score|count|rank|sum)/.exec(`${logged.select ?? ''} ${(logged.order ?? []).join(' ')}`);
+      if (col) return { data: null, error: { code: '42703', message: `column builds.${col[0]} does not exist` } };
+    }
     if (table === 'user_blocks') return runBlocks(me);
     if (table === 'build_bookmarks') {
       if (fakeState.bookmarksMissing) return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.build_bookmarks' in the schema cache" } };
@@ -708,9 +757,7 @@ async function rpc(name, args) {
           const doc = Array.isArray(c.matchup_docs) ? c.matchup_docs[0] : c.matchup_docs;
           const inf = (b) => !!(Array.isArray(b.author) ? b.author[0] : b.author)?.influencer;
           const top = TABLES.builds.filter((b) => b.counter_id === c.id && b.status === 'approved' && !blocked.has(b.author_id))
-            .sort((a, b) => Number(inf(b)) - Number(inf(a)) || compareBuilds(
-              { up: a.up_count, down: a.down_count, created_at: a.created_at }, { up: b.up_count, down: b.down_count, created_at: b.created_at },
-            ))[0] ?? null;
+            .sort(compareTrust)[0] ?? null; // 090: 신뢰도순 (장인 먼저 없음)
           return {
             id: c.id, counter_champion: c.counter_champion, rank, summary: top?.summary || doc?.summary || '',
             top_build_id: top?.id ?? null, top_influencer: !!top && inf(top),
@@ -738,8 +785,8 @@ async function rpc(name, args) {
     const shown = pub.filter((b) => !(b.author_id && blocked.has(b.author_id)));
     const rec = args.p_sort !== 'recent';
     const t = (b) => Date.parse(b.created_at) || 0;
-    shown.sort((a, b) => (rec ? Number(!!au(b)?.influencer) - Number(!!au(a)?.influencer) || (b.up_count ?? 0) - (a.up_count ?? 0) : 0)
-      || t(b) - t(a) || b.id - a.id);
+    // 090: 신뢰도순(정렬 점수 → 평가 없음은 뒤 → 최신 → id) / 최신순 — 장인 먼저 없음
+    shown.sort((a, b) => (rec ? compareTrust(a, b) : 0) || t(b) - t(a) || b.id - a.id);
     const size = Math.min(Math.max(args.p_size ?? 20, 1), 100);
     const pages = Math.max(1, Math.ceil(shown.length / size));
     const pg = Math.min(Math.max(args.p_page ?? 1, 1), pages);
@@ -751,6 +798,7 @@ async function rpc(name, args) {
           const c = counterOf(b);
           return {
             id: b.id, name: b.name ?? null, seq: b.seq ?? null, max_skill: b.max_skill ?? null, up: b.up_count ?? 0, difficulty: b.difficulty ?? null,
+            ...(fakeState.trustMissing ? {} : { trust: b.trust_score ?? null }),
             created_at: b.created_at, target: c.target_champion, mine: c.counter_champion,
             author: a?.influencer ? { influencer: a.influencer, nickname: a.nickname ?? null, photo_path: a.photo_path ?? null } : null,
           };
@@ -1069,9 +1117,7 @@ async function rpc(name, args) {
     const authorOf = (b) => (Array.isArray(b.author) ? b.author[0] : b.author) ?? null;
     const pub = TABLES.builds.filter((b) => b.status === 'approved' && counterOf(b)?.status === 'approved' && mine.has(counterOf(b).counter_champion));
     const blockedIds = new Set(TABLES.user_blocks.filter((k) => k.blocker_id === me).map((k) => k.blocked_id));
-    const shown = pub.filter((b) => !blockedIds.has(b.author_id))
-      .sort((a, b) => Number(!!authorOf(b)?.influencer) - Number(!!authorOf(a)?.influencer) || (b.up_count ?? 0) - (a.up_count ?? 0)
-        || String(b.created_at).localeCompare(String(a.created_at)) || b.id - a.id);
+    const shown = pub.filter((b) => !blockedIds.has(b.author_id)).sort(compareTrust); // 090 신뢰도순
     const pg = Math.max(1, Number(args.p_page) || 1);
     return {
       data: structuredClone({
@@ -1081,6 +1127,7 @@ async function rpc(name, args) {
           const c = counterOf(b);
           return {
             id: b.id, name: b.name ?? null, seq: b.seq ?? null, max_skill: b.max_skill ?? null, up: b.up_count ?? 0, created_at: b.created_at ?? null,
+            ...(fakeState.trustMissing ? {} : { trust: b.trust_score ?? null }),
             author_id: b.author_id ?? null, author: a ? { influencer: a.influencer ?? null, nickname: a.nickname ?? null, photo_path: a.photo_path ?? null } : null,
             target: c.target_champion, mine: c.counter_champion,
           };
@@ -1109,6 +1156,7 @@ async function rpc(name, args) {
         const author = Array.isArray(b.author) ? b.author[0] : b.author;
         return {
           id: b.id, name: b.name ?? null, seq: b.seq ?? null, max_skill: b.max_skill ?? null, up: b.up_count ?? 0, created_at: b.created_at ?? null,
+          ...(fakeState.trustMissing ? {} : { trust: b.trust_score ?? null }),
           author_id: b.author_id ?? null, influencer: author?.influencer ?? null, target: c.target_champion, mine: c.counter_champion, saved_at: r.created_at,
         };
       }).filter(Boolean);
@@ -1122,6 +1170,24 @@ async function rpc(name, args) {
     if (mineRows().length >= 500) return { data: null, error: { code: '23514', message: '저장은 500개까지 할 수 있습니다. 안 보는 빌드를 해제해 주세요.' } };
     TABLES.build_bookmarks.push({ user_id: me, build_id: b.id, created_at: new Date(Date.now() + TABLES.build_bookmarks.length).toISOString() });
     return { data: { saved: true, count: mineRows().length }, error: null };
+  }
+  if (name === 'rate_build') {
+    // 090 rate_build 흉내: 로그인 → 비회원 → 닉네임 → 0~100 → 공개 빌드 → 내 빌드 아님. 한 사람 한 빌드 한 줄(다시 매기면 고침)
+    if (fakeState.trustMissing) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.rate_build(p_build_id, p_score) in the schema cache' } };
+    if (fakeState.rpcError) return { data: null, error: { message: fakeState.rpcError, code: fakeState.rpcErrorCode } };
+    const me = fakeState.session?.user.id;
+    if (!me) return { data: null, error: { code: '42501', message: '로그인이 필요합니다.' } };
+    const p = TABLES.profiles.find((x) => x.id === me);
+    if (p?.is_guest) return { data: null, error: { code: '42501', message: '비회원은 평가할 수 없습니다. 구글·카카오를 연결하면 할 수 있습니다.' } };
+    if (!p?.nickname) return { data: null, error: { code: '42501', message: '닉네임을 정한 뒤에 평가할 수 있습니다.' } };
+    const score = args.p_score;
+    if (!Number.isInteger(score) || score < 0 || score > 100) return { data: null, error: { code: '23514', message: '평가 점수는 0~100 사이여야 합니다.' } };
+    const b = TABLES.builds.find((x) => x.id === args.p_build_id);
+    const c = b && (b.counter ?? TABLES.counters.find((k) => k.id === b.counter_id));
+    if (!b || b.status !== 'approved' || c?.status !== 'approved') return { data: null, error: { code: '23514', message: '공개된 빌드에만 평가할 수 있습니다.' } };
+    if (b.author_id === me) return { data: null, error: { code: '23514', message: '내 빌드는 평가할 수 없습니다.' } };
+    fakeRate(b.id, me, score);
+    return { data: { trust: b.trust_score, mine: score }, error: null };
   }
   if (name === 'vote_build') {
     // DB 함수처럼: 한 사람 한 표, null = 취소, 추천 수 다시 세기
@@ -2035,6 +2101,7 @@ function followRpc(name, args) {
     return {
       id: b.id, counter_id: b.counter_id, seq: b.seq, name: b.name, patch: b.patch, summary: b.summary,
       target_champion: b.counter.target_champion, counter_champion: b.counter.counter_champion, up_count: b.up_count, down_count: b.down_count,
+      ...(fakeState.trustMissing ? {} : { trust: b.trust_score ?? null, trust_rank: b.trust_rank ?? null }),
       created_at: b.created_at, updated_at: b.updated_at ?? b.created_at, editor_count: 0,
       author: p ? { id: p.id, nickname: p.nickname, influencer: p.influencer ?? null } : null,
       link: l ? { id: l.id, url: l.url, host: l.host, build_id: l.build_id, sort: l.sort } : null,
@@ -2099,6 +2166,7 @@ function followRpc(name, args) {
       items: all.slice((page - 1) * 20, page * 20).map((b) => ({
         id: b.id, counter_id: b.counter_id, seq: b.seq, name: b.name, patch: b.patch, summary: b.summary,
         target_champion: b.counter.target_champion, counter_champion: b.counter.counter_champion, up_count: b.up_count, down_count: b.down_count,
+        ...(fakeState.trustMissing ? {} : { trust: b.trust_score ?? null, trust_rank: b.trust_rank ?? null }), // 090 follow_build_card
         created_at: b.created_at, updated_at: b.updated_at ?? b.created_at, editor_count: 0,
         author: { id: p.id, nickname: p.nickname, influencer: p.influencer },
         link: (() => { const l = TABLES.ext_links.find((x) => x.build_id === b.id); return l ? { id: l.id, url: l.url, host: l.host, build_id: l.build_id, sort: l.sort } : null; })(),

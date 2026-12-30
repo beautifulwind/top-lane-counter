@@ -38,8 +38,9 @@ test('상대 3명: 겹치면 레넥톤 → 모데카이저 → 볼리베어로 �
   expect(opponentsFor('Renekton')).toEqual(['Gangplank', 'Darius', 'Yone']);
 });
 
-test('비어 있을 때: 인기 빌드와 상대 챔피언 사이, 안내 문구·카드 3장', async () => {
-  expect(HOME_SECTIONS.indexOf('vsRegulars')).toBe(1);
+test('비어 있을 때: 홈 맨 위(6-198에서 인기 빌드 top3를 없앴다), 상대 챔피언 앞, 안내 문구·카드 3장', async () => {
+  expect(HOME_SECTIONS.indexOf('vsRegulars')).toBe(0);
+  expect(HOME_SECTIONS.indexOf('vsRegulars')).toBeLessThan(HOME_SECTIONS.indexOf('champions'));
   start();
   const sec = await section();
   expect(sec.textContent).toContain(VS_GUIDE_EMPTY);

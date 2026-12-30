@@ -74,7 +74,7 @@ test('새 상대법(038): 두 챔피언을 고르고 첫 빌드를 채워 등록
   }]);
   expect(fakeState.inserts).toEqual([]); // 예전 승인 대기 제안은 쓰지 않는다
   expect(await screen.findByText('새 상대법을 등록했습니다.')).toBeDefined();
-  expect(screen.getByRole('tab', { name: '빌드 1 추천 0' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tab', { name: '빌드 1 신뢰도 평가 없음' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByText('사거리 싸움')).toBeDefined();
 });
 

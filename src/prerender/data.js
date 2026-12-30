@@ -16,10 +16,18 @@ const pausedUntil = { db: 0, ddragon: 0 };
 export const resetPause = () => { pausedUntil.db = 0; pausedUntil.ddragon = 0; };
 
 export function dataSource({ env, origin, waitUntil, fetch: get = fetch, caches: store = globalThis.caches }) {
-  async function json(source, url, init) {
+  // soft: 400(잘못된 요청 — 090 전 DB에 없는 칸 등)은 쉬지 않고 badRequest 오류로 던진다 → 부른 쪽이 예전 칸으로 다시 묻는다
+  async function json(source, url, init, soft = false) {
     if (Date.now() < pausedUntil[source]) throw new Error(`${source} 잠시 쉬는 중`);
+    let res;
     try {
-      const res = await get(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      res = await get(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (e) {
+      pausedUntil[source] = Date.now() + PAUSE_MS;
+      throw e;
+    }
+    if (soft && res.status === 400) throw Object.assign(new Error(`${source} 응답 400`), { badRequest: true });
+    try {
       if (!res.ok) throw new Error(`${source} 응답 ${res.status}`);
       return await res.json();
     } catch (e) {
@@ -43,7 +51,7 @@ export function dataSource({ env, origin, waitUntil, fetch: get = fetch, caches:
     return value;
   }
 
-  const db = (path, body) => {
+  const db = (path, body, soft = false) => {
     const base = env.VITE_SUPABASE_URL;
     const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
     if (!base || !key) throw new Error('Supabase 환경 변수가 없습니다');
@@ -51,7 +59,21 @@ export function dataSource({ env, origin, waitUntil, fetch: get = fetch, caches:
       method: body ? 'POST' : 'GET',
       headers: { apikey: key, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
-    });
+    }, soft);
+  };
+
+  // 090 신뢰도 칸: 먼저 넣어 묻고, 090 전 DB(400 — 없는 칸)면 이번 실행 동안은 빼고 묻는다
+  let trustOk = true;
+  const withTrust = async (make) => {
+    if (trustOk) {
+      try {
+        return await db(make(true), undefined, true);
+      } catch (e) {
+        if (!e.badRequest) throw e;
+        trustOk = false;
+      }
+    }
+    return db(make(false));
   };
 
   const latest = () => cached('champions', async () => {
@@ -80,10 +102,10 @@ export function dataSource({ env, origin, waitUntil, fetch: get = fetch, caches:
       for (const { target_champion: id } of await db('counters?select=target_champion&status=eq.approved&limit=1000')) counts.set(id, (counts.get(id) ?? 0) + 1);
       return [...counts];
     }),
-    /** 홈 「많이 찾는 상대법」 [{ target, mine }] — 화면(api/homePopular.js getPopularMatchups)과 같은 조회·순서 (6-186) */
+    /** 홈 「많이 찾는 상대법」 [{ target, mine }] — 화면(api/homePopular.js getPopularMatchups)과 같은 조회·순서 (6-186, 090 신뢰도순) */
     popularMatchups: () => cached('popular-matchups', async () => {
-      const rows = await db('builds?select=id,counter:counters!builds_counter_id_fkey!inner(target_champion,counter_champion,status)'
-        + `&status=eq.approved&counter.status=eq.approved&order=up_count.desc,created_at.desc,id.desc&limit=${POPULAR_MATCHUP_FETCH}`);
+      const rows = await withTrust((trust) => 'builds?select=id,counter:counters!builds_counter_id_fkey!inner(target_champion,counter_champion,status)'
+        + `&status=eq.approved&counter.status=eq.approved&order=${trust ? 'trust_rank.desc.nullslast,' : ''}created_at.desc,id.desc&limit=${POPULAR_MATCHUP_FETCH}`);
       if (!Array.isArray(rows)) throw new Error('많이 찾는 상대법 응답이 이상합니다');
       return pickPopularMatchups(rows.map((b) => b.counter).filter((c) => c?.status === 'approved'));
     }),
@@ -95,8 +117,9 @@ export function dataSource({ env, origin, waitUntil, fetch: get = fetch, caches:
     }),
     /** 공개 상대법 한 건과 공개 빌드들. 등록되지 않았으면 null */
     matchup: (target, mine) => cached(`matchup/${target}/${mine}`, async () => {
-      const rows = await db('counters?select=id,matchup_docs(summary,level_notes,lane_cautions),'
-        + 'builds(id,name,seq,summary,level_notes,lane_cautions,up_count,down_count,created_at,author:profiles!builds_author_id_fkey(influencer))'
+      // 090: 빌드 순서는 신뢰도순(html.js pickBuild) — 추천 수는 읽지 않는다
+      const rows = await withTrust((trust) => 'counters?select=id,matchup_docs(summary,level_notes,lane_cautions),'
+        + `builds(id,name,seq,summary,level_notes,lane_cautions,created_at${trust ? ',trust_score,trust_rank' : ''},author:profiles!builds_author_id_fkey(influencer))`
         + `&target_champion=eq.${target}&counter_champion=eq.${mine}&status=eq.approved&builds.status=eq.approved&limit=1`);
       if (!Array.isArray(rows)) throw new Error('상대법 응답이 이상합니다');
       return rows[0] ?? null;

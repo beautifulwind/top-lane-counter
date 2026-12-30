@@ -2043,3 +2043,76 @@ a.member-link:hover .user-nick, a.member-link:focus-visible .user-nick { text-de
 .noti-icon.reply { color: var(--brand-dark); }
 .noti-icon.thumb { color: var(--brand); }
 .noti-icon.follow { color: var(--text); }
+
+/* ---------------- 090 빌드 신뢰도 (SPEC 6-198) ---------------- */
+/* 빌드 상세: 목차 | 신뢰도 막대 2칸 줄 (600px 미만은 목차 위·막대 아래로 세로) */
+.toc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--gap-md); align-items: stretch; margin-top: var(--gap-md); }
+.toc-row .toc { display: block; margin-top: 0; }
+.trust-bar { min-width: 0; padding: var(--pad-box) var(--pad-card) var(--gap-sm); border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.trust-bar-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--gap-sm); }
+.trust-bar-title { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-black); }
+/* 오른쪽 위 점수 (크게) */
+.trust-bar-score { color: var(--brand-dark); font-size: var(--fs-2xl); font-weight: var(--fw-black); line-height: var(--lh-none); font-variant-numeric: tabular-nums; }
+.trust-bar.is-empty .trust-bar-score { color: var(--muted); }
+.trust-bar-track { position: relative; height: 14px; margin: var(--gap-md) 0 0; border-radius: var(--radius-pill); background: var(--field); }
+.trust-bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-pill); background: var(--brand); }
+.trust-bar.is-empty .trust-bar-track { height: 28px; border: 1px dashed var(--line-hover); background: transparent; display: flex; align-items: center; justify-content: center; }
+.trust-bar-none { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
+/* 0·25·50·75·100 눈금선 (막대 위아래로 조금 나온다) */
+.trust-tick { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--line-hover); transform: translateX(-0.5px); }
+.trust-tick:first-of-type { transform: none; }
+.trust-tick:last-of-type { transform: translateX(-1px); }
+.trust-marks { position: relative; list-style: none; margin: var(--gap-xs) 0 0; padding: 0; height: 32px; color: var(--muted); font-size: var(--fs-xs); line-height: var(--lh-tight); }
+.trust-mark { position: absolute; top: 0; width: 18%; text-align: center; transform: translateX(-50%); word-break: keep-all; }
+.trust-mark:first-child { width: 16%; text-align: left; transform: none; }
+.trust-mark:last-child { width: 16%; }
+.trust-mark:last-child { text-align: right; transform: translateX(-100%); }
+
+/* 막대 아래 평가 칸: 아직 평가 안 한 사람에게만 주황 안내 상자 */
+.trust-rate { margin-top: var(--gap-md); }
+.trust-ask, .trust-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-sm) var(--gap-md); padding: var(--pad-box) var(--pad-card); border: 1px solid var(--brand); border-radius: var(--radius); background: var(--brand-tint); }
+.trust-ask p, .trust-help p { margin: 0; }
+.trust-help { flex-direction: column; align-items: flex-start; }
+.trust-help:focus { outline: none; }
+.trust-help-title { font-weight: var(--fw-bold); }
+.trust-help-actions { display: flex; flex-wrap: wrap; gap: var(--gap-sm); }
+.trust-mine { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.trust-mine strong { color: var(--text); }
+.trust-saved { margin: var(--gap-sm) 0 0; color: var(--brand-dark); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.trust-form { display: grid; gap: var(--gap-sm); padding: var(--pad-box) var(--pad-card); border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.trust-form-label { display: flex; align-items: baseline; gap: var(--gap-sm); font-size: var(--fs-sm); }
+.trust-form-value { color: var(--brand-dark); font-size: var(--fs-xl); font-weight: var(--fw-black); font-variant-numeric: tabular-nums; }
+.trust-form-mark { color: var(--muted); }
+.trust-form-actions { display: flex; gap: var(--gap-sm); }
+/* 0~100 슬라이더: 줄 높이 44(누르기 쉬운 칸), 손잡이 28 (폰 44) */
+.trust-slider { width: 100%; height: var(--tap-min); margin: 0; background: transparent; accent-color: var(--brand); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.trust-slider::-webkit-slider-runnable-track { height: 8px; border-radius: var(--radius-pill); background: var(--field); }
+.trust-slider::-moz-range-track { height: 8px; border-radius: var(--radius-pill); background: var(--field); }
+.trust-slider::-moz-range-progress { height: 8px; border-radius: var(--radius-pill); background: var(--brand); }
+.trust-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 28px; height: 28px; margin-top: -10px; border: 2px solid var(--bg); border-radius: 50%; background: var(--brand); }
+.trust-slider::-moz-range-thumb { width: 28px; height: 28px; border: 2px solid var(--bg); border-radius: 50%; background: var(--brand); }
+/* 빌드 탭·[더보기]·목록 카드의 신뢰도 숫자 (예전 추천 수 자리) */
+.trust-score { display: inline-flex; align-items: baseline; gap: var(--gap-xs); font-variant-numeric: tabular-nums; }
+.trust-score-label { font-size: var(--fs-xs); }
+.trust-score:not(.none) > [aria-hidden="true"]:not(.trust-score-label) { color: var(--brand-dark); font-weight: var(--fw-bold); }
+.build-tab.on .trust-score > [aria-hidden="true"], .build-pick.on .trust-score > [aria-hidden="true"] { color: inherit; }
+
+/* 운영자 일괄 평가 /admin/rate */
+.rate-filter { display: flex; align-items: center; gap: var(--gap-sm); margin-top: var(--gap-md); }
+.rate-filter select { min-height: var(--tap-min); }
+.rate-list { list-style: none; margin: 0; padding: 0; }
+.rate-row { display: grid; gap: var(--gap-xs); padding: var(--gap-md) 0; }
+.rate-row + .rate-row { border-top: 1px solid var(--line); }
+.rate-summary { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.rate-form { display: flex; align-items: center; gap: var(--gap-sm); }
+.rate-form .trust-slider { flex: 1; min-width: 0; }
+.rate-number { width: 72px; min-height: var(--tap-min); padding: 0 var(--gap-sm); border: 1px solid var(--line-hover); border-radius: var(--radius-sm); text-align: center; }
+
+@media (max-width: 599px) {
+  .toc-row { grid-template-columns: minmax(0, 1fr); }
+  .trust-marks { font-size: 11px; height: 42px; } /* 좁은 폰: 눈금 글씨가 두세 줄로 접힌다 */
+  .trust-slider::-webkit-slider-thumb { width: 44px; height: 44px; margin-top: -18px; }
+  .trust-slider::-moz-range-thumb { width: 44px; height: 44px; }
+  .rate-form { flex-wrap: wrap; }
+  .rate-form .trust-slider { flex-basis: 100%; }
+}

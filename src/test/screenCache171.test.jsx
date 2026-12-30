@@ -1,6 +1,6 @@
 // SPEC 6-171: 화면 데이터 기억 (stale-while-revalidate) — 공개 화면(홈 챔피언·챔피언 상대법 목록·상대법·/builds)과 칭호 정보
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
@@ -13,6 +13,7 @@ import { TITLE_INFO_KEEP_MS, TITLE_INFO_STORAGE_KEY, loadTitleInfo, resetTitleIn
 import * as analytics from '../lib/analytics';
 import { hideBuild, voteBuild } from '../api/builds';
 import { saveBuild } from '../api/bookmarks';
+import { rateBuild } from '../api/ratings';
 import { blockUser } from '../api/blocks';
 import { reportWiki } from '../api/wikiReports';
 import { setBuildLink } from '../api/links';
@@ -131,6 +132,7 @@ const left = () => KEYS.filter((k) => readScreenCache(k, 1e12) !== undefined);
 test.each([
   ['빌드 숨김(hide_build)', () => { fakeLogin('u-op', { role: 'admin', level: 0 }); return hideBuild(102, '장난'); }],
   ['추천(vote_build)', () => { fakeLogin('u-old'); return voteBuild(102, 1); }],
+  ['신뢰도 평가(rate_build, 090)', () => { fakeLogin('u-old'); return rateBuild(102, 40); }],
   ['차단', () => { fakeLogin('u-old'); return blockUser('u-old', 'u-102'); }],
   ['오류 신고', () => { fakeLogin('u-old'); return reportWiki({ counterId: 1, reason: 'wrong' }); }],
   ['빌드 링크', () => { fakeLogin('u-102', { influencer: 'creator' }); return setBuildLink(102, 'https://chzzk.naver.com/video/1').catch(() => {}); }],
@@ -217,24 +219,27 @@ test('차단한 사람의 빌드는 저장된 값으로 그려도 화면에서 �
   await waitFor(() => expect(screen.queryByRole('article', { name: '빌드: 탑고수' })).toBeNull());
 });
 
-test('사용자 A의 내 표가 사용자 B에게 보이지 않고, 로그아웃·계정 전환이면 저장을 전부 지운다', async () => {
+test('사용자 A의 내 평가(090)가 사용자 B에게 보이지 않고, 로그아웃·계정 전환이면 저장을 전부 지운다', async () => {
   fakeLogin('u-old');
   start(`${MATCHUP}?build=102`);
-  const card = await screen.findByRole('article', { name: '빌드: 탑고수' });
-  fireEvent.click(within(card).getByRole('button', { name: /추천 5/ }));
-  await waitFor(() => expect(within(card).getByRole('button', { name: /추천 6/ }).getAttribute('aria-pressed')).toBe('true'));
+  await screen.findByRole('article', { name: '빌드: 탑고수' });
+  fireEvent.click(screen.getByRole('button', { name: '평가하기' }));
+  fireEvent.change(screen.getByRole('slider'), { target: { value: '77' } });
+  fireEvent.click(screen.getByRole('button', { name: '저장' }));
+  expect(await screen.findByText('고치기')).toBeDefined();
+  expect(document.querySelector('.trust-mine').textContent).toContain('내 평가 77');
   cleanup();
-  start(`${MATCHUP}?build=102`); // A가 다시 열기 (추천 뒤 지웠으니 새로 받아 내 표 그대로)
-  const again = await screen.findByRole('article', { name: '빌드: 탑고수' });
-  expect(within(again).getByRole('button', { name: /추천 6/ }).getAttribute('aria-pressed')).toBe('true');
+  start(`${MATCHUP}?build=102`); // A가 다시 열기 (평가 뒤 지웠으니 새로 받아 내 평가 그대로)
+  await screen.findByRole('article', { name: '빌드: 탑고수' });
+  await waitFor(() => expect(document.querySelector('.trust-mine')?.textContent).toContain('내 평가 77'));
   expect(screenCacheKeys().some((k) => k.includes('u-old'))).toBe(true);
   await logout();
   await waitFor(() => expect(screenCacheKeys().some((k) => k.includes('u-old'))).toBe(false)); // 로그아웃 뒤 다시 받은 비로그인 값만 남을 수 있다
   cleanup();
   fakeLogin('u-new');
   start(`${MATCHUP}?build=102`);
-  const b = await screen.findByRole('article', { name: '빌드: 탑고수' });
-  expect(within(b).getByRole('button', { name: /추천 6/ }).getAttribute('aria-pressed')).toBe('false');
+  await screen.findByRole('article', { name: '빌드: 탑고수' });
+  expect(document.querySelector('.trust-mine')).toBeNull(); // B에게 A의 평가는 없다
 });
 
 test('계정 전환(A → B, 로그아웃 없이)도 저장을 전부 지운다', async () => {

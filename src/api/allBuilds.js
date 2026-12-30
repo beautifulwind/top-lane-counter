@@ -8,23 +8,26 @@ import { db } from './supabase';
 import { publicBuilds, setPublicBuildCount } from './buildCount';
 import { compareAllBuilds, compareRecentBuilds } from '../lib/wikiBuild';
 import { cleanDifficulty } from '../lib/difficulty';
+import { cleanTrust } from '../lib/trust';
+import { withTrust } from './ratings';
 
 export const PAGE_SIZE = 1000;
 const COLS_BASE = 'id, name, seq, max_skill, up_count, created_at, author_id, difficulty'; // difficulty: 071 난이도 별점 (6-104)
-const COLS = `${COLS_BASE}, author:profiles!builds_author_id_fkey(influencer, nickname, photo_path)`;
-const COLS_NO_PHOTO = `${COLS_BASE}, author:profiles!builds_author_id_fkey(influencer, nickname)`; // 062(프로필 사진) 실행 전 DB
+const TRUST_COLS = ', trust_score, trust_rank'; // 090 신뢰도 (없는 DB면 withTrust가 빼고 다시 묻는다)
+const COLS = (trust) => `${COLS_BASE}${trust ? TRUST_COLS : ''}, author:profiles!builds_author_id_fkey(influencer, nickname, photo_path)`;
+const COLS_NO_PHOTO = (trust) => `${COLS_BASE}${trust ? TRUST_COLS : ''}, author:profiles!builds_author_id_fkey(influencer, nickname)`; // 062(프로필 사진) 실행 전 DB
 
-/** [{ id, name, seq, max_skill, up, difficulty, created_at, author_id, author: { influencer, nickname, photo_path } | null, target, mine }] — 정렬까지 끝난 것 */
+/** [{ id, name, seq, max_skill, up, trust, trust_rank, difficulty, created_at, author_id, author: { influencer, nickname, photo_path } | null, target, mine }] — 정렬까지 끝난 것 */
 export async function getAllPublicBuilds() {
   const rows = [];
   let cols = COLS;
+  const page = (from) => withTrust((trust) => publicBuilds(cols(trust), 'target_champion, counter_champion, status')
+    .order('id', { ascending: true }).range(from, from + PAGE_SIZE - 1));
   for (let from = 0; ; from += PAGE_SIZE) {
-    let { data, error } = await publicBuilds(cols, 'target_champion, counter_champion, status')
-      .order('id', { ascending: true }).range(from, from + PAGE_SIZE - 1);
+    let { data, error } = await page(from);
     if (error && cols === COLS && from === 0) {
       cols = COLS_NO_PHOTO;
-      ({ data, error } = await publicBuilds(cols, 'target_champion, counter_champion, status')
-        .order('id', { ascending: true }).range(from, from + PAGE_SIZE - 1));
+      ({ data, error } = await page(from));
     }
     if (error) throw new Error(`빌드 목록을 불러오지 못했습니다. (${error.message})`);
     rows.push(...data);
@@ -35,12 +38,13 @@ export async function getAllPublicBuilds() {
     .map((b) => {
       const a = Array.isArray(b.author) ? b.author[0] : b.author;
       return {
-        id: b.id, name: b.name ?? null, seq: b.seq ?? null, max_skill: b.max_skill ?? null, up: b.up_count ?? 0, difficulty: cleanDifficulty(b.difficulty),
+        id: b.id, name: b.name ?? null, seq: b.seq ?? null, max_skill: b.max_skill ?? null, up: b.up_count ?? 0,
+        trust: cleanTrust(b.trust_score), trust_rank: b.trust_rank ?? null, difficulty: cleanDifficulty(b.difficulty),
         created_at: b.created_at, author_id: b.author_id ?? null, author: a ? { influencer: a.influencer ?? null, nickname: a.nickname ?? null, photo_path: a.photo_path ?? null } : null,
         target: b.counter.target_champion, mine: b.counter.counter_champion,
       };
     })
-    .sort(compareAllBuilds); // 기본(추천순). 「최신순」 칩은 화면에서 다시 나열한다 (칩을 바꿔도 다시 받지 않음)
+    .sort(compareAllBuilds); // 기본(신뢰도순, 090). 「최신순」 칩은 화면에서 다시 나열한다 (칩을 바꿔도 다시 받지 않음)
   setPublicBuildCount(list.length); // 배지 = 목록 개수 (차단으로 숨긴 것도 포함한 전체)
   return list;
 }
@@ -48,7 +52,7 @@ export async function getAllPublicBuilds() {
 /** 6-154: 한 쪽 개수 - 화면 쪽 번호(components/Pagination BUILD_PAGE_SIZE)와 같아야 한다(검사로 확인). api가 화면 모듈을 불러오지 않게 따로 적는다 */
 export const ALL_BUILDS_PAGE_SIZE = 20;
 
-/** 6-154: 전체 빌드 목록 한 쪽을 다시 쓰는 시간 (추천 수가 바뀌어도 길어야 1분 늦게 보인다) */
+/** 6-154: 전체 빌드 목록 한 쪽을 다시 쓰는 시간 (남의 평가로 점수가 바뀌어도 길어야 1분 늦게 보인다) */
 export const ALL_BUILDS_CACHE_MS = 60 * 1000;
 
 let pageCache = new Map(); // key → { at, promise }
@@ -61,7 +65,7 @@ export function invalidateAllBuilds() {
 }
 
 const fresh = (e) => e && Date.now() - e.at < ALL_BUILDS_CACHE_MS;
-const sortKey = (sort) => (sort === 'recent' ? 'recent' : 'recommended');
+const sortKey = (sort) => (sort === 'recent' ? 'recent' : 'recommended'); // 'recommended' = 신뢰도순 (085·090 함수의 옛 이름 그대로)
 const pageNo = (page) => {
   const n = Number.parseInt(page ?? '', 10);
   return Number.isFinite(n) && n >= 1 ? n : 1;
@@ -75,6 +79,7 @@ const fromServer = (b) => {
   const a = b.author && typeof b.author === 'object' ? b.author : null;
   return {
     id: b.id, name: b.name ?? null, seq: b.seq ?? null, max_skill: b.max_skill ?? null, up: Number(b.up ?? 0) || 0,
+    trust: cleanTrust(b.trust), // 090: 화면 점수 (090 전 DB면 칸이 없어 null → 「-」)
     difficulty: cleanDifficulty(b.difficulty), created_at: b.created_at, author_id: null,
     author: a ? { influencer: a.influencer ?? null, nickname: a.nickname ?? null, photo_path: a.photo_path ?? null } : null,
     target: b.target, mine: b.mine,

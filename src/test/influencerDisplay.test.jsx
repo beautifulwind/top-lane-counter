@@ -78,7 +78,7 @@ test('장인 빌드: 처음 만든 분이 장인이면 탭\u00B7제목 앞에 "�
   fakeState.editorCounts = { 102: 2, 103: 0 };
   start(MATCHUP);
   await screen.findByText(/퀸으로 다리우스 이기는 법/);
-  expect(tabs()).toEqual(['장인 빌드 정복자 딜교형 추천 5', '장인 빌드 추천 2', '빌드 1 추천 1', '빌드 5 추천 0']);
+  expect(tabs()).toEqual(['장인 빌드 정복자 딜교형 80신뢰도 80', '장인 빌드 70신뢰도 70', '빌드 1 60신뢰도 60', '빌드 5 -신뢰도 평가 없음']);
   expect(fakeState.rpcCalls).toContainEqual({ name: 'build_editor_counts', args: { p_counter: 1 } });
   const title = screen.getByRole('heading', { level: 3 });
   expect(title.textContent).toBe('장인 빌드 정복자 딜교형 이후 2명이 수정했습니다');
@@ -88,7 +88,7 @@ test('장인 빌드: 처음 만든 분이 장인이면 탭\u00B7제목 앞에 "�
   expect(author.querySelector('.inf-tag')).not.toBeNull();
   expect(author.querySelector('.user-lv, .title-badge, .origin-badge')).toBeNull();
 
-  fireEvent.click(screen.getByRole('tab', { name: /^장인 빌드 추천 2/ }));
+  fireEvent.click(screen.getByRole('tab', { name: '장인 빌드 신뢰도 70' }));
   expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('장인 빌드'); // 아무도 안 고쳤으면 수 없음
 });
 
@@ -96,7 +96,7 @@ test('장인이 아니면(해제\u00B7탈퇴 포함) 라벨이 없다', async ()
   fakeState.editorCounts = { 102: 4 };
   start(MATCHUP);
   await screen.findByText(/퀸으로 다리우스 이기는 법/);
-  expect(tabs()[0]).toBe('빌드 2 추천 5');
+  expect(tabs()[0]).toBe('빌드 2 80신뢰도 80');
   expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('빌드 2');
   expect(document.querySelector('.inf-build-tag')).toBeNull();
 });
