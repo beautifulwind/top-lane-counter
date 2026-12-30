@@ -2,6 +2,7 @@
 -- 082 champion_counters_page: 모양·권한(비로그인·로그인 가능, public 회수), 읽기 함수 70 · 쓰기 함수 105/31/74 그대로,
 --   정렬(sort_order → id)·순위(rank는 검색과 상관없이 전체 순위)·쪽 나누기(크기 기본 20, 1~100)·상대 챔피언 필터,
 --   맨 앞 빌드(장인 먼저 → 추천 → 점수 → 최신, 화면 withTopBuild와 같음)·요약(빌드 → 문서 → ''),
+--   090: 맨 앞 빌드 순서가 신뢰도순(trust_rank → 최신, 장인 먼저 없음)으로 바뀌어 검사는 집계 칸에 신뢰도를 넣고 본다.
 --   보이는 범위(숨김·대기·거절 상대법 제외, 숨김·대기·거절·재검토 빌드 제외, 차단한 사람 빌드 제외, 탈퇴 작성자 빌드는 후보, 활동 제한 중인 작성자도 그대로),
 --   부른 사람마다 RLS로 읽은 결과(지금 화면이 받는 것)와 같음, 다른 함수 지문 그대로, 되돌리기 블록으로 081 상태, 다시 실행하면 멈춤
 \set ON_ERROR_STOP 1
@@ -79,7 +80,7 @@ create function pg_temp.expect(tgt text) returns text language sql stable as $$
       from public.builds b left join public.profiles p on p.id = b.author_id
      where b.counter_id in (select id from c) and b.status = 'approved'
        and (b.author_id is null or b.author_id not in (select blocked_id from blk))
-     order by b.counter_id, (p.influencer is not null) desc, b.up_count desc, b.up_count - b.down_count desc, b.created_at desc, b.id desc)
+     order by b.counter_id, b.trust_rank desc nulls last, b.created_at desc, b.id desc) -- 090: 신뢰도순 (장인 먼저 없음)
   select coalesce(string_agg(c.counter_champion || ':' || coalesce(top.id::text, '-') || ':' || coalesce(nullif(top.summary, ''), nullif(d.summary, ''), '')
                              || ':' || (top.influencer is not null)::text, '|' order by c.sort_order, c.id), '')
     from c left join top on top.counter_id = c.id left join public.matchup_docs d on d.counter_id = c.id $$;
@@ -140,6 +141,13 @@ alter table public.builds enable trigger builds_check_new;
 create temp table bid as select p.summ, b.id from plan p join public.counters c on c.target_champion = p.tgt and c.counter_champion = p.cnt
   join public.builds b on b.counter_id = c.id and b.summary is not distinct from p.summ and b.author_id is not distinct from p.author and b.up_count = p.up;
 grant select on bid to anon, authenticated;
+-- 090: 맨 앞 빌드가 「장인 → 추천 → 점수 → 최신」에서 「신뢰도 정렬 점수 → 최신」으로 바뀌었다.
+--   아래 082 기대 순서가 그대로 뜻을 갖도록 집계 칸에 신뢰도를 넣는다(평가 1명씩): 장인 빌드는 60을 더 받은 「높은 점수」라서 앞이고(장인이라서가 아님),
+--   추천·점수가 같은 빌드는 신뢰도도 같아 최신이 앞. 평가 표 build_ratings 검사는 build_trust_test.
+update public.builds b set trust_count = 1,
+       trust_sum = least(100, case when p.influencer is not null then 60 else 0 end + b.up_count * 5 + (b.up_count - b.down_count))
+  from public.builds b2 left join public.profiles p on p.id = b2.author_id
+ where b2.id = b.id;
 select t.ok('검사 데이터: 빌드 22개, 요약이 빈 빌드 2개(트리거가 문서 요약으로 채우지 않음)',
   (select count(*) from bid) = 22 and (select count(*) from bid where summ = '') = 2);
 
@@ -154,7 +162,7 @@ select t.ok('권한: 비로그인·로그인 실행 가능, public 회수',
   and has_function_privilege('authenticated', 'public.champion_counters_page(text, text[], integer, integer)', 'execute')
   and not exists (select 1 from pg_proc p, unnest(p.proacl) a where p.oid = 'public.champion_counters_page(text, text[], integer, integer)'::regprocedure and a::text like '=%'));
 select t.ok('함수 수: 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75(083 포함) · 읽기 71 → 72(084 member_pages_open·085 all_builds_page 포함 74) (' || pg_temp.counts() || ')',
-  pg_temp.counts() = '107/32/75/75' and not exists (select 1 from public.restriction_exemptions where name like 'champion_counters_page%'));
+  pg_temp.counts() = '108/33/75/75' and not exists (select 1 from public.restriction_exemptions where name like 'champion_counters_page%'));
 select pg_temp.fn_fp() as fn0 \gset
 
 -- ===== 2. 순서·쪽 나누기 =====
@@ -199,7 +207,7 @@ select t.ok('빈 배열은 0개 / null은 전체',
 set role anon;
 select pg_temp.page(null, 'Garen', array['CntC', 'CntF', 'CntI', 'CntL', 'CntO', 'CntR', 'CntU', 'CntX', 'CntA', 'CntD', 'CntB']) as g0 \gset
 reset role;
-select t.ok('비로그인 요약·장인 칩: 장인 먼저(C) · 점수(F) · 최신(I) · 공개 빌드만, 빈 요약이면 문서(L) · 빌드 없으면 문서(O) · 둘 다 없으면 빈 값(R·B) · 차단 없음(U) · 장인 빈 요약이면 문서 요약 + 칩(X) · 탈퇴 작성자(A) · 활동 제한 작성자(D)',
+select t.ok('[090 신뢰도순] 비로그인 요약·장인 칩: 신뢰도 높은 장인 빌드(C) · 신뢰도(F) · 최신(I) · 공개 빌드만, 빈 요약이면 문서(L) · 빌드 없으면 문서(O) · 둘 다 없으면 빈 값(R·B) · 차단 없음(U) · 장인 빈 요약이면 문서 요약 + 칩(X) · 탈퇴 작성자(A) · 활동 제한 작성자(D)',
   pg_temp.line(:'g0') = 'CntC:inf1:true|CntF:good:false|CntI:new:false|CntL:doc-l:false|CntO:doc-o:false|CntR::false|CntU:bl:false|CntX:doc-x:true|CntA:gone:false|CntD:r9:false|CntB::false');
 select t.ok('맨 앞 빌드 id: C=inf1 · L=요약 빈 공개 빌드 · O·R=null · X=장인 빌드',
   (pg_temp.item(:'g0', 'CntC') ->> 'top_build_id')::bigint = (select id from bid where summ = 'inf1')
@@ -245,7 +253,7 @@ select t.ok('부른 사람 권한(RLS)으로 표를 읽어 화면 규칙으로 �
 begin;
 drop function public.champion_counters_page(text, text[], integer, integer);
 select t.ok('되돌리기: 함수 없음 · 쓰기 107/32/75 · 읽기 73(083·084·085 포함) · 다른 함수 지문 그대로 (' || pg_temp.counts() || ')',
-  to_regprocedure('public.champion_counters_page(text, text[], integer, integer)') is null and pg_temp.counts() = '107/32/75/74' and pg_temp.fn_fp() = :'fn0');
+  to_regprocedure('public.champion_counters_page(text, text[], integer, integer)') is null and pg_temp.counts() = '108/33/75/74' and pg_temp.fn_fp() = :'fn0');
 rollback;
 select t.fails('082를 한 번 더 실행하면 멈춤 (082 파일의 실행 전 확인 그대로)', $q$do $chk$
 begin

@@ -8,7 +8,6 @@ import { trackEvent } from '../lib/analytics';
 import BuildCountBadge from '../components/BuildCountBadge';
 import BuildSearch from '../components/BuildSearch';
 import HomeInfluencers from '../components/HomeInfluencers';
-import HomePopularBuilds from '../components/HomePopularBuilds';
 import HomeVsRegulars from '../components/HomeVsRegulars';
 import NicknameNudge from '../components/NicknameNudge';
 import { CHAMP_ORDER_WAIT_MS, CHAMP_VISIBLE_ROWS, HOME_SECTIONS, gridColumnCount } from '../lib/homeLayout';
@@ -115,7 +114,6 @@ export default function Home() {
   const shown = folded ? filtered.slice(0, limit) : filtered; // 접힌 줄은 그리지 않아 키보드 초점·스크린리더에서도 빠진다
 
   const sections = {
-    popular: <HomePopularBuilds key="popular" />,
     vsRegulars: <HomeVsRegulars key="vsRegulars" champions={champions} pending={!champions && !error} />,
     champions: (champions || !error) ? (
       <section className="section" key="champions">

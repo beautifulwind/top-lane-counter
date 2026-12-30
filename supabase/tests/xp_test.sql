@@ -134,6 +134,7 @@ select t.ok('다시 공개 +30', pg_temp.xp(:'D') = 30);
 
 -- ===================================================================
 -- 4. 추천: +2, 처음 누른 것만, 하루 +40 상한, 취소해도 회수 안 함
+--    090: 090 뒤에 누른 추천(옛 앱)은 경험치 없음(새 기록은 first_up = false). 090 전에 받은 추천 경험치는 그대로 → 아래는 090 전 기록을 흉내 내어 확인
 -- ===================================================================
 set role authenticated;
 do $$
@@ -145,7 +146,13 @@ begin
   end loop;
 end $$;
 reset role;
-select t.ok('추천 22개 → 하루 상한 +40 (20개분)', pg_temp.xp(:'D') = 70
+select t.ok('[090] 지금 누른 추천 22개: 경험치 없음 (기록은 남고 「처음 추천」 표시 없음)', pg_temp.xp(:'D') = 30
+  and (select count(*) from xp_events where user_id = :'D' and type = 'vote') = 0
+  and (select count(*) = 22 and not bool_or(first_up) from build_vote_log where build_id = (select v from ids where k = 'dbuild')));
+-- 090 전에 누른 추천 흉내: 기록에 「처음 추천」을 직접 표시하고 다시 계산
+update build_vote_log set first_up = true where build_id = (select v from ids where k = 'dbuild') and new_value = 1;
+select public.recalc_all_xp();
+select t.ok('090 전 추천 22개 → 하루 상한 +40 (20개분) — 예전 추천 경험치는 그대로 계산됨', pg_temp.xp(:'D') = 70
   and (select count(*) = 20 from xp_events where user_id = :'D' and type = 'vote'));
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000101';
@@ -156,16 +163,31 @@ reset role;
 select t.ok('취소·다시 추천·비추천 반복: 늘지도 줄지도 않음', pg_temp.xp(:'D') = 70
   and (select count(*) = 1 from build_vote_log where voter_id = '00000000-0000-0000-0000-000000000101' and first_up));
 
--- 장군 (기준을 잠깐 낮춰 확인): 공개 중인 빌드의 지금 추천 21개
-update xp_rules set value = 21 where key = 'title_general';
+-- 장군 (090, 기준을 잠깐 낮춰 확인): 공개 중인 빌드에 평가한 사람 2명 이상 + 평균 70 이상. 추천 수(21)는 보지 않는다
+update xp_rules set value = 2 where key = 'title_general';
 select public.recalc_all_xp();
-select t.ok('장군: 지금 추천 21 ≥ 21', 'general' = any (pg_temp.titles(:'D')));
+select t.ok('[090] 장군: 추천이 21개여도 평가가 없으면 없음', not ('general' = any (pg_temp.titles(:'D'))));
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000102';
-select vote_build((select v from ids where k = 'dbuild'), null);
+select rate_build((select v from ids where k = 'dbuild'), 80);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000103';
+select rate_build((select v from ids where k = 'dbuild'), 70);
 reset role;
-select t.ok('추천이 취소돼 20 → 장군 회수 (경험치는 그대로)', not ('general' = any (pg_temp.titles(:'D'))) and pg_temp.xp(:'D') = 70);
+select t.ok('[090] 장군: 평가 2명 · 평균 75 → 얻음 (평가하면 바로 다시 계산)', 'general' = any (pg_temp.titles(:'D')));
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000103';
+select rate_build((select v from ids where k = 'dbuild'), 50);
+reset role;
+select t.ok('[090] 평균 65로 내려감 → 장군 회수 (경험치는 그대로)', not ('general' = any (pg_temp.titles(:'D'))) and pg_temp.xp(:'D') = 70);
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000103';
+select rate_build((select v from ids where k = 'dbuild'), 60);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000104';
+select rate_build((select v from ids where k = 'dbuild'), 70);
+reset role;
+select t.ok('[090] 같은 사람은 1명: 103이 고쳐도 2명, 104가 더해져 3명 · 평균 70 → 다시 얻음', 'general' = any (pg_temp.titles(:'D')));
 update xp_rules set value = 100 where key = 'title_general';
+select public.recalc_all_xp();
 
 -- ===================================================================
 -- 5. 규칙 변경 → 다시 계산 (차이만 "규칙 변경")

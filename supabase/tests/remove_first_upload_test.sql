@@ -179,7 +179,7 @@ begin
     raise exception 'grant_kept_titles 본문이 076과 다릅니다(이미 077을 실행했거나 다른 변경이 있음). 실행을 멈춥니다. check_remove_first_upload_before.sql 1번을 알려 주세요.';
   end if;
   if md5(replace((select prosrc from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure), E'\r', ''))
-     <> 'd31e09d02d8344c09ec4adc3a2a00992' then
+     not in ('d31e09d02d8344c09ec4adc3a2a00992', '14a3f528ef5126a675b7e97eb0f669ed') then  -- 검사용: 090이 장군 조건을 바꾼 본문도 받는다
     raise exception 'sync_rewards 본문이 076과 다릅니다. 실행을 멈춥니다.';
   end if;
 end $$;
@@ -275,14 +275,14 @@ select t.ok('다른 칭호의 받은 줄·대표 칭호·모든 다른 알림(�
 select t.ok('grant_kept_titles만 077 본문(3370625…)으로, 나머지 함수 지문은 그대로(sync_rewards 포함)',
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.grant_kept_titles(uuid, boolean)'::regprocedure) = '3370625539c7ce4bd794a96b4609b03f'
   and pg_temp.fn_fp() = :'fn77'
-  and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure) = 'd31e09d02d8344c09ec4adc3a2a00992');
+  and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure) = '14a3f528ef5126a675b7e97eb0f669ed'); -- 090 본문
 select t.ok('grant_kept_titles 모양·권한 그대로 (integer, security definer, search_path, 아무도 실행 못 함)',
   (select pg_get_function_result(oid) = 'integer' and prosecdef and proconfig = array['search_path=""'] and array_to_string(proacl, ',') = 'postgres=X/postgres'
      from pg_proc where oid = 'public.grant_kept_titles(uuid, boolean)'::regprocedure));
 select t.ok('트리거: 제안 트리거 삭제, 빌드·상대법 트리거 그대로', not exists (select 1 from pg_trigger where tgname = 'edit_proposals_kept_titles')
   and (select count(*) from pg_trigger where tgname in ('builds_kept_titles', 'counters_kept_titles')) = 2);
 select t.ok('[085 all_builds_page 포함 +1] 쓰기 함수 107 / 첫 줄 검사 32 / 허용 목록 함수 75 / 읽기 함수 73(079·080·082·083·084 포함) / 허용 목록 지문 그대로 (' || pg_temp.counts() || ')',
-  pg_temp.counts() = :'cnt0' and pg_temp.counts() like '107/32/75/75/%');  -- 읽기 함수 70 = 077 때 66 + 079 my_following_cards + 080 2개 + 082 champion_counters_page, 쓰기 105/31/74 = 080 set_my_champion + 081 unselect_my_champion
+  pg_temp.counts() = :'cnt0' and pg_temp.counts() like '108/33/75/75/%');  -- 읽기 함수 70 = 077 때 66 + 079 my_following_cards + 080 2개 + 082 champion_counters_page, 쓰기 105/31/74 = 080 set_my_champion + 081 unselect_my_champion
 select t.ok('모든 사람 × 모든 알림 종류의 푸시 판정 지문 그대로', pg_temp.push_fp() = :'push0');
 select t.ok('지우는 동안 휴대폰 알림 호출 없음', (select count(*) from net.calls) = :calls0);
 

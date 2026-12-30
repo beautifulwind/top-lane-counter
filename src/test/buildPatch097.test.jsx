@@ -1,4 +1,4 @@
-// 6-97 (1.3 패치 1-B3): 커뮤니티 고정 공지 중복 제거 · /builds 정렬 칩(추천순·최신순) · 장인 빌드 카드의 닉네임·사진 · 공용 작성자 닉네임 칸(별점 자리)
+// 6-97 (1.3 패치 1-B3): 커뮤니티 고정 공지 중복 제거 · /builds 정렬 칩(추천순 → 090 신뢰도순·최신순) · 장인 빌드 카드의 닉네임·사진 · 공용 작성자 닉네임 칸(별점 자리)
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -102,9 +102,10 @@ const ids = () => rows().map((li) => Number(li.querySelector('a').getAttribute('
 
 function seed() {
   TABLES.builds = [
-    fakeBuild(201, user('일반A'), { up_count: 9, created_at: day(1), counter: GD, counter_id: 11 }),
-    fakeBuild(202, inf('장인B', 'u-202/p.jpg'), { up_count: 1, created_at: day(2), counter: GD, counter_id: 11 }),
-    fakeBuild(203, inf('장인C'), { up_count: 2, created_at: day(3), counter: GD, counter_id: 11 }),
+    // 090: 신뢰도순 기본 — 정렬 점수(trust_rank) 203 > 202 > 201, 204는 평가 없음(맨 뒤)
+    fakeBuild(201, user('일반A'), { up_count: 9, trust_count: 1, trust_score: 60, trust_rank: 51.6667, created_at: day(1), counter: GD, counter_id: 11 }),
+    fakeBuild(202, inf('장인B', 'u-202/p.jpg'), { up_count: 1, trust_count: 2, trust_score: 80, trust_rank: 58.5714, created_at: day(2), counter: GD, counter_id: 11 }),
+    fakeBuild(203, inf('장인C'), { up_count: 2, trust_count: 3, trust_score: 90, trust_rank: 65, created_at: day(3), counter: GD, counter_id: 11 }),
     fakeBuild(204, user('일반D'), { up_count: 3, created_at: day(4), counter: GD, counter_id: 11 }),
     fakeBuild(207, inf('숨김장인', 'u-207/p.jpg'), { up_count: 50, created_at: day(9), counter: HIDDEN, counter_id: 13 }),
     fakeBuild(208, inf('대기장인'), { status: 'pending', up_count: 99, created_at: day(9), counter: GD, counter_id: 11 }),
@@ -120,27 +121,28 @@ test('최신순 비교: 만든 때 최신 먼저, 같으면 id 큰 것 (장인 �
   expect([b(1, 5, false), b(2, 2, true), b(3, 5, true)].sort(compareRecentBuilds).map((x) => x.id)).toEqual([3, 1, 2]);
 });
 
-test('/builds 정렬 칩: 기본 = 추천순(칩 눌림, 주소에 없음) → 최신순을 누르면 ?sort=recent, 다시 추천순을 누르면 주소에서 사라짐', async () => {
+test('/builds 정렬 칩: 기본 = 신뢰도순(090, 칩 눌림, 주소에 없음) → 최신순을 누르면 ?sort=recent, 다시 신뢰도순을 누르면 주소에서 사라짐', async () => {
   seed();
   start('/builds');
   await waitFor(() => expect(rows()).toHaveLength(4));
-  expect(chip('추천순')).toHaveAttribute('aria-pressed', 'true');
+  expect(chip('신뢰도순')).toHaveAttribute('aria-pressed', 'true');
   expect(chip('최신순')).toHaveAttribute('aria-pressed', 'false');
-  expect(ids()).toEqual([203, 202, 201, 204]); // 장인 → 추천 → 최신 (기존 기본 그대로)
+  expect(screen.queryByRole('button', { name: '추천순' })).toBeNull();
+  expect(ids()).toEqual([203, 202, 201, 204]); // 신뢰도순, 평가 없는 204는 맨 뒤
   fireEvent.click(chip('최신순'));
   await waitFor(() => expect(where).toBe('/builds?sort=recent'));
   await waitFor(() => expect(ids()).toEqual([204, 203, 202, 201])); // 6-154: 서버에서 그 정렬로 받아 온 뒤
   expect(chip('최신순')).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(chip('추천순'));
+  fireEvent.click(chip('신뢰도순'));
   await waitFor(() => expect(where).toBe('/builds'));
   await waitFor(() => expect(ids()).toEqual([203, 202, 201, 204]));
 });
 
-test('/builds 정렬 칩: 잘못된 ?sort= 값은 추천순, 칩을 바꾸면 1쪽으로(page 삭제)', async () => {
+test('/builds 정렬 칩: 잘못된 ?sort= 값은 신뢰도순, 칩을 바꾸면 1쪽으로(page 삭제)', async () => {
   many(45);
   const first = start('/builds?sort=weird');
   await waitFor(() => expect(rows()).toHaveLength(20));
-  expect(chip('추천순')).toHaveAttribute('aria-pressed', 'true');
+  expect(chip('신뢰도순')).toHaveAttribute('aria-pressed', 'true');
   first.unmount();
   start('/builds?page=3');
   await waitFor(() => expect(rows()).toHaveLength(5));

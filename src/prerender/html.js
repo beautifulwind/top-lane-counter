@@ -6,6 +6,7 @@ import {
   CHAMPION_HUB_LINK, HOME_BUILDS_LINK, HOME_FAQ, HOME_FAQ_TITLE, HOME_H1, HOME_HUB_TITLE, HOME_LEAD, HOME_MATCHUPS_TITLE, homeJsonLd, relatedMore, relatedTitle,
 } from '../lib/seoText.js';
 import { matchupHref } from '../lib/popularMatchups.js';
+import { compareTrust } from '../lib/trust.js';
 import { iconUrl } from './data.js';
 
 export const SHARE_IMAGE = `${SITE_ORIGIN}/og/share.png`;
@@ -40,7 +41,7 @@ const hubLinks = (links) => `<ul class="hub-links">${links.map(([href, label]) =
 const hubBack = (href, label) => `<p class="hub-back"><a href="${esc(href)}" class="hub-back-link">${esc(label)}</a></p>`;
 /** 「내 챔피언으로 탑 단골 이기기」 빈 자리 (HomeVsRegulars가 챔피언 목록을 받는 동안과 같은 모양) */
 export const REGULARS_HOLD = '<section class="section rg-regulars" aria-hidden="true"><div class="rg-hold"></div></section>';
-export const POPULAR_HOLD = '<section class="section home-pop" aria-hidden="true"><div class="section-head"><span class="home-pop-hold-head"></span></div><div class="home-pop-hold"></div></section>';
+// 6-198: 홈 「라인전 100프로 보장 빌드 top3」 빈 자리(POPULAR_HOLD)는 그 칸과 함께 없앴다.
 export const faqHtml = () => `<section class="section home-faq" aria-labelledby="home-faq-title">${sectionHead(HOME_FAQ_TITLE, 'home-faq-title')}`
   + `<dl class="faq-list">${HOME_FAQ.map(([q, a]) => `<div class="faq-item"><dt class="faq-q">${esc(q)}</dt><dd class="faq-a">${esc(a)}</dd></div>`).join('')}</dl></section>`;
 
@@ -57,7 +58,7 @@ export function homePage(counts, champs, popular = null) {
     jsonLd: homeJsonLd(SITE_NAME, SITE_SEO_NAME),
     body: rows.length === 0 ? null : `<h1 class="doc-title home-title">${esc(HOME_H1)}</h1>`
       + `<div class="home-title-row"><a href="/builds" class="home-title-link">${esc(HOME_BUILDS_LINK)}</a><span class="build-count-hold" aria-hidden="true"></span></div>`
-      + POPULAR_HOLD + REGULARS_HOLD
+      + REGULARS_HOLD
       + `<section class="section">${sectionHead(HOME_HUB_TITLE)}`
       + `<p class="lead home-champ-lead">${esc(HOME_LEAD)}</p>`
       + `<ul class="champ-grid">${rows.map(([id]) => `<li><a href="/champion/${esc(id)}" class="champ-cell"><i class="pre-icon"></i><span>${esc(champs.get(id).name)}</span></a></li>`).join('')}</ul></section>`
@@ -102,11 +103,9 @@ export function championPage(champ, list, champs) {
   };
 }
 
-/** 화면과 같은 순서로 첫 빌드, ?build=가 있으면 그 빌드 (lib/buildContent.js compareBuilds: 추천 → 점수 → 최신) */
+/** 화면과 같은 순서로 첫 빌드, ?build=가 있으면 그 빌드 (090: lib/trust.js compareTrust — 신뢰도순, 평가 없음은 뒤, 그다음 최신) */
 export function pickBuild(builds, wanted) {
-  const up = (b) => b.up_count ?? 0;
-  const score = (b) => up(b) - (b.down_count ?? 0);
-  const sorted = [...(builds ?? [])].sort((a, b) => up(b) - up(a) || score(b) - score(a) || String(b.created_at).localeCompare(String(a.created_at)));
+  const sorted = [...(builds ?? [])].sort(compareTrust);
   const index = Math.max(0, sorted.findIndex((b) => b.id === wanted));
   return { build: sorted[index] ?? null, index };
 }

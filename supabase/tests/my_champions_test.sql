@@ -61,6 +61,12 @@ select c.id, p.author, s.runes, s.summoner_spells, s.starting_items, s.core_item
 set constraints all immediate;
 alter table public.builds enable trigger builds_check_new;
 commit;
+-- 090: my_champion_builds 순서가 「장인 → 추천 → 최신」에서 「신뢰도 정렬 점수 → 최신」(장인 먼저 없음)으로 바뀌었다.
+--   아래 080 기대 순서가 그대로 뜻을 갖도록, 예전 순서(장인 → 추천)의 묶음 순위대로 신뢰도를 집계 칸에 넣는다(평가 1명씩, 같은 묶음은 같은 점수 → 최신이 앞).
+update public.builds b set trust_count = 1, trust_sum = 100 - r.rk
+  from (select b2.id, dense_rank() over (order by (a.influencer is not null) desc, b2.up_count desc) as rk
+          from public.builds b2 left join public.profiles a on a.id = b2.author_id) r
+ where r.id = b.id;
 -- up_count·created_at이 그대로 들어갔는지 (트리거가 덮어쓰지 않았는지)
 select t.ok('검사 데이터: 아리 공개 빌드 25개 + 퀸 공개 3개, 추천 수·만든 때가 계획대로',
   (select count(*) from public.builds b join public.counters c on c.id = b.counter_id where c.counter_champion = 'Ahri' and b.status = 'approved' and c.status = 'approved') = 25
@@ -103,9 +109,9 @@ begin
   end loop;
   return r;
 end $$;
--- 기대 순서: 공개(빌드·상대법 approved) · 내 챔피언 · 차단 제외, 장인 → 추천 → 최신 → id
+-- 기대 순서: 공개(빌드·상대법 approved) · 내 챔피언 · 차단 제외, (090) 신뢰도 정렬 점수 → 최신 → id
 create function pg_temp.want(u uuid, c text default null) returns text language sql stable as $$
-  select coalesce(string_agg(b.id::text, ',' order by (a.influencer is not null) desc, b.up_count desc, b.created_at desc, b.id desc), '')
+  select coalesce(string_agg(b.id::text, ',' order by b.trust_rank desc nulls last, b.created_at desc, b.id desc), '')
     from public.builds b join public.counters cc on cc.id = b.counter_id left join public.profiles a on a.id = b.author_id
    where b.status = 'approved' and cc.status = 'approved'
      and cc.counter_champion in (select champion from public.user_champions where user_id = u and (c is null or champion = c))
@@ -184,7 +190,7 @@ select t.ok('champion_catalog: RLS 켬, 정책 없음, 로그인·비로그인 �
   and (select count(*) from public.champion_catalog) = 173
   and (select count(*) from public.champion_catalog where champion_id in ('Ahri', 'Quinn', 'MonkeyKing', 'Darius')) = 4);
 select t.ok('[085 all_builds_page 포함 +1] 함수 수: 쓰기 106 / 첫 줄 검사 32 / 허용 목록 74 / 읽기 73(082·083·084 포함, 081 되돌린 상태), set_my_champion은 검사 쪽이고 허용 목록에 없음 (' || pg_temp.counts() || ')',
-  pg_temp.counts() like '106/32/74/75/%'
+  pg_temp.counts() like '107/33/74/75/%'
   and (select prosrc ~ '^\s*declare\s*\n\s*_can_write constant boolean := public\.assert_can_write\(\);' from pg_proc where oid = 'public.set_my_champion(text, boolean)'::regprocedure)
   and not exists (select 1 from public.restriction_exemptions where name like '%champion%'));
 set role anon;
@@ -276,9 +282,9 @@ select t.ok('B(아리만): 공개 25개, 1쪽 20 · 2쪽 5 · 3쪽 0, size 20, p
 select t.ok('숨김·대기·거절 빌드, 숨긴 상대법 밑 빌드는 나오지 않음', not exists (
   select 1 from public.builds b join public.counters c on c.id = b.counter_id
    where (b.status <> 'approved' or c.status <> 'approved') and b.id::text = any (string_to_array(pg_temp.all_ids(:'B'), ','))));
-select t.ok('순서: /builds 추천순과 같음 (장인 → 추천 → 최신 → id), 쪽을 이어도 겹침·빠짐 없음',
+select t.ok('[090] 순서: /builds 신뢰도순과 같음 (정렬 점수 → 최신 → id), 쪽을 이어도 겹침·빠짐 없음',
   pg_temp.all_ids(:'B') = pg_temp.want(:'B') and pg_temp.ids(:'b1') || ',' || pg_temp.ids(:'b2') = pg_temp.want(:'B'));
-select t.ok('장인 빌드 3개가 맨 앞 (추천이 적어도)', (select bool_and(e -> 'author' ->> 'influencer' = 'pro')
+select t.ok('[090] 신뢰도가 가장 높게 들어간 장인 빌드 3개가 맨 앞', (select bool_and(e -> 'author' ->> 'influencer' = 'pro')
   from jsonb_array_elements(:'b1'::jsonb -> 'items') with ordinality x(e, o) where o <= 3)
   and (select bool_and(e -> 'author' ->> 'influencer' is null) from jsonb_array_elements(:'b1'::jsonb -> 'items') with ordinality x(e, o) where o > 3));
 select t.ok('A: 차단한 사람(BL) 빌드 2개 빼고 total, blocked = 2', (:'a1'::jsonb ->> 'blocked')::int = 2
@@ -293,7 +299,7 @@ select t.ok('쪽 번호 0·음수·null은 1쪽', pg_temp.ids(pg_temp.blds(:'B',
   and pg_temp.ids(pg_temp.blds(:'B', null, null)) = pg_temp.ids(:'b1'));
 select t.ok('칸: id·name·seq·max_skill·up·created_at·author_id·author·target·mine뿐, 바깥은 total·blocked·page·size·items',
   (select string_agg(distinct k, ',' order by k) from jsonb_array_elements(:'a1'::jsonb -> 'items') e, jsonb_object_keys(e) k)
-    = 'author,author_id,created_at,id,max_skill,mine,name,seq,target,up'
+    = 'author,author_id,created_at,id,max_skill,mine,name,seq,target,trust,up'
   and (select string_agg(k, ',' order by k) from jsonb_object_keys(:'a1'::jsonb) k) = 'blocked,items,page,size,total');
 select t.ok('author 칸은 influencer·nickname·photo_path뿐 (이메일·역할·레벨 없음), 값은 profiles와 같음',
   (select string_agg(distinct k, ',' order by k) from jsonb_array_elements(:'a1'::jsonb -> 'items') e, jsonb_object_keys(e -> 'author') k
@@ -342,7 +348,7 @@ select t.ok('[085 all_builds_page 포함 +1] 되돌리기: 세 함수·두 표 �
   to_regclass('public.user_champions') is null and to_regclass('public.champion_catalog') is null
   and to_regprocedure('public.set_my_champion(text, boolean)') is null and to_regprocedure('public.my_champions()') is null
   and to_regprocedure('public.my_champion_builds(text, integer)') is null
-  and pg_temp.fn_fp() = :'fn0' and pg_temp.counts() like '105/31/74/73/%' and split_part(pg_temp.counts(), '/', 5) = split_part(:'cnt0', '/', 5)
+  and pg_temp.fn_fp() = :'fn0' and pg_temp.counts() like '106/32/74/73/%' and split_part(pg_temp.counts(), '/', 5) = split_part(:'cnt0', '/', 5)
   and pg_temp.push_fp() = :'push0' and pg_temp.trig_pol_fp() = :'tp0');
 rollback;
 select t.ok('080 다시 (되돌림 취소): 지문·수 그대로', pg_temp.fn_fp() = :'fn0' and pg_temp.counts() = :'cnt0' and pg_temp.push_fp() = :'push0');

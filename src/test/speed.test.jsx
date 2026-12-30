@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { fakeFetch } from './fakeDdragon';
-import { TABLES, fakeLogin, fakeState } from './fakeSupabase';
+import { TABLES, fakeLogin, fakeRate, fakeState } from './fakeSupabase';
 import { getEditRules, resetEditRulesCache } from '../api/board';
 import { getUnreadCount, announceNotificationsChanged } from '../api/notifications';
 import { resetTitleBookOnce } from '../api/rewards';
@@ -62,15 +62,16 @@ test('상대법 화면: 읽기가 실패하면 예전처럼 오류 상자 + 다�
   expect(await screen.findByRole('button', { name: /다시 시도/ })).toBeDefined();
 });
 
-test('내 표는 상대법 단위로 좁혀 읽고(builds 관계), 내 표 표시는 그대로', async () => {
+test('내 평가(090)는 상대법 단위로 좁혀 읽고(builds 관계), 내 점수만 — 추천 표(build_votes)는 읽지 않는다', async () => {
   fakeLogin(ME);
-  TABLES.build_votes.push({ build_id: 102, user_id: ME, value: 1 }, { build_id: 102, user_id: 'u-other', value: -1 }, { build_id: 101, user_id: ME, value: -1 });
+  fakeRate(102, ME, 80); fakeRate(102, 'u-other', 20); fakeRate(101, ME, 30);
   start(MATCHUP);
   expect(await screen.findByRole('heading', { name: /1\. 빌드/ })).toBeDefined();
-  await waitFor(() => expect(asked('build_votes').length).toBeGreaterThan(0));
+  await waitFor(() => expect(asked('build_ratings').length).toBeGreaterThan(0));
+  expect(asked('build_votes')).toHaveLength(0);
   const { getBuilds } = await import('../api/builds');
   const builds = await getBuilds(1, ME);
-  expect(Object.fromEntries(builds.map((b) => [b.id, b.mine]))).toMatchObject({ 101: -1, 102: 1, 103: null });
+  expect(Object.fromEntries(builds.map((b) => [b.id, b.myScore]))).toMatchObject({ 101: 30, 102: 80, 103: null });
 });
 
 test('고치기 규칙(xp_rules)은 세션에서 한 번만 읽고 재사용, 실패하면 다음에 다시', async () => {
@@ -192,13 +193,14 @@ test('로그아웃 상태에서는 다시 보여도 세지 않는다', async () 
 
 test('로그인한 사용자: 인증이 정해질 때까지 로딩만 보이고, 상대법 요청은 한 번만 나간다', async () => {
   fakeLogin(ME, { nickname: '기존유저' });
-  TABLES.build_votes.push({ build_id: 102, user_id: ME, value: 1 });
+  fakeRate(102, ME, 70);
   start(`${MATCHUP}?build=103`);
   expect(screen.getByRole('status').textContent).toBe('불러오는 중…'); // 비어 보이지 않고 같은 로딩 표시
   expect(asked('counters')).toHaveLength(0); // 인증 확인 전에는 시작하지 않는다
   expect(await screen.findByRole('heading', { name: /^댓글$/ })).toBeDefined();
   await new Promise((r) => setTimeout(r, 100));
-  for (const t of ['counters', 'builds', 'build_votes', 'build_editor_counts', 'build_links', 'doc_comments']) expect(asked(t)).toHaveLength(1);
+  for (const t of ['counters', 'builds', 'build_ratings', 'build_editor_counts', 'build_links', 'doc_comments']) expect(asked(t)).toHaveLength(1);
+  expect(asked('build_votes')).toHaveLength(0); // 090: 추천 표는 더 읽지 않는다
   expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/빌드 3/); // ?build= 지정 그대로
   expect(screen.queryByText('불러오는 중…')).toBeNull();
 });
@@ -209,4 +211,5 @@ test('비로그인 사용자: 예전처럼 바로 한 번 불러온다', async (
   await new Promise((r) => setTimeout(r, 100));
   for (const t of ['counters', 'builds', 'build_editor_counts', 'build_links', 'doc_comments']) expect(asked(t)).toHaveLength(1);
   expect(asked('build_votes')).toHaveLength(0);
+  expect(asked('build_ratings')).toHaveLength(0); // 비로그인은 내 평가를 읽지 않는다
 });

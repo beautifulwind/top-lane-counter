@@ -33,7 +33,7 @@ import InquiryAdmin from '../../components/InquiryAdmin';
 import ItemPrices from '../../components/ItemPrices';
 import MediaUsage from '../../components/MediaUsage';
 import { matchupTitle } from '../../lib/josa';
-import VoteTally from '../../components/VoteTally';
+import TrustScore from '../../components/TrustScore';
 import SectionHead from '../../components/SectionHead';
 import { InfluencerLink } from '../../components/InfluencerAdmin';
 import LinkDomainAdmin from '../../components/LinkDomainAdmin';
@@ -196,6 +196,14 @@ function PendingList() {
       {error && <ErrorBox error={error} onRetry={retry} />}
 
       <TabPanel tabKey="content" active={tab}>
+        {/* 090: 운영자 일괄 평가 — 처음에는 거의 모든 빌드가 「-」라 미리 채우는 데 쓴다 (운영자 화면이라 이 탭은 운영자만 본다) */}
+        <section className="section" id="admin-rate">
+          <SectionHead icon={LayersIcon}>빌드 신뢰도 평가</SectionHead>
+          <p className="hint">아직 평가하지 않은 공개 빌드를 한 화면에서 평가합니다. 운영자의 평가도 회원과 같은 한 표입니다.</p>
+          <div className="row-actions">
+            <Link to="/admin/rate" className="btn btn-small btn-op">일괄 평가 열기</Link>
+          </div>
+        </section>
         {APPROVAL_ENABLED && <section className="section">
           <SectionHead icon={SendIcon} count={data?.pending.length}>승인 대기</SectionHead>
           {loading && <Loading />}
@@ -655,7 +663,7 @@ function HiddenBuildRow({ build: b, game, name, onDone, moderator = false }) {
       <div className="proposal-meta">
         <BuildAuthor build={b} />
         {b.hidden_at && <span>숨긴 날 {fmtDateTime(b.hidden_at)}</span>}
-        <VoteTally up={b.up} down={b.down} />
+        <TrustScore value={b.trust} />
       </div>
       <p className="reject-reason">사유: {b.hide_reason}</p>
       {counterHidden && <p className="hint">상대법이 숨겨져 있어서, 다시 공개해도 상대법을 공개하기 전까지는 안 보입니다.</p>}

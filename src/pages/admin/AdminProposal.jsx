@@ -141,11 +141,11 @@ function Review() {
           {resubmitted && buildChanged && (
             <>
               <h2 className="section-title">바뀐 빌드 (원래 첫 빌드 → 고친 빌드)</h2>
-              <p className="hint">승인하면 원래 첫 빌드는 숨기고("재검토로 교체"), 고친 빌드를 공개합니다. 원래 빌드의 추천 수는 숨긴 빌드에 남습니다.</p>
+              <p className="hint">승인하면 원래 첫 빌드는 숨기고("재검토로 교체"), 고친 빌드를 공개합니다. 원래 빌드의 평가는 숨긴 빌드에 남습니다.</p>
               <div className="build-compare">
                 <div>
                   <h3>원래 첫 빌드</h3>
-                  {firstBuild ? card(firstBuild, { up: firstBuild.up_count, down: firstBuild.down_count }) : <p className="empty">원래 첫 빌드가 없습니다.</p>}
+                  {firstBuild ? card(firstBuild) : <p className="empty">원래 첫 빌드가 없습니다.</p>}
                 </div>
                 <div>
                   <h3>고친 빌드</h3>

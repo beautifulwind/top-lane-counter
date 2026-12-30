@@ -72,6 +72,7 @@ select pg_temp.as_user(:'C'); select follow_influencer(:'W');
 select pg_temp.as_user(:'W'); select follow_influencer(:'X');
 reset role;
 -- 추천: B의 공개 빌드에 W, C가 추천 / B의 글에 W가 추천. 장군 칭호 기준을 1로 낮춰 B가 장군을 받게
+-- (090부터 장군은 추천이 아니라 신뢰도 평가: 평가한 사람 1명 이상 + 평균 70 이상 → W, C가 90점씩 평가)
 update xp_rules set value = 1 where key = 'title_general';
 update builds set author_id = :'B' where id = (select min(id) from builds);
 insert into ids select 'build', min(id) from builds;
@@ -83,6 +84,8 @@ insert into ids select 'post', max(id) from posts where author_id = :'B';
 set role authenticated;
 select pg_temp.as_user(:'W'); select vote_build((select id from ids where name = 'build'), 1::smallint);
 select pg_temp.as_user(:'C'); select vote_build((select id from ids where name = 'build'), 1::smallint);
+select pg_temp.as_user(:'W'); select rate_build((select id from ids where name = 'build'), 90);
+select pg_temp.as_user(:'C'); select rate_build((select id from ids where name = 'build'), 90);
 select pg_temp.as_user(:'W'); select vote_post((select id from ids where name = 'post'));
 reset role;
 
@@ -179,7 +182,7 @@ select t.ok('빌드 추천 수 2 그대로, W의 표는 user_id만 비움',
 select t.ok('글 추천 수 1 그대로, W의 추천은 user_id만 비움',
   (select up_count = 1 from posts where id = (select id from ids where name = 'post'))
   and (select count(*) = 1 from post_votes where post_id = (select id from ids where name = 'post') and user_id is null));
-select t.ok('B의 칭호(장군 포함) 그대로, B에게 새 알림 없음',
+select t.ok('B의 칭호(장군 포함 — 탈퇴한 W의 평가는 빠져도 C 1명이 남음) 그대로, B에게 새 알림 없음',
   not exists (select title_key from b_titles except select title_key from user_titles where user_id = :'B')
   and (select count(*) from notifications where user_id = :'B') = (select n from b_notes));
 select t.ok('추천 기록(build_vote_log)은 누른 사람만 비움', exists (select 1 from build_vote_log where voter_id is null and new_value = 1));

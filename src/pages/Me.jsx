@@ -19,7 +19,7 @@ import DiffView from '../components/DiffView';
 import MyTitles, { LevelBar } from '../components/MyRewards';
 import MyProgress from '../components/MyProgress';
 import { matchupTitle } from '../lib/josa';
-import VoteTally from '../components/VoteTally';
+import TrustScore from '../components/TrustScore';
 import { DifficultyBadge } from '../components/Difficulty';
 import SectionHead from '../components/SectionHead';
 import ProfilePhoto, { ProfileAvatarEditor } from '../components/ProfilePhoto';
@@ -273,7 +273,7 @@ function MyProposals({ data }) {
   );
 }
 
-/** 내 빌드: 상태·메모·추천 수, [이 빌드로 다시 쓰기] (승인된 빌드는 고치지 않고 새 빌드로 보낸다) */
+/** 내 빌드: 상태·메모·신뢰도(090, 평가 없으면 「-」), [이 빌드로 다시 쓰기] (승인된 빌드는 고치지 않고 새 빌드로 보낸다) */
 function MyBuilds({ data }) {
   const name = (id) => data.champs[id]?.name ?? id;
 
@@ -299,7 +299,7 @@ function MyBuilds({ data }) {
                   <span>보낸 날 {fmtDateTime(b.created_at)}</span>
                   {b.edited_at && b.status === 'pending' && <span>고친 때 {fmtDateTime(b.edited_at)}</span>}
                   {b.reviewed_at && <span>처리 {fmtDateTime(b.reviewed_at)}</span>}
-                  {['approved', 'hidden'].includes(b.status) && <VoteTally up={b.up} down={b.down} />}
+                  {['approved', 'hidden'].includes(b.status) && <TrustScore value={b.trust} />}
                   <DifficultyBadge value={b.difficulty} />
                 </div>
                 {b.status === 'approved' && b.approve_note && <p className="approve-note">승인 메모: {b.approve_note}</p>}

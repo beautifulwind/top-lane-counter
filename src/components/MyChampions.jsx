@@ -27,7 +27,7 @@ const RESULT_ROWS = 8;
  * - 가운데: 선택한 챔피언 이름 칩 한 줄(새로 고른 것이 맨 앞, 넘치면 옆으로 밀기 — 스크롤바 숨김, 오른쪽 끝 흐림).
  *   칩을 누르면 그 챔피언의 빌드만(?champ=), 한 번 더 누르면 전체. 칩의 ×는 해제.
  * - 10개를 고른 뒤 또 고르면 버튼은 그대로 두고 누를 때 안내(MY_CHAMPION_LIMIT_TEXT). 서버도 10개를 지킨다(TL413 → 같은 안내).
- * - 아래: 빌드 목록 = 저장한 빌드·전체 빌드와 같은 BuildRow 카드, 20개씩 쪽 번호(?page=). 순서는 서버(/builds 추천순).
+ * - 아래: 빌드 목록 = 저장한 빌드·전체 빌드와 같은 BuildRow 카드, 20개씩 쪽 번호(?page=). 순서는 서버(090 신뢰도순, 장인 먼저 없음).
  *   차단한 사람의 빌드는 서버가 빼고 개수를 알려 준다. 별점은 보이는 쪽의 id로 build_difficulties(기존 방식).
  * 080 전 DB면 「준비 중」 안내만. 비회원(게스트)도 쓸 수 있다(비로그인은 바깥 화면이 로그인 안내).
  */
@@ -193,8 +193,8 @@ function ChampionBuilds({ champion, championName, count, champs }) {
       {data.total > 0 && (
         <p className="hint">
           {champion
-            ? `${championName} 빌드 ${data.total.toLocaleString('ko-KR')}개 · 장인 빌드 먼저, 추천 많은 순서입니다.`
-            : `내 챔피언 ${count}개의 빌드 ${data.total.toLocaleString('ko-KR')}개 · 장인 빌드 먼저, 추천 많은 순서입니다.`}
+            ? `${championName} 빌드 ${data.total.toLocaleString('ko-KR')}개 · 신뢰도 높은 순서입니다.`
+            : `내 챔피언 ${count}개의 빌드 ${data.total.toLocaleString('ko-KR')}개 · 신뢰도 높은 순서입니다.`}
         </p>
       )}
       {blocked > 0 && <p className="hint" role="note">{`차단한 사용자의 빌드 ${blocked}개는 숨겼습니다.`}</p>}

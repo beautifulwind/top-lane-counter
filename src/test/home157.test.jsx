@@ -7,14 +7,12 @@ import { readFileSync } from 'node:fs';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { HOME_BUILDS_LINK, HOME_LEAD, HOME_TITLE } from '../pages/Home';
-import { POPULAR_TITLE } from '../components/HomePopularBuilds';
 import { resetCountUp } from '../components/BuildCountBadge';
-import { CHAMP_ORDER_WAIT_MS, HOME_POPULAR_COUNT, HOME_SECTIONS } from '../lib/homeLayout';
-import { POPULAR_FETCH, POPULAR_SELECT } from '../api/homePopular';
+import { CHAMP_ORDER_WAIT_MS, HOME_SECTIONS } from '../lib/homeLayout';
 import { COUNTS_SELECT, sortByCounterCount } from '../api/championCounts';
 import { GA_EVENTS, deps, resetAnalyticsForTest, startAnalytics } from '../lib/analytics';
 import { fakeFetch } from './fakeDdragon';
-import { TABLES, fakeBuild, fakeLogin, fakeState } from './fakeSupabase';
+import { TABLES, fakeState } from './fakeSupabase';
 
 const ctl = vi.hoisted(() => ({ countsHang: false }));
 vi.mock('../api/championCounts', async (orig) => {
@@ -42,8 +40,6 @@ afterEach(() => {
 function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname}{l.search}</output>; }
 const start = (path = '/') => render(<MemoryRouter initialEntries={[path]}><AppRoutes /><Where /></MemoryRouter>);
 const where = () => screen.getByTestId('where').textContent;
-const popSection = () => screen.findByRole('region', { name: POPULAR_TITLE });
-const cardsIn = (sec) => [...sec.querySelectorAll('li.build-card')];
 const gridNames = () => [...document.querySelectorAll('.champ-grid .champ-cell span')].map((s) => s.textContent);
 const counter = (id, target, mine, status = 'approved') => TABLES.counters.push({ id, target_champion: target, counter_champion: mine, sort_order: 0, status, matchup_docs: null });
 const inf = (id, nickname) => {
@@ -57,16 +53,17 @@ const startGa = () => {
 };
 
 // ---------------- 순서·제목 ----------------
-test('섹션 순서: 제목 줄 → 인기 빌드 → 허브(챔피언별 롤 상대법 모음) → 많이 찾는 상대법 → 장인 → FAQ (HOME_SECTIONS 한 곳에서 정함), 소개 문장은 허브 아래', async () => {
-  expect(HOME_SECTIONS).toEqual(['popular', 'vsRegulars', 'champions', 'matchups', 'influencers', 'faq']);
+test('섹션 순서: 제목 줄 → 허브(챔피언별 롤 상대법 모음) → 많이 찾는 상대법 → 장인 → FAQ (HOME_SECTIONS 한 곳에서 정함), 소개 문장은 허브 아래 — 6-198: 「라인전 100프로 보장 빌드 top3」 없음', async () => {
+  expect(HOME_SECTIONS).toEqual(['vsRegulars', 'champions', 'matchups', 'influencers', 'faq']);
   inf('i-1', '페이커');
   start();
   const h1 = await screen.findByRole('heading', { level: 1, name: HOME_TITLE });
-  const pop = await screen.findByRole('heading', { level: 2, name: POPULAR_TITLE });
   const champ = await screen.findByRole('heading', { level: 2, name: /챔피언별 롤 상대법 모음/ });
   const infHead = await screen.findByRole('heading', { level: 2, name: /장인/ });
   const faq = screen.getByRole('heading', { level: 2, name: '자주 묻는 질문' });
-  const order = [h1, pop, champ, infHead, faq];
+  expect(screen.queryByRole('heading', { name: /100프로 보장|top ?3/i })).toBeNull();
+  expect(document.querySelector('.home-popular')).toBeNull();
+  const order = [h1, champ, infHead, faq];
   for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const lead = screen.getByText(HOME_LEAD);
   expect(champ.closest('section').contains(lead)).toBe(true);
@@ -149,95 +146,6 @@ test('파동: 움직임 줄이기(prefers-reduced-motion)면 처음부터 없다
 });
 
 // ---------------- 인기 빌드 ----------------
-test('인기 빌드: 추천 많은 순 3개(대기 빌드 제외), 추천 수는 보이지 않고 한 줄 결론, 누르면 그 상대법의 그 빌드', async () => {
-  start();
-  const sec = await popSection();
-  await waitFor(() => expect(cardsIn(sec)).toHaveLength(HOME_POPULAR_COUNT));
-  const links = cardsIn(sec).map((li) => li.querySelector('a'));
-  expect(links.map((a) => a.getAttribute('href'))).toEqual([102, 103, 101].map((id) => `/champion/Darius/counter/Quinn?build=${id}`));
-  expect(links[0].textContent).toContain('퀸 vs 다리우스');
-  expect(sec.querySelector('.home-pop-summary').textContent).toBe(TABLES.builds[0].summary);
-  expect(sec.querySelector('.vote-count')).toBeNull();
-  expect(sec.textContent).not.toMatch(/추천/);
-  // 서버에 묻는 모양: 공개 빌드 조건 + 추천 순 + 10개
-  const q = fakeState.queryLog.find((x) => x.table === 'builds' && String(x.select).startsWith(POPULAR_SELECT));
-  expect(q).toBeDefined();
-  expect(POPULAR_FETCH).toBe(10);
-  fireEvent.click(links[0]);
-  await waitFor(() => expect(where()).toBe('/champion/Darius/counter/Quinn?build=102'));
-});
-
-test('인기 빌드(6-158 시안 A): 장인 빌드는 제목 같은 줄에 기존 빨간 「장인 빌드」 배지(6-160), 빌드 이름은 넣지 않고 한 줄 결론만, 일반 빌드는 배지 없음', async () => {
-  TABLES.builds.push(fakeBuild(106, { nickname: '장인님', influencer: 'creator' }, { up_count: 50, name: '정석' }));
-  start();
-  const sec = await popSection();
-  await waitFor(() => expect(cardsIn(sec)).toHaveLength(3));
-  const [top, second] = cardsIn(sec);
-  expect(top.classList.contains('is-influencer')).toBe(true);
-  expect(POPULAR_TITLE).toBe('라인전 100프로 보장 빌드 top3');
-  const tag = top.querySelector('.inf-build-tag');
-  expect(tag.textContent).toBe('장인 빌드');
-  expect(top.querySelector('.home-pop-tag')).toBeNull();
-  expect(tag.parentElement).toBe(top.querySelector('.home-pop-matchup').parentElement); // 제목과 같은 줄
-  expect(top.querySelector('.inf-build-name')).toBeNull();
-  expect(top.textContent).not.toContain('정석');
-  expect(top.querySelectorAll('.home-pop-summary')).toHaveLength(1);
-  expect(second.querySelector('.inf-build-tag')).toBeNull();
-});
-
-test('인기 빌드: 내가 차단한 사람의 빌드는 빼고 다음 빌드로 채운다', async () => {
-  fakeLogin('u-me', { nickname: '나', role: 'member', level: 1, main_title: null });
-  TABLES.user_blocks.push({ blocker_id: 'u-me', blocked_id: 'u-102' });
-  start();
-  const sec = await popSection();
-  // 차단 목록은 로그인 확인 뒤 따로 온다(061) → 오면 다시 거른다 (장인 줄과 같은 방식)
-  await waitFor(() => expect(cardsIn(sec).map((li) => li.querySelector('a').getAttribute('href').split('build=')[1])).toEqual(['103', '101', '105']));
-});
-
-test('인기 빌드(6-158): 「전체 보기」·「빌드 N개 모두 보기」는 없다(제목 줄 링크·알약은 그대로), 카드마다 링크 하나 + ›(aria-hidden), 「vs」 글자 칸 없음', async () => {
-  start();
-  const sec = await popSection();
-  await waitFor(() => expect(cardsIn(sec)).toHaveLength(3));
-  expect(within(sec).queryByRole('link', { name: /전체 보기|모두 보기/ })).toBeNull();
-  expect(sec.querySelectorAll('a[href="/builds"]')).toHaveLength(0);
-  expect(within(sec).getAllByRole('link')).toHaveLength(3);
-  for (const li of cardsIn(sec)) {
-    expect(li.querySelectorAll('a')).toHaveLength(1);
-    expect(li.querySelector('.home-pop-go').getAttribute('aria-hidden')).toBe('true');
-    expect(li.querySelector('.home-pop-champs').getAttribute('aria-hidden')).toBe('true');
-    expect(li.querySelectorAll('.home-pop-ico')).toHaveLength(2);
-    expect(li.querySelector('.vs')).toBeNull();
-  }
-  expect(screen.getByRole('link', { name: HOME_BUILDS_LINK }).getAttribute('href')).toBe('/builds');
-  expect(document.querySelector('a.build-count').getAttribute('href')).toBe('/builds');
-});
-
-test('CSS(6-158 시안 A → design-1 B): 인기 카드는 왼쪽 색 띠 없이 1px 테두리·카드 모서리·카드 바탕(--paper)·12px 여백·8px 간격, 흰 제목 500, 아이콘 40px 원형 12px 겹침, 장인 배지 기존 .inf-build-tag·flex none, 결론 회색 12px 한 줄', () => {
-  const rule = (sel) => { const i = css.indexOf(`${sel} {`); expect(i).toBeGreaterThan(-1); return css.slice(i, css.indexOf('}', i)); };
-  expect(rule('ul.build-cards.home-pop-list')).toMatch(/gap: var\(--gap-sm\);/);
-  const card = rule('ul.build-cards.home-pop-list > li.build-card, ul.build-cards.home-pop-list > li.build-card.is-influencer');
-  expect(card).toMatch(/border: 1px solid var\(--line\); border-radius: var\(--radius\); background: var\(--paper\);/); // border 한 번에 → 왼쪽 4px 띠 덮어씀
-  expect(rule('.home-pop-card')).toMatch(/min-height: var\(--tap-min\);[\s\S]*padding: var\(--gap-md\);/);
-  expect(rule('.home-pop-matchup')).toMatch(/color: var\(--text\); font-weight: var\(--fw-medium\);/);
-  expect(rule('.home-pop-ico')).toMatch(/width: 40px; height: 40px; border-radius: 50%;[\s\S]*border: 2px solid var\(--paper\);/);
-  expect(rule('.home-pop-champs .home-pop-ico + .home-pop-ico')).toMatch(/margin-left: -12px;/);
-  expect(rule('.home-pop-top .inf-build-tag')).toMatch(/flex: none;/);
-  expect(css).not.toContain('.home-pop-tag');
-  expect(rule('.home-pop-summary')).toMatch(/color: var\(--muted\); font-size: var\(--fs-xs\);[\s\S]*text-overflow: ellipsis; white-space: nowrap;/);
-  const tokens = readFileSync('src/styles/tokens.css', 'utf8');
-  expect(tokens).toMatch(/--paper: #141414;/); // design-1 B: --home-card를 카드 단계에 합침
-  expect(tokens).not.toContain('--home-card');
-});
-
-test('인기 빌드: 불러오기 실패·공개 빌드 0개면 섹션을 조용히 숨기고 나머지 홈은 그대로', async () => {
-  TABLES.builds = [];
-  start();
-  await waitFor(() => expect(document.querySelector('.champ-grid')).not.toBeNull());
-  await waitFor(() => expect(document.querySelector('.home-pop')).toBeNull());
-  expect(screen.queryByRole('heading', { name: POPULAR_TITLE })).toBeNull();
-});
-
-// ---------------- 격자 순서 ----------------
 test('격자: 상대법(공개) 많은 순 → 같으면 가나다, 대기 상대법은 세지 않는다. 「N개」·검색창은 그대로', async () => {
   counter(11, 'Teemo', 'Quinn'); counter(12, 'Teemo', 'Vayne'); counter(13, 'Quinn', 'Darius');
   counter(14, 'Kennen', 'Quinn', 'pending'); counter(15, 'Kennen', 'Vayne', 'pending');
@@ -297,22 +205,11 @@ test.each([
   expect(gaEvents('cta_click')).toEqual([{ cta, screen: '/', destination: '/builds', access_env: 'web', app_version: 'unknown' }]); // 6-169
 });
 
-test('GA(6-158): home_popular_all·home_popular_more는 코드에 남지 않고, 홈 cta 값은 5개만 (6-186 home_hub_matchup 추가)', () => {
-  const src = ['src/pages/Home.jsx', 'src/components/HomePopularBuilds.jsx', 'src/components/BuildCountBadge.jsx', 'src/components/HomeMatchups.jsx'].map((f) => readFileSync(f, 'utf8')).join('\n');
+test('GA(6-158·6-198): home_popular_all·home_popular_more·home_popular_card(top3와 함께 없앰)는 코드에 남지 않고, 홈 cta 값은 4개만', () => {
+  const src = ['src/pages/Home.jsx', 'src/components/BuildCountBadge.jsx', 'src/components/HomeMatchups.jsx'].map((f) => readFileSync(f, 'utf8')).join('\n');
   expect(src).not.toMatch(/home_popular_all|home_popular_more/);
-  expect([...new Set(src.match(/home_[a-z_]+(?=['"])/g))].sort()).toEqual(['home_grid_champion', 'home_hub_matchup', 'home_pill', 'home_popular_card', 'home_title']);
-});
-
-test('GA: 인기 카드 클릭 → cta_click(home_popular_card) + 기존 matchup_open·build_open(click, card_kind)도 그대로', async () => {
-  startGa();
-  start();
-  const sec = await popSection();
-  await waitFor(() => expect(cardsIn(sec)).toHaveLength(3));
-  await waitFor(() => expect(window.dataLayer).toBeDefined());
-  fireEvent.click(cardsIn(sec)[0].querySelector('a'));
-  expect(gaEvents('cta_click')).toEqual([{ cta: 'home_popular_card', screen: '/', destination: '/champion/Darius/counter/Quinn', card_rank: 1, matchup_pair: '퀸_다리우스', access_env: 'web', app_version: 'unknown' }]); // 6-169
-  expect(gaEvents('matchup_open')).toEqual([expect.objectContaining({ champion: 'Darius', counter: 'Quinn' })]);
-  expect(gaEvents('build_open')).toEqual([expect.objectContaining({ build_type: 'click', card_kind: 'member', champion: 'Darius' })]);
+  expect([...new Set(src.match(/home_[a-z_]+(?=['"])/g))].sort()).toEqual(['home_grid_champion', 'home_hub_matchup', 'home_pill', 'home_title']);
+  expect(src).not.toMatch(/home_popular_card/);
 });
 
 test('GA: 격자 챔피언 클릭 → cta_click(home_grid_champion) + 기존 champion_select도 그대로', async () => {

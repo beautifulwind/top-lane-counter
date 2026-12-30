@@ -29,7 +29,7 @@ test('[빌드 수정]: 지금 내용이 채워져 있고, 바뀐 게 없으면 �
   fireEvent.click(await screen.findByRole('link', { name: '빌드 수정' }));
   expect(await screen.findByRole('heading', { name: '퀸으로 다리우스 이기는 법 — 빌드 3 수정' })).toBeDefined();
   expect(where()).toBe(`${MATCHUP}/build/103/edit`);
-  expect(screen.queryByText(/신중히 수정해 주세요/)).toBeNull(); // 추천 2 < 3
+  expect(screen.queryByText(/신중히 수정해 주세요/)).toBeNull(); // 090: 평가 2명 < 3
   expect(screen.getByLabelText('한 줄 요약 (필수)')).toHaveValue('사거리로 일방적인 견제');
   expect(screen.getByLabelText('특이사항')).toHaveValue('E 사거리 주의');
   fireEvent.click(screen.getByRole('button', { name: '수정 저장' }));
@@ -45,10 +45,11 @@ test('[빌드 수정]: 지금 내용이 채워져 있고, 바뀐 게 없으면 �
   expect(screen.getByRole('tab', { name: /^견제형/ })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('추천이 3개 이상인 빌드는 "많은 분이 추천한 빌드입니다. 신중히 수정해 주세요."', async () => {
+test('평가가 3명 이상인 빌드(090)는 "여러 분이 평가한 빌드입니다. 신중히 수정해 주세요." — 인원수는 보이지 않는다', async () => {
   fakeLogin('u-old');
   start(`${MATCHUP}/build/102/edit`);
-  expect(await screen.findByText('많은 분이 추천한 빌드입니다. 신중히 수정해 주세요.')).toBeDefined();
+  expect(await screen.findByText('여러 분이 평가한 빌드입니다. 신중히 수정해 주세요.')).toBeDefined();
+  expect(screen.queryByText(/평가 \d+명|\d+명이 평가/)).toBeNull();
 });
 
 test('다른 분이 먼저 고쳤으면(TL412) 이유와 [최신 내용 불러오기] → 최신 내용으로 다시 채운다', async () => {
@@ -240,11 +241,11 @@ test('⋮ 메뉴: 지우기는 빨간 글자이고, 한 번 더 묻는다 ([취�
 
 // ---------------- 챔피언 목록 ----------------
 
-test('챔피언 목록의 한 줄 요약 = 그 상대법의 맨 앞 빌드(추천 많은 순) 요약', async () => {
+test('챔피언 목록의 한 줄 요약 = 그 상대법의 맨 앞 빌드(090: 신뢰도순) 요약', async () => {
   b(103).summary = '칭호없음 빌드 요약';
-  b(103).up_count = 9;
+  Object.assign(b(103), { trust_count: 6, trust_sum: 540, trust_score: 90, trust_rank: 71.8182 });
   b(104).summary = '대기 빌드 요약'; // 공개 안 된 빌드는 안 쓴다
-  b(104).up_count = 99;
+  Object.assign(b(104), { up_count: 99, trust_count: 9, trust_sum: 900, trust_score: 100, trust_rank: 82.1429 });
   start('/champion/Darius');
   const row = await screen.findByRole('link', { name: /퀸/ });
   expect(within(row).getByText('칭호없음 빌드 요약')).toBeDefined();

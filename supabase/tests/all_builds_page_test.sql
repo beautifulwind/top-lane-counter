@@ -4,6 +4,7 @@
 --   보이는 범위(숨김·대기·거절·재검토 빌드, 숨긴·대기 상대법 밑 빌드 제외 - 운영자·감독관·작성자 본인도), 차단(빼고 hidden에 셈, 비로그인 차단 없음),
 --   작성자 정보(장인만 닉네임·사진, 일반·탈퇴는 null, author_id 없음), 빈 DB(total 0 · pages 1 · items []),
 --   부른 사람 권한(RLS)으로 지금 화면 쿼리를 읽어 화면 규칙으로 정렬한 결과와 같음, 다른 함수 지문 그대로, 되돌리기 블록으로 084 상태, 다시 실행하면 멈춤
+--   090: 기본(추천순 자리)이 신뢰도순(trust_rank, 평가 없음 맨 뒤, 장인 먼저 없음)으로 바뀌어 순서 검사는 집계 칸에 신뢰도를 넣고 본다.
 \set ON_ERROR_STOP 1
 \set QUIET 1
 \set A   '00000000-0000-0000-0000-0000000008a1'
@@ -70,12 +71,12 @@ begin
 end $$;
 create function pg_temp.expect(srt text) returns text language sql stable as $$
   with v as (
-    select b.id, b.up_count, b.created_at, (p.influencer is not null) as inf
+    select b.id, b.up_count, b.trust_rank, b.created_at, (p.influencer is not null) as inf
       from public.builds b join public.counters c on c.id = b.counter_id left join public.profiles p on p.id = b.author_id
      where b.status = 'approved' and c.status = 'approved'
        and (b.author_id is null or b.author_id not in (select x from pg_temp.my_blocks() x)))
   select coalesce(case when srt = 'recent' then string_agg(id::text, ',' order by created_at desc, id desc)
-                       else string_agg(id::text, ',' order by inf desc, up_count desc, created_at desc, id desc) end, '')
+                       else string_agg(id::text, ',' order by trust_rank desc nulls last, created_at desc, id desc) end, '')
     from v $$;
 grant execute on all functions in schema pg_temp to anon, authenticated;
 
@@ -114,6 +115,14 @@ select c.id, p.author, s.runes, s.summoner_spells, s.starting_items, s.core_item
 commit;
 alter table public.builds enable trigger builds_check_new;
 create temp table bid as select p.tag, b.id from plan p join public.builds b on b.name = 'n-' || p.tag;
+-- 090: 기본 순서가 「추천순(장인 먼저)」 → 「신뢰도순(정렬 점수 trust_rank, 평가 없으면 맨 뒤)」으로 바뀌었다.
+--   아래 085 순서 검사가 그대로 뜻을 갖도록, 예전 기대 순서와 같은 신뢰도를 집계 칸에 직접 넣는다(평가 1명씩, 표 build_ratings는 090 시험에서).
+--   장인 빌드(i2·i1)는 장인이라서가 아니라 점수가 높아서 앞이다. 평가 없는 fixtures 2개는 맨 뒤(예전 추천 0과 같은 자리).
+update public.builds b set trust_count = 1, trust_sum = v.score
+  from (values ('i2', 100), ('i1', 95), ('x9', 90), ('bl', 85), ('x5new', 80), ('x5old', 80), ('gone', 75), ('tieA', 70), ('tieB', 70),
+               ('hid', 100), ('pen', 100), ('rej', 100), ('rev', 100), ('hz', 100), ('pz', 100)) v(tag, score)
+  join bid on bid.tag = v.tag
+ where b.id = bid.id;
 grant select on bid to anon, authenticated;
 select count(*) as n_fixture from public.builds b join public.counters c on c.id = b.counter_id
  where b.status = 'approved' and c.status = 'approved' and b.id not in (select id from bid) \gset
@@ -131,7 +140,7 @@ select t.ok('권한: 비로그인·로그인 실행 가능, public 회수',
   and has_function_privilege('authenticated', 'public.all_builds_page(text, integer, integer)', 'execute')
   and not exists (select 1 from pg_proc p, unnest(p.proacl) a where p.oid = 'public.all_builds_page(text, integer, integer)'::regprocedure and a::text like '=%'));
 select t.ok('함수 수: 쓰기 107 / 첫 줄 검사 32 / 허용 목록 75 그대로 · 읽기 73 → 74 (' || pg_temp.counts() || ')',
-  pg_temp.counts() = '107/32/75/75' and not exists (select 1 from public.restriction_exemptions where name like 'all_builds_page%'));
+  pg_temp.counts() = '108/33/75/75' and not exists (select 1 from public.restriction_exemptions where name like 'all_builds_page%'));
 select pg_temp.fn_fp() as fn0 \gset
 
 -- ===== 2. 순서·쪽 나누기 (비로그인) =====
@@ -142,7 +151,7 @@ select pg_temp.page(null) as p1, pg_temp.page(null, 'recent') as r1, pg_temp.pag
        pg_temp.page(null, null) as pnull, pg_temp.page(null, 'zzz') as pzzz, pg_temp.page(null, 'recommended', 1, 0) as sz0,
        pg_temp.page(null, 'recommended', 1, 1000) as sz1000, pg_temp.page(null, 'recommended', 1, null) as sznull \gset
 reset role;
-select t.ok('추천순 1쪽: 장인(i2 추천3 → i1 추천1) → 추천 많은 순(x9 bl x5new x5old gone) → 같은 추천은 최신, 시각까지 같으면 id 큰 것(tieB tieA) → 추천 0 (' || pg_temp.tags(:'p1') || ')',
+select t.ok('[090 신뢰도순] 기본 1쪽: 정렬 점수 높은 순(i2 i1 x9 bl) → 같은 점수는 최신(x5new x5old) → gone → 시각까지 같으면 id 큰 것(tieB tieA) → 평가 없음 맨 뒤 (' || pg_temp.tags(:'p1') || ')',
   pg_temp.tags(:'p1') = 'i2 i1 x9 bl x5new x5old gone tieB tieA · ·');
 select t.ok('최신순 1쪽: 장인을 앞세우지 않고 최신 → 같은 시각이면 id 큰 것(x5old → i1) (' || pg_temp.tags(:'r1') || ')',
   pg_temp.tags(:'r1') = '· · bl gone x5new tieB tieA x9 i2 x5old i1');
@@ -164,9 +173,9 @@ select t.ok('크기 0 → 1 · 1000 → 100 · null → 20',
 select (select i from jsonb_array_elements(:'p1'::jsonb -> 'items') i where (i ->> 'id')::bigint = (select id from bid where tag = 'i1')) as j_inf,
        (select i from jsonb_array_elements(:'p1'::jsonb -> 'items') i where (i ->> 'id')::bigint = (select id from bid where tag = 'x9')) as j_x,
        (select i from jsonb_array_elements(:'p1'::jsonb -> 'items') i where (i ->> 'id')::bigint = (select id from bid where tag = 'gone')) as j_gone \gset
-select t.ok('줄의 칸은 id · name · seq · max_skill · up · difficulty · created_at · target · mine · author 뿐 (author_id 없음)',
+select t.ok('줄의 칸은 id · name · seq · max_skill · up · trust(090) · difficulty · created_at · target · mine · author 뿐 (author_id 없음)',
   (select bool_and((select array_agg(k order by k) from jsonb_object_keys(i) k)
-                   = array['author', 'created_at', 'difficulty', 'id', 'max_skill', 'mine', 'name', 'seq', 'target', 'up'])
+                   = array['author', 'created_at', 'difficulty', 'id', 'max_skill', 'mine', 'name', 'seq', 'target', 'trust', 'up'])
      from jsonb_array_elements(:'p1'::jsonb -> 'items') i));
 select t.ok('장인 빌드: author = { influencer, nickname, photo_path }뿐, 값이 표와 같음 · 상대법 target Garen / mine CntA · up · name',
   :'j_inf'::jsonb -> 'author' = jsonb_build_object('influencer', 'pro', 'nickname', '장인', 'photo_path', '00000000-0000-0000-0000-0000000008a4/a.webp')
@@ -219,8 +228,8 @@ select t.ok('부른 사람 권한(RLS)으로 지금 쿼리를 읽어 화면 규�
 -- ===== 6. 장인 해제·빈 DB =====
 begin;
 update public.profiles set influencer = null, influencer_at = null where id = :'INF';
-select t.ok('장인 해제하면 i1은 일반 빌드 자리(추천 1, 오래됨)로 · author null',
-  pg_temp.tags(pg_temp.page(null)) = 'i2 x9 bl x5new x5old gone tieB tieA i1 · ·'
+select t.ok('[090] 장인을 해제해도 순서는 그대로(장인 여부는 정렬에 안 들어감) · author null',
+  pg_temp.tags(pg_temp.page(null)) = 'i2 i1 x9 bl x5new x5old gone tieB tieA · ·'
   and (select i -> 'author' from jsonb_array_elements(pg_temp.page(null) -> 'items') i where (i ->> 'id')::bigint = (select id from bid where tag = 'i1')) = 'null'::jsonb);
 rollback;
 begin;
@@ -235,7 +244,7 @@ reset request.jwt.claim.sub;
 begin;
 drop function if exists public.all_builds_page(text, integer, integer);
 select t.ok('되돌리기: 함수 없음 · 쓰기 107/32/75 · 읽기 73 · 다른 함수 지문 그대로 (' || pg_temp.counts() || ')',
-  to_regprocedure('public.all_builds_page(text, integer, integer)') is null and pg_temp.counts() = '107/32/75/74' and pg_temp.fn_fp() = :'fn0');
+  to_regprocedure('public.all_builds_page(text, integer, integer)') is null and pg_temp.counts() = '108/33/75/74' and pg_temp.fn_fp() = :'fn0');
 rollback;
 select t.fails('085를 한 번 더 실행하면 멈춤 (085 파일의 실행 전 확인 그대로)', $q$do $chk$
 begin

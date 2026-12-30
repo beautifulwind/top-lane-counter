@@ -23,7 +23,7 @@ export const titleCondition = (key, rules = {}) => ({
   tool_hater: `상대법 관련 승인 ${rules.title_tool_hater ?? 10}개`,
   solid_heavy: `상대법 관련 승인 ${rules.title_solid_heavy ?? 25}개`,
   butcher_owner: `상대법 관련 승인 ${rules.title_butcher_owner ?? 50}개`,
-  general: `공개 중인 내 빌드들의 추천 합계 ${rules.title_general ?? 100}`,
+  general: `평균 신뢰도 ${rules.title_general_avg ?? 70} 이상, 평가 ${rules.title_general ?? 100}명 이상`, // 090 (Q6): 진행률·평가 수는 보이지 않는다
   offmeta: `비주류 픽 매치업 기여 승인 ${rules.title_offmeta ?? 5}개`,
 })[key] ?? '';
 

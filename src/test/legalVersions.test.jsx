@@ -1,5 +1,6 @@
-// 6-88·6-123: 방침·약관은 2026-12-02판 하나. 본문은 저장해 둔 글과 같아야 하고(뜻하지 않은 문구 변경 방지),
+// 6-88·6-123: 방침·약관은 2026-12-02판. 본문은 저장해 둔 글과 같아야 하고(뜻하지 않은 문구 변경 방지),
 // 판(시행일) 전환 장치는 다음 개정판을 위해 가짜 날짜(2027-01-01)로 계속 검사한다.
+// 6-198: 방침만 2026-12-30판(빌드 신뢰도 평가 기록)이 더해졌다 — 12-02판 글은 한 글자도 안 바뀐다(<Since>, 안내 상자 빼고 비교).
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -9,8 +10,9 @@ import { LegalVersionProvider, Since } from '../components/LegalVersion';
 import { LEGAL, kstDate, resolveLegalVersion } from '../lib/legal';
 import { fakeFetch } from './fakeDdragon';
 
-const SAVED = { ...LEGAL, revisions: [...LEGAL.revisions] };
+const SAVED = { ...LEGAL, revisions: [...LEGAL.revisions], privacyRevisions: [...(LEGAL.privacyRevisions ?? [])] };
 const FIRST = '2026-12-02';
+const TRUST = '2026-12-30'; // 6-198 방침만 바뀐 판
 const NEXT = '2027-01-01'; // 검사용 가짜 개정판
 const TODAY = '2026-12-02T03:00:00Z'; // 한국 12:00
 const LAST_MOMENT = '2026-12-31T14:59:59Z'; // 한국 12-31 23:59:59
@@ -39,24 +41,53 @@ const leaves = (article) => [...article.querySelectorAll('li, p, h2, h3, td, th'
   .filter((el) => !el.closest('.legal-version') && !el.querySelector('li, p, ul, ol, table'))
   .map((el) => squash(el.textContent));
 const golden = (name) => readFileSync(`src/test/fixtures/legal-${FIRST}-${name}.txt`, 'utf8');
+/** 판 안내 상자를 뺀 본문 글 (방침은 12-30판이 예정돼 있어 12-02에 안내 상자가 보인다) */
+const bodyText = (article) => {
+  const copy = article.cloneNode(true);
+  copy.querySelectorAll('.legal-version').forEach((el) => el.remove());
+  return copy.textContent;
+};
 const date = (iso) => new Date(iso).getTime();
 
-test('판은 방침·약관 모두 2026-12-02 하나', () => {
-  expect(resolveLegalVersion(null, date(TODAY), 'privacy')).toMatchObject({ versions: [FIRST], current: FIRST });
+test('판: 방침은 2026-12-02 → 2026-12-30(6-198), 약관은 2026-12-02 하나', () => {
+  expect(resolveLegalVersion(null, date(TODAY), 'privacy')).toMatchObject({ versions: [FIRST, TRUST], current: FIRST });
+  expect(resolveLegalVersion(null, date('2026-12-29T14:59:59Z'), 'privacy').current).toBe(FIRST); // 한국 12-29 23:59:59
+  expect(resolveLegalVersion(null, date('2026-12-29T15:00:00Z'), 'privacy').current).toBe(TRUST); // 한국 12-30 0시
   expect(resolveLegalVersion(null, date(TODAY))).toMatchObject({ versions: [FIRST], current: FIRST });
+  expect(resolveLegalVersion(null, date(FIRST_MOMENT))).toMatchObject({ versions: [FIRST], current: FIRST });
 });
 
-test.each([['/privacy', 'privacy', PRIVACY], ['/terms', 'terms', TERMS]])('%s: 저장해 둔 11-25판 글 그대로, 안내 상자 없음', async (path, name, heading) => {
+test.each([['/privacy', 'privacy', PRIVACY], ['/terms', 'terms', TERMS]])('%s: 12-02판 본문은 저장해 둔 글 그대로', async (path, name, heading) => {
   const article = await open(path, TODAY, heading);
-  expect(article.textContent).toBe(golden(name));
+  expect(bodyText(article)).toBe(golden(name));
   expect(article.textContent).toContain(`시행일: ${FIRST}`);
-  expect(note()).toBeNull();
+  if (name === 'terms') expect(note()).toBeNull();
+  else expect(note().textContent).toContain(`${TRUST}부터 새 판이 시행됩니다.`);
 });
 
 test.each([`/privacy?version=2026-12-23`, `/privacy?version=2026-12-14`])('없어진 판 주소(%s)는 현행 판', async (path) => {
   const article = await open(path, TODAY, PRIVACY);
-  expect(article.textContent).toBe(golden('privacy'));
+  expect(bodyText(article)).toBe(golden('privacy'));
+});
+
+test('방침 12-30판(6-198): 신뢰도 평가 기록 — 수집·생성·이용 목적·탈퇴·공개 범위, 12-02판에는 없다', async () => {
+  const lines = [
+    '빌드에 매긴 신뢰도 평가: 누가 어떤 빌드에 몇 점(0~100점)을 매겼는지, 처음 매긴 시각과 마지막으로 고친 시각',
+    '빌드 신뢰도 평가는 이용자가 빌드 화면이나 운영자 평가 화면에서 점수를 저장할 때 생성됩니다.',
+    '빌드 신뢰도 점수(평균) 계산과 빌드 정렬, 한 사람이 한 빌드에 한 점수만 매기게 하기(다시 매기면 점수가 고쳐집니다)',
+    '매긴 사람 표시만 지우고 남김(점수 유지): 내가 빌드에 매긴 신뢰도 평가.',
+    '누가 어떤 빌드에 몇 점을 매겼는지는 다른 이용자에게 공개하지 않으며, 운영진의 관리 화면에도 보이지 않습니다.',
+    '평가한 사람 수는 화면에 표시하지 않습니다.',
+  ];
+  const now = squash((await open('/privacy', '2026-12-30T03:00:00Z', PRIVACY)).textContent);
+  expect(now).toContain(`시행일: ${TRUST}`);
   expect(note()).toBeNull();
+  lines.forEach((l) => expect(now).toContain(l));
+  cleanup();
+  const before = squash((await open('/privacy', '2026-12-29T03:00:00Z', PRIVACY)).textContent);
+  expect(before).toContain(`시행일: ${FIRST}`);
+  lines.forEach((l) => expect(before).not.toContain(l));
+  expect(before).toContain('빌드 신뢰도 평가 기록(누가 어떤 빌드에 몇 점을 매겼는지와 그 시각)을 수집 항목에 더하고'); // 시행 예정 안내
 });
 
 test('방침: 저장한 빌드·빌드 수정 알림·경고 기록·내 챔피언·앱 알림 토큰·개인 페이지', async () => {

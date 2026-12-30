@@ -223,7 +223,7 @@ function Review() {
           <NoteForm
             id="hide-build"
             label="숨기는 사유 (필수, 작성자에게 보입니다)"
-            hint="숨기면 다른 사람에게 이 빌드가 안 보입니다. 추천 수는 그대로 남습니다."
+            hint="숨기면 다른 사람에게 이 빌드가 안 보입니다. 평가는 그대로 남습니다."
             confirmLabel="숨기기 확정"
             busyLabel="숨기는 중…"
             onCancel={() => setOpen(null)}

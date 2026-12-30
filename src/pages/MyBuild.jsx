@@ -10,7 +10,7 @@ import { RequireLogin } from '../components/RequireOperator';
 import DocView from '../components/DocView';
 import { APPROVAL_ENABLED } from '../lib/features';
 import { matchupTitle } from '../lib/josa';
-import VoteTally from '../components/VoteTally';
+import TrustScore from '../components/TrustScore';
 import { DifficultyEditor } from '../components/Difficulty';
 
 /**
@@ -80,7 +80,7 @@ function BuildView({ b, data, crumbs, sent }) {
         {b.edited_at && b.status === 'pending' && <span>고친 때 {fmtDateTime(b.edited_at)}</span>}
         {b.resubmitted_at && <span>다시 보낸 날 {fmtDateTime(b.resubmitted_at)}</span>}
         {b.reviewed_at && <span>처리 {fmtDateTime(b.reviewed_at)}</span>}
-        {['approved', 'hidden'].includes(b.status) && <VoteTally up={b.up} down={b.down} />}
+        {['approved', 'hidden'].includes(b.status) && <TrustScore value={b.trust} />}
       </div>
 
       {b.status === 'pending' && APPROVAL_ENABLED && (

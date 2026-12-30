@@ -159,6 +159,9 @@ begin
   if to_regclass('public.reaction_notices') is not null then  -- 089: 추천·회원 팔로우 알림 보낸 기록
     delete from public.reaction_notices;
   end if;
+  if to_regclass('public.build_ratings') is not null then  -- 090: 빌드 신뢰도 평가 (지우면 트리거가 남는 빌드의 집계 칸도 0으로)
+    delete from public.build_ratings;
+  end if;
 end;
 $$;
 
@@ -301,6 +304,7 @@ union all select '공지 알림 대기 줄 / 새 팔로워 센 기록 (051·052 
 union all select '빌드 저장·북마크 (066 실행 전이면 0)', case when to_regclass('public.build_bookmarks') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.build_bookmarks', false, true, '')))[1]::text::integer end
 union all select '내 챔피언 등록 (080 실행 전이면 0)', case when to_regclass('public.user_champions') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.user_champions', false, true, '')))[1]::text::integer end
 union all select '회원 팔로우 / 페이지 열림 알림 보낸 기록 (083 실행 전이면 0)', case when to_regclass('public.member_follows') is null then 0 else (xpath('/row/c/text()', query_to_xml('select (select count(*) from public.member_follows) + (select count(*) from public.member_page_notices) as c', false, true, '')))[1]::text::integer end
+union all select '빌드 신뢰도 평가 (090 실행 전이면 0)', case when to_regclass('public.build_ratings') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.build_ratings', false, true, '')))[1]::text::integer end
 union all select '추천·회원 팔로우 알림 보낸 기록 (089 실행 전이면 0)', case when to_regclass('public.reaction_notices') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.reaction_notices', false, true, '')))[1]::text::integer end
 union all select '탈퇴한 장인 닉네임 예약 (055 실행 전이면 0)', case when to_regclass('public.nickname_holds') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.nickname_holds', false, true, '')))[1]::text::integer end
 union all select '알림', count(*) from public.notifications

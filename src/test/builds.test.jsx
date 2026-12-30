@@ -37,7 +37,7 @@ test('구버전: 패치 앞 두 자리만 비교한다', () => {
   expect(isOutdated('14.1.1', '99.1.1')).toBe(true);
 });
 
-test('정렬 (038): 추천 수 → 점수 → 최신순', () => {
+test('옛 정렬 (038, 090부터 화면은 신뢰도순): 추천 수 → 점수 → 최신순', () => {
   const b = (id, up, down, day) => ({ id, up, down, created_at: `2026-11-0${day}T00:00:00Z` });
   const list = [b(1, 1, 0, 1), b(2, 3, 2, 1), b(3, 1, 0, 2), b(4, 5, 0, 1), b(5, 0, 3, 3), b(6, 3, 0, 1)];
   expect(list.sort(compareBuilds).map((x) => x.id)).toEqual([4, 6, 2, 3, 1, 5]);
@@ -51,120 +51,23 @@ test('빈 빌드는 고를 것을 차례로 알려 준다', () => {
 
 const tabs = () => screen.getAllByRole('tab').map((t) => t.textContent);
 
-test('비로그인: 추천을 누르면 로그인 화면으로, [+ 새 빌드]도 로그인부터', async () => {
+test('비로그인: [+ 새 빌드]는 로그인부터 (090: 추천 버튼은 없다 — 평가는 trust198.test)', async () => {
   start(MATCHUP);
   await screen.findByText(/퀸으로 다리우스 이기는 법/);
-  click('추천 5', card('탑고수'));
-  // 6-79: 이동 전에 한 줄 안내를 보여 주고 잠깐 뒤 로그인 화면으로
-  expect(document.querySelector('.vote-notice-info')).toHaveTextContent('로그인하면 추천할 수 있습니다.');
-  expect(where()).toBe(MATCHUP);
-  await waitFor(() => expect(where()).toBe('/login'));
-  expect(rpcCalls('vote_build')).toEqual([]);
-  cleanup();
-  start(MATCHUP);
+  expect(within(card('탑고수')).queryByRole('button', { name: /^추천|^비추천/ })).toBeNull();
   fireEvent.click(await screen.findByRole('link', { name: '+ 새 빌드' }));
   expect(await screen.findByRole('heading', { name: '로그인 · 가입' })).toBeDefined();
 });
 
-test('추천 → 같은 버튼 다시 누르면 취소 → 비추천으로 바꾸기 (한 사람 한 표)', async () => {
-  asUser();
-  start(MATCHUP);
-  await screen.findByText(/퀸으로 다리우스 이기는 법/);
-  const c = card('탑고수');
-  click('추천 5', c);
-  const up = await within(c).findByRole('button', { name: '추천 6' });
-  expect(up.getAttribute('aria-pressed')).toBe('true');
-  expect(within(c).getByText('점수 +5')).toBeDefined();
-  fireEvent.click(up);
-  expect(await within(c).findByRole('button', { name: '추천 5' })).toHaveAttribute('aria-pressed', 'false');
-  click('비추천 1', c);
-  expect(await within(c).findByRole('button', { name: '비추천 2' })).toHaveAttribute('aria-pressed', 'true');
-  expect(rpcCalls('vote_build')).toEqual([
-    { p_build_id: 102, p_value: 1 }, { p_build_id: 102, p_value: null }, { p_build_id: 102, p_value: -1 },
-  ]);
-});
-
-test('내가 이미 누른 표가 보이고, 내 빌드에는 못 누른다', async () => {
-  TABLES.build_votes.push({ build_id: 103, user_id: 'u-old', value: 1 });
-  TABLES.builds.find((b) => b.id === 102).author_id = 'u-old';
-  asUser();
-  start(`${MATCHUP}?build=103`);
-  await screen.findByText(/퀸으로 다리우스 이기는 법/);
-  expect(within(card('칭호없음')).getByRole('button', { name: '추천 2' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(screen.getByRole('tab', { name: /^빌드 2/ }));
-  const mine = card('탑고수');
-  expect(within(mine).getByText('내 빌드')).toBeDefined();
-  // 6-79: 흐리게(aria-disabled) 두되 눌리고, 누르면 이유가 화면 글로 뜬다 (서버 호출 없음)
-  const up = within(mine).getByRole('button', { name: '추천 5' });
-  expect(up).toHaveAttribute('aria-disabled', 'true');
-  expect(up).not.toBeDisabled();
-  expect(within(mine).getByRole('button', { name: '비추천 1' })).toHaveAttribute('aria-disabled', 'true');
-  fireEvent.click(up);
-  expect(mine.querySelector('.vote-notice-info')).toHaveTextContent('내가 쓴 빌드에는 추천·비추천할 수 없습니다.');
-  expect(rpcCalls('vote_build')).toEqual([]);
-});
-
-test('투표 실패하면 이유를 보여 주고 숫자는 그대로', async () => {
-  asUser();
-  start(MATCHUP);
-  await screen.findByText(/퀸으로 다리우스 이기는 법/);
-  fakeState.rpcError = '공개된 빌드에만 투표할 수 있습니다.';
-  click('추천 5', card('탑고수'));
-  const alert = await screen.findByRole('alert');
-  expect(alert).toHaveTextContent('지금은 공개되지 않은 빌드라 추천할 수 없습니다. 화면을 새로고침해 주세요.');
-  expect(alert.className).toContain('vote-notice-error');
-  expect(within(card('탑고수')).getByRole('button', { name: '추천 5' })).toBeDefined();
-});
-
-test('추천하면 빌드 탭의 추천 수도 바뀐다, 다른 빌드를 봤다가 돌아와도 내 표가 남는다 (6-79)', async () => {
-  asUser();
-  start(MATCHUP);
-  await screen.findByText(/퀸으로 다리우스 이기는 법/);
-  const before = tabs();
-  expect(before.some((t) => /추천 5$/.test(t))).toBe(true);
-  click('추천 5', card('탑고수')); // 처음 고른 빌드(추천 가장 많은 탑고수 빌드)
-  await within(card('탑고수')).findByRole('button', { name: '추천 6' });
-  expect(tabs().some((t) => /추천 6$/.test(t))).toBe(true);
-  expect(tabs().some((t) => /추천 5$/.test(t))).toBe(false);
-  // 다른 빌드로 갔다가 돌아오면 내 표가 그대로 (예전에는 불러올 때 값으로 돌아가 "취소"가 안 됐다)
-  const tabEls = screen.getAllByRole('tab');
-  fireEvent.click(tabEls[1]);
-  expect(screen.queryByRole('article', { name: '빌드: 탑고수' })).toBeNull();
-  fireEvent.click(screen.getAllByRole('tab')[0]);
-  const back = within(card('탑고수')).getByRole('button', { name: '추천 6' });
-  expect(back).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(back);
-  expect(await within(card('탑고수')).findByRole('button', { name: '추천 5' })).toHaveAttribute('aria-pressed', 'false');
-  expect(rpcCalls('vote_build').at(-1)).toEqual({ p_build_id: 102, p_value: null });
-});
-
-test('서버 거절 사유가 알아볼 문장으로 바뀐다 (6-79)', async () => {
-  asUser();
-  start(MATCHUP);
-  await screen.findByText(/퀸으로 다리우스 이기는 법/);
-  const cases = [
-    ['로그인이 필요해요.', '로그인하면 추천할 수 있습니다.'],
-    ['닉네임을 정한 뒤에 투표할 수 있어요.', '닉네임을 정하면 추천할 수 있습니다.'],
-    ['내 빌드에는 투표할 수 없어요.', '내가 쓴 빌드에는 추천·비추천할 수 없습니다.'],
-    ['비회원은 따봉·비추를 누를 수 없어요. 구글·카카오를 연결하면 할 수 있어요.', '비회원은 추천할 수 없습니다. 구글·카카오를 연결하면 할 수 있습니다.'],
-    ['TypeError: Failed to fetch', '인터넷 연결이 불안정합니다. 잠시 뒤 다시 눌러 주세요.'],
-  ];
-  for (const [server, shown] of cases) {
-    fakeState.rpcError = server;
-    click('추천 5', card('탑고수'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(shown);
-  }
-});
-
-test('빌드 탭: 추천 많은 순(같으면 점수), 처음엔 맨 앞 빌드, 이름이 없으면 "빌드 N", 누르면 ?build=로 남는다', async () => {
-  TABLES.builds.find((b) => b.id === 103).up_count = 8; // 추천 8, 점수 8
-  Object.assign(TABLES.builds.find((b) => b.id === 102), { up_count: 8, down_count: 2, name: '정복자 딜교형' }); // 추천 8, 점수 6
+test('빌드 탭 (090): 신뢰도순(정렬 점수 → 평가 없음은 뒤), 처음엔 맨 앞 빌드, 이름이 없으면 "빌드 N", 누르면 ?build=로 남는다', async () => {
+  Object.assign(TABLES.builds.find((b) => b.id === 103), { trust_count: 10, trust_sum: 900, trust_score: 90, trust_rank: 76.6667 });
+  Object.assign(TABLES.builds.find((b) => b.id === 102), { name: '정복자 딜교형' }); // 신뢰도 80 (가짜 DB 기본값)
   start(MATCHUP);
   await screen.findByText(/퀸으로 다리우스 이기는 법/);
   expect(screen.getByRole('tablist', { name: '빌드 고르기' })).toBeDefined();
-  expect(tabs()).toEqual(['빌드 3 추천 8', '정복자 딜교형 추천 8', '빌드 1 추천 1', '빌드 5 추천 0']);
+  expect(tabs()).toEqual(['빌드 3 90신뢰도 90', '정복자 딜교형 80신뢰도 80', '빌드 1 60신뢰도 60', '빌드 5 -신뢰도 평가 없음']);
   expect(screen.getByRole('tab', { name: /^빌드 3/ })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByRole('tabpanel')).toHaveAccessibleName('빌드 3 추천 8');
+  expect(screen.getByRole('tabpanel')).toHaveAccessibleName('빌드 3 신뢰도 90');
   expect(document.querySelectorAll('.build-author')).toHaveLength(1); // 고른 빌드 하나만 보인다
   expect(card('칭호없음').querySelector('.origin-badge')).toBeNull(); // 시초 뱃지는 없앴다 (046) — 닉네임만
   expect(card('칭호없음').querySelector('.build-author').textContent).toBe('칭호없음');
@@ -310,13 +213,15 @@ test('[+ 새 빌드]는 보던 빌드를 기억하고, [지금 빌드 내용 가
 test('[이 빌드로 다시 쓰기](마이페이지 내 빌드) → 새 빌드 화면에서 [지금 빌드 내용 가져오기]로 내 빌드를 채운다', async () => {
   TABLES.builds.push(fakeBuild(110, { nickname: '기존유저', level: 1, main_title: null }, {
     author_id: 'u-old', status: 'hidden', hide_reason: '아이템이 바뀌었습니다', hidden_at: '2026-11-05T00:00:00Z', up_count: 3,
+    trust_count: 4, trust_sum: 260, trust_score: 65, trust_rank: 56.6667,
   }));
   asUser();
   start('/me');
   const row = await screen.findByRole('listitem', { name: '내 빌드: 퀸으로 다리우스 이기는 법' });
   expect(within(row).getByText('숨김')).toBeDefined();
   expect(within(row).getByText(/숨긴 사유: 아이템이 바뀌었습니다/)).toBeDefined();
-  expect(within(row).getByLabelText('추천 3 · 비추천 0')).toBeDefined();
+  expect(within(row).getByText('신뢰도 65')).toBeDefined(); // 090: 추천 수 대신 신뢰도 (평가 인원수는 없다)
+  expect(within(row).queryByText(/추천/)).toBeNull();
   fireEvent.click(within(row).getByRole('link', { name: '이 빌드로 다시 쓰기' }));
   fireEvent.click(await screen.findByRole('button', { name: '지금 빌드 내용 가져오기' }));
   expect(where()).toBe(`${MATCHUP}/build/new?from=110`);

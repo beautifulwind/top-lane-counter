@@ -56,10 +56,11 @@ export function threadComments(comments) {
  * num: 칸 제목 번호 (없으면 번호 없이 — 매치업 문서 댓글은 6-83부터 번호 없음), 개수는 제목 옆 "N개" 알약. heading=false면 제목 없이
  * idPrefix: 한 화면에 댓글 칸이 둘일 때 입력칸·줄 id가 겹치지 않게 ('comment' = 예전 id 그대로)
  * mediaRules: 사진 숫자 (ops.media일 때만 — 탑신병자 커뮤니티 댓글)
+ * prefill: { text, n } — 090 낮은 평가 뒤 [댓글에 의견 남기기]. n이 바뀔 때마다 댓글 칸으로 옮기고, 새 댓글 입력창이 비어 있으면 text로 채운다(쓴 내용은 덮지 않음)
  */
 export default function CommentThread({
   ops, parentId, comments, auth, open, closedHint, live, rules, mediaRules = DEFAULT_MEDIA_RULES, num, onDone, onReload,
-  heading = true, idPrefix = 'comment', sectionId = 'comments', label = '댓글',
+  heading = true, idPrefix = 'comment', sectionId = 'comments', label = '댓글', prefill = null,
 }) {
   const location = useLocation();
   const { pathname } = location;
@@ -89,6 +90,12 @@ export default function CommentThread({
     const el = target || document.getElementById(sectionId);
     el?.scrollIntoView?.({ block: target ? 'center' : 'start' });
   }, [hash, comments.length, idPrefix, sectionId]);
+  // 090: [댓글에 의견 남기기] → 댓글 칸으로 (입력창 채우기·초점은 CommentForm)
+  const prefillN = prefill?.n;
+  useEffect(() => {
+    if (!prefillN) return;
+    document.getElementById(sectionId)?.scrollIntoView?.({ block: 'start' });
+  }, [prefillN, sectionId]);
   // 061: 내가 차단한 사람의 댓글·답글은 빼고 그린다 (답글이 남은 부모 자리는 "차단한 사용자의 댓글입니다.")
   const blockedIds = new Set(comments.filter((c) => isBlocked(auth, c.author_id)).map((c) => c.id));
   const shownComments = blockedIds.size > 0 ? comments.filter((c) => !blockedIds.has(c.id)) : comments;
@@ -117,7 +124,7 @@ export default function CommentThread({
       {guestNoReply && open && live && shownComments.length > 0 && <GuestHint what="답글을 달" />}
       {!open && closedHint && <p className="hint">{closedHint}</p>}
       {open && (writable ? (
-        <CommentForm ops={ops} parentId={parentId} auth={auth} mediaRules={mediaRules} onDone={onReload} idPrefix={idPrefix} />
+        <CommentForm ops={ops} parentId={parentId} auth={auth} mediaRules={mediaRules} onDone={onReload} idPrefix={idPrefix} prefill={prefill} />
       ) : guestBlocked ? (
         <GuestHint what="댓글을 달" />
       ) : auth.status === 'signedIn' ? (
@@ -353,8 +360,22 @@ function Comment({
  * 댓글 달기: 보내는 동안 버튼을 잠가 두 번 눌러도 한 번만.
  * replyTo: 답글이면 그 부모 댓글 (058) — 칸 이름 "답글 쓰기", [취소]·Esc로 닫힘
  */
-function CommentForm({ ops, parentId, replyTo = null, auth, mediaRules, onDone, onCancel = null, idPrefix }) {
+function CommentForm({ ops, parentId, replyTo = null, auth, mediaRules, onDone, onCancel = null, idPrefix, prefill = null }) {
   const [body, setBody] = useState('');
+  const fieldRef = useRef(null);
+  // 090: 미리 채울 글 (새 댓글 칸만). 이미 쓴 내용이 있으면 덮지 않고 초점만
+  const prefillN = prefill?.n;
+  useEffect(() => {
+    if (!prefillN || !prefill?.text) return;
+    setBody((b) => (b.trim() ? b : prefill.text));
+    const el = fieldRef.current;
+    el?.focus({ preventScroll: true });
+    const t = setTimeout(() => { // 채운 글 끝에 커서 (채운 뒤 그려진 다음)
+      const len = el?.value.length ?? 0;
+      el?.setSelectionRange?.(len, len);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [prefillN]); // eslint-disable-line react-hooks/exhaustive-deps
   const [media, setMedia] = useState([]);
   const formRef = useRef(null);
   const withMedia = ops.media && !isGuest(auth);
@@ -390,7 +411,7 @@ function CommentForm({ ops, parentId, replyTo = null, auth, mediaRules, onDone, 
     >
       <label htmlFor={fieldId} className="sr-only">{what} 쓰기</label>
       <textarea
-        id={fieldId} rows={replyTo ? 2 : 3} placeholder={replyTo ? '답글을 남겨 주세요' : '댓글을 남겨 주세요'} value={body}
+        ref={fieldRef} id={fieldId} rows={replyTo ? 2 : 3} placeholder={replyTo ? '답글을 남겨 주세요' : '댓글을 남겨 주세요'} value={body}
         onChange={(e) => setBody(e.target.value)}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- [답글]을 눌러 연 칸이라 바로 쓰게 한다
         autoFocus={Boolean(replyTo)}

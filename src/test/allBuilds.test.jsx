@@ -1,5 +1,5 @@
 // 6-81: 첫 화면 "지금까지 N개의 빌드" 배지 → 전체 빌드 목록 /builds
-// 누구나 봄, 정렬(장인 → 추천 → 최신), 줄 내용, 상대법으로 이동, 20개씩 쪽 번호(?page=에 기억), 차단 숨김 안내, 숨긴 상대법 제외, 배지 = 목록 개수
+// 누구나 봄, 정렬(090: 신뢰도순 — 정렬 점수 → 평가 없음은 뒤 → 최신, 장인 먼저 없음), 줄 내용, 상대법으로 이동, 20개씩 쪽 번호(?page=에 기억), 차단 숨김 안내, 숨긴 상대법 제외, 배지 = 목록 개수
 // 6-87: 안내 문장 없음(목록 이름만), 줄 = 왼쪽 강조선 카드(장인 주황 is-influencer·일반 회색), 이전 · 1 2 3 … · 다음
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -40,57 +40,62 @@ const HIDDEN = { id: 13, target_champion: 'Kennen', counter_champion: 'Garen', s
 const inf = (nickname) => ({ nickname, level: 5, main_title: null, influencer: 'streamer' });
 const user = (nickname) => ({ nickname, level: 1, main_title: null, influencer: null });
 const day = (d) => `2026-11-${String(d).padStart(2, '0')}T00:00:00Z`;
+/** 090 신뢰도 집계 (평균 score, count명) — 정렬 점수 = (합 + 250) / (수 + 5) */
+const tr = (score, count) => ({ trust_count: count, trust_sum: score * count, trust_score: score, trust_rank: (score * count + 250) / (count + 5) });
 
 /** 장인 2 + 일반 4 + 숨긴 상대법 1 + 승인 대기 1 */
 function seed() {
   TABLES.builds = [
-    fakeBuild(201, user('일반A'), { up_count: 9, created_at: day(1), counter: GAREN_DARIUS, counter_id: 11, max_skill: 'E', name: '착취' }),
-    fakeBuild(202, inf('장인B'), { up_count: 1, created_at: day(2), counter: TEEMO_VAYNE, counter_id: 12, max_skill: 'Q', name: '독버섯' }),
-    fakeBuild(203, inf('장인C'), { up_count: 1, created_at: day(5), counter: GAREN_DARIUS, counter_id: 11, max_skill: 'W', name: null, seq: 2 }),
-    fakeBuild(204, user('일반D'), { up_count: 3, created_at: day(3), counter: TEEMO_VAYNE, counter_id: 12 }),
-    fakeBuild(205, user('일반E'), { up_count: 3, created_at: day(4), counter: TEEMO_VAYNE, counter_id: 12 }),
-    fakeBuild(206, null, { up_count: 0, created_at: day(6), counter: GAREN_DARIUS, counter_id: 11 }), // 탈퇴한 작성자
-    fakeBuild(207, inf('장인숨김'), { up_count: 50, counter: HIDDEN, counter_id: 13 }),
-    fakeBuild(208, user('대기'), { status: 'pending', up_count: 99, counter: GAREN_DARIUS, counter_id: 11 }),
+    fakeBuild(201, user('일반A'), { up_count: 9, ...tr(90, 2), created_at: day(1), counter: GAREN_DARIUS, counter_id: 11, max_skill: 'E', name: '착취' }),
+    fakeBuild(202, inf('장인B'), { up_count: 1, ...tr(85, 3), created_at: day(2), counter: TEEMO_VAYNE, counter_id: 12, max_skill: 'Q', name: '독버섯' }),
+    fakeBuild(203, inf('장인C'), { up_count: 1, ...tr(90, 4), created_at: day(5), counter: GAREN_DARIUS, counter_id: 11, max_skill: 'W', name: null, seq: 2 }),
+    fakeBuild(204, user('일반D'), { up_count: 3, ...tr(70, 1), created_at: day(3), counter: TEEMO_VAYNE, counter_id: 12 }),
+    fakeBuild(205, user('일반E'), { up_count: 3, ...tr(80, 1), created_at: day(4), counter: TEEMO_VAYNE, counter_id: 12 }),
+    fakeBuild(206, null, { up_count: 0, created_at: day(6), counter: GAREN_DARIUS, counter_id: 11 }), // 탈퇴한 작성자, 평가 없음
+    fakeBuild(207, inf('장인숨김'), { up_count: 50, ...tr(100, 9), counter: HIDDEN, counter_id: 13 }),
+    fakeBuild(208, user('대기'), { status: 'pending', up_count: 99, ...tr(100, 9), counter: GAREN_DARIUS, counter_id: 11 }),
   ];
 }
 /** 같은 조건의 일반 빌드 n개 */
 function many(n) {
   TABLES.builds = Array.from({ length: n }, (_, i) => fakeBuild(300 + i, user(`유저${i}`), {
-    up_count: n - i, created_at: day(1), counter: GAREN_DARIUS, counter_id: 11,
+    up_count: n - i, trust_count: 1, trust_score: 50, trust_rank: n - i, created_at: day(1), counter: GAREN_DARIUS, counter_id: 11,
   }));
 }
 
-test('정렬: 장인 빌드 먼저 → 추천 많은 순 → 같으면 최신순 (일반 빌드도 같은 기준)', () => {
-  const b = (id, influencer, up, d) => ({ id, author: influencer ? { influencer: 'streamer' } : null, up, created_at: day(d) });
-  const list = [b(1, false, 9, 1), b(2, true, 1, 2), b(3, true, 1, 5), b(4, false, 3, 3), b(5, false, 3, 4), b(6, true, 0, 9)];
-  expect(list.sort(compareAllBuilds).map((x) => x.id)).toEqual([3, 2, 6, 1, 5, 4]);
+test('정렬 (090): 정렬 점수 높은 순 → 평가 없는 빌드는 뒤(그 안에서 최신순) → 같으면 최신 → id — 장인 먼저 없음, 추천 수는 보지 않는다', () => {
+  const b = (id, influencer, rank, d, up = 0) => ({ id, author: influencer ? { influencer: 'streamer' } : null, trust_rank: rank, up, created_at: day(d) });
+  const list = [b(1, false, 61, 1, 99), b(2, true, null, 2), b(3, true, 55, 5), b(4, false, 61, 3), b(5, false, null, 4), b(6, true, 70, 9)];
+  expect(list.sort(compareAllBuilds).map((x) => x.id)).toEqual([6, 4, 1, 3, 5, 2]);
 });
 
-test('비로그인도 본다: 공개 빌드만(숨긴 상대법·승인 대기 제외), 장인 → 추천 → 최신 순서, 줄 내용', async () => {
+test('비로그인도 본다: 공개 빌드만(숨긴 상대법·승인 대기 제외), 신뢰도순, 줄 내용 (추천 수 대신 신뢰도)', async () => {
   seed();
   start('/builds');
   expect(await screen.findByRole('heading', { level: 1, name: /전체 빌드/ })).toBeDefined();
   expect(screen.queryByText(/장인 빌드가 먼저|누르면 그 상대법으로 갑니다/)).toBeNull(); // 6-87: 제목 아래 안내 문장 삭제
   expect(screen.getByRole('list', { name: '공개된 빌드 6개' })).toBeDefined(); // 스크린리더용 이름은 남김
   expect(rows().map((li) => li.querySelector('a').getAttribute('href'))).toEqual([
-    '/champion/Darius/counter/Garen?build=203', // 장인, 추천 1, 11-05
-    '/champion/Vayne/counter/Teemo?build=202', // 장인, 추천 1, 11-02
-    '/champion/Darius/counter/Garen?build=201', // 일반, 추천 9
-    '/champion/Vayne/counter/Teemo?build=205', // 일반, 추천 3, 11-04
-    '/champion/Vayne/counter/Teemo?build=204', // 일반, 추천 3, 11-03
-    '/champion/Darius/counter/Garen?build=206', // 탈퇴한 작성자
+    '/champion/Darius/counter/Garen?build=203', // 90점 4명 (정렬 67.8)
+    '/champion/Vayne/counter/Teemo?build=202', // 85점 3명 (63.1)
+    '/champion/Darius/counter/Garen?build=201', // 90점 2명 (61.4) — 화면 점수가 같아도 평가가 적으면 뒤
+    '/champion/Vayne/counter/Teemo?build=205', // 80점 1명 (55)
+    '/champion/Vayne/counter/Teemo?build=204', // 70점 1명 (53.3)
+    '/champion/Darius/counter/Garen?build=206', // 평가 없음 → 맨 뒤
   ]);
   const [first, , third] = rows();
   expect(matchupOf(first)).toBe('가렌 vs 다리우스'); // 내 챔피언 vs 상대
   expect(within(first).queryByText('장인 빌드')).toBeNull(); // design-1 E: 작성자 「장인」 태그가 보이는 줄은 「장인 빌드」 배지 없이
   expect(first.querySelector('.inf-build-name').textContent).toMatch(/^빌드 \d+$/); // 이름 없는 장인 빌드 = 「빌드 N」
   expect(first.querySelector('.skill-key').textContent).toBe('W');
-  expect(first.querySelector('.vote-count').textContent).toBe('추천 1');
+  expect(first.querySelector('.trust-score .sr-only').textContent).toBe('신뢰도 90');
+  expect(first.querySelector('.vote-count')).toBeNull(); // 추천 수는 없다
   expect(within(third).queryByText('장인 빌드')).toBeNull();
   expect(third.textContent).toContain('착취');
   expect(third.querySelector('.skill-key').textContent).toBe('E');
-  expect(third.querySelector('.vote-count').textContent).toBe('추천 9');
+  expect(third.querySelector('.trust-score .sr-only').textContent).toBe('신뢰도 90');
+  expect(rows()[5].querySelector('.trust-score').textContent).toBe('신뢰도-신뢰도 평가 없음'); // 평가 없음 = 「-」
+  expect(document.querySelector('.all-builds').textContent).not.toMatch(/평가 \d+명/); // 평가 인원수는 어디에도 없다
   // 강조선 = 장인 빌드 뱃지와 같은 판정 (뱃지가 있는 줄만 주황)
   expect(rows().map((li) => li.classList.contains('is-influencer'))).toEqual([true, true, false, false, false, false]);
   expect(rows().every((li) => li.classList.contains('build-card'))).toBe(true);
@@ -129,7 +134,7 @@ test('20개씩 쪽 번호 — 쪽은 주소(?page=)에 남아 상대법에 갔�
   fireEvent.click(within(pager()).getByRole('button', { name: '2쪽' }));
   await waitFor(() => expect(where()).toBe('/builds?page=2'));
   // 6-154: 새 쪽은 서버에서 받아 온다 → 받은 뒤에 바뀌고, 그때 맨 위로·첫 줄로 초점
-  await waitFor(() => expect(rows()[0].querySelector('a').getAttribute('href')).toMatch(/build=320$/)); // 21번째 (추천 많은 순)
+  await waitFor(() => expect(rows()[0].querySelector('a').getAttribute('href')).toMatch(/build=320$/)); // 21번째 (신뢰도순)
   expect(rows()).toHaveLength(20);
   expect(within(pager()).getByRole('button', { name: '2쪽' })).toHaveAttribute('aria-current', 'page');
   await waitFor(() => expect(document.activeElement).toBe(rows()[0].querySelector('a'))); // 새 쪽의 첫 줄로 초점

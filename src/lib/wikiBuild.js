@@ -3,6 +3,7 @@
 import { buildProblem, buildToForm, emptyBuild, sameBuild, toRow } from './buildContent';
 import { REQUIRED_LEVELS, cleanDoc, docProblem, sameDoc } from './docContent';
 import { seqPayload, seqProblem, toSeq } from './skillSequence';
+import { compareTrust } from './trust';
 
 /** 빌드 이름 최대 글자 수 (DB builds_name_len: 1~20자, 비우면 "빌드 N") */
 export const BUILD_NAME_MAX = 20;
@@ -50,15 +51,10 @@ export const buildLabel = (b, index = 0) => b.name || `빌드 ${b.seq ?? index +
 export const isInfluencerBuild = (b) => !!b?.author?.influencer;
 
 /**
- * 전체 빌드 목록 정렬 (6-81): 장인 빌드가 먼저 → 그 안에서 추천(up_count) 많은 순 → 같으면 최신순.
- * 일반 빌드도 같은 기준. (상대법 화면의 compareBuilds와 달리 "추천 − 비추천" 점수는 보지 않는다)
+ * 전체 빌드 목록 기본 정렬 (085 전 DB 방식, 090부터 신뢰도순): 정렬 점수 높은 순 → 평가 없는 빌드는 뒤 → 최신 → id.
+ * 장인 빌드를 먼저 두던 규칙(6-81)은 없앴다 — 서버(090 all_builds_page)와 같은 기준 (lib/trust compareTrust)
  */
-export function compareAllBuilds(a, b) {
-  return Number(isInfluencerBuild(b)) - Number(isInfluencerBuild(a))
-    || (b.up ?? 0) - (a.up ?? 0)
-    || String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''))
-    || b.id - a.id;
-}
+export const compareAllBuilds = (a, b) => compareTrust(a, b);
 
 /** 전체 빌드 목록 「최신순」 (6-97): 만든 때 최신 먼저, 같으면 id 큰 것 먼저. 장인 빌드를 따로 앞세우지 않는다 */
 export function compareRecentBuilds(a, b) {

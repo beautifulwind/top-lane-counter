@@ -1,10 +1,18 @@
 // 위키 콘텐츠 접근 계층. 화면 컴포넌트는 이 모듈만 호출한다.
 // 2단계: Supabase에서 읽는다. 공개 여부(승인된 것만)는 RLS가 보장하고, 여기서도 한 번 더 거른다.
 import { db } from './supabase';
-import { compareBuilds } from '../lib/buildContent';
+import { compareTrust } from '../lib/trust';
+import { withTrust } from './ratings';
 
 async function run(query) {
   const { data, error } = await query;
+  if (error) throw new Error(`위키 데이터를 불러오지 못했습니다. (${error.message})`);
+  return data;
+}
+
+/** 090 신뢰도 칸을 넣어 묻고, 090 전 DB(칸 없음)면 빼고 한 번 더 — make(trustCols: '' | ', trust_score, trust_rank') */
+async function runTrust(make) {
+  const { data, error } = await withTrust((trust) => make(trust ? ', trust_score, trust_rank' : ''));
   if (error) throw new Error(`위키 데이터를 불러오지 못했습니다. (${error.message})`);
   return data;
 }
@@ -13,29 +21,31 @@ async function run(query) {
 const one = (v) => (Array.isArray(v) ? v[0] ?? null : v ?? null);
 const day = (ts) => (ts ? String(ts).slice(0, 10) : null);
 
-// 맨 앞 빌드 (038, 장인 우선): 공개된 빌드 중 지금 인증된 장인이 처음 만든 빌드가 있으면 그중 추천 수 1등(compareBuilds 그대로),
-// 없으면 기존대로 추천 → 점수 → 최신. 해제·탈퇴한 작성자는 author.influencer가 비어 장인 빌드로 치지 않는다
+// 맨 앞 빌드 (090, 신뢰도순): 공개된 빌드 중 정렬 점수(trust_rank) 높은 순 → 평가 없는 빌드는 뒤 → 최신 (lib/trust compareTrust).
+// 장인 빌드를 먼저 고르던 규칙(038)은 없앴다. 090 전 DB면 점수가 없어 최신 빌드.
 // 061: blocked = 내가 차단한 사람 id 모음 → 그 사람이 처음 만든 빌드는 맨 앞 빌드(요약)로 쓰지 않는다
 export function topBuild(builds, blocked = null) {
   const open = (builds ?? [])
-    .filter((b) => b.status === 'approved' && !(blocked && b.author_id != null && blocked.has(b.author_id)))
-    .map((b) => ({ ...b, up: b.up_count, down: b.down_count }));
-  const inf = open.filter((b) => one(b.author)?.influencer);
-  return (inf.length > 0 ? inf : open).sort(compareBuilds)[0] ?? null;
+    .filter((b) => b.status === 'approved' && !(blocked && b.author_id != null && blocked.has(b.author_id)));
+  return open.sort(compareTrust)[0] ?? null;
 }
+
+/** 공개 상대법 줄과 함께 읽는 빌드 칸 (맨 앞 빌드 고르기·요약) — 090 칸은 runTrust가 붙인다 */
+export const COUNTER_BUILD_COLS = (trust) =>
+  `builds(id, author_id, summary, status, created_at${trust}, author:profiles!builds_author_id_fkey(influencer))`;
 
 /** 이 챔피언을 이기는 카운터 목록 (운영자가 정한 순서) */
 export async function getCountersFor(targetId) {
-  const rows = await run(
+  const rows = await runTrust((trust) =>
     db()
       .from('counters')
-      .select('id, target_champion, counter_champion, sort_order, matchup_docs(summary), builds(id, author_id, summary, status, up_count, down_count, created_at, author:profiles!builds_author_id_fkey(influencer))')
+      .select(`id, target_champion, counter_champion, sort_order, matchup_docs(summary), ${COUNTER_BUILD_COLS(trust)}`)
       .eq('target_champion', targetId)
       .eq('status', 'approved')
       .order('sort_order', { ascending: true })
       .order('id', { ascending: true }),
   );
-  // 한 줄 요약 = 맨 앞 빌드(추천 → 점수 → 최신)의 요약 (038). 빌드에 요약이 없으면 예전 문서 요약
+  // 한 줄 요약 = 맨 앞 빌드(신뢰도순, 090)의 요약 (038). 빌드에 요약이 없으면 예전 문서 요약
   // 061: 차단한 사람이 있으면 화면이 withTopBuild(c, blocked)로 다시 고른다 (builds·docSummary를 그대로 넘겨 둔다)
   return rows.map(({ matchup_docs, builds, ...c }) => withTopBuild({ ...c, builds, docSummary: one(matchup_docs)?.summary || '' }));
 }

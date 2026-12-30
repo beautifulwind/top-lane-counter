@@ -1,5 +1,5 @@
 // 6-82: 빌드 저장(북마크, 066) + 내 목록 /lists ([저장한 빌드] [팔로우])
-// 저장 버튼(로그인·닉네임 안내는 추천과 같은 방식, 누르면 저장/다시 누르면 해제, 비회원·내 빌드도 저장, 서버 거절 사유),
+// 저장 버튼(로그인·닉네임 안내는 예전 추천과 같은 방식, 누르면 저장/다시 누르면 해제, 비회원·내 빌드도 저장, 서버 거절 사유),
 // 066 전 DB에서도 빌드 화면이 열림, 내 목록(최근 저장순·BuildRow 재사용·20개씩·숨김/차단 안내·팔로우 탭 063 규칙), 메뉴 [내 목록 보기]
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -56,7 +56,7 @@ test('닉네임 정하기 전: 안내 뒤 닉네임 정하기로', async () => {
   expect(rpcCalls('save_build')).toEqual([]);
 });
 
-test('회원: 누르면 저장(눌림·저장됨·알림 문장), 다시 누르면 해제 — 다른 빌드를 봤다가 돌아와도 그대로, 추천 수는 그대로', async () => {
+test('회원: 누르면 저장(눌림·저장됨·알림 문장), 다시 누르면 해제 — 다른 빌드를 봤다가 돌아와도 그대로, 추천 버튼은 없다(090)', async () => {
   fakeLogin('u-me', { nickname: '나' });
   start(MATCHUP);
   await screen.findByText(/퀸으로 다리우스 이기는 법/);
@@ -65,7 +65,7 @@ test('회원: 누르면 저장(눌림·저장됨·알림 문장), 다시 누르�
   expect(saveBtn('탑고수')).toHaveTextContent('저장됨');
   expect(document.body.textContent).toContain(SAVE_MSG.saved);
   expect(TABLES.build_bookmarks).toEqual([expect.objectContaining({ user_id: 'u-me', build_id: 102 })]);
-  expect(within(card('탑고수')).getByRole('button', { name: '추천 5' })).toBeDefined();
+  expect(within(card('탑고수')).queryByRole('button', { name: /^추천|^비추천/ })).toBeNull(); // 090: 추천·비추천 버튼 없음
   // 다른 빌드 → 돌아오기
   fireEvent.click(document.getElementById('build-tab-103'));
   await screen.findByRole('article', { name: '빌드: 칭호없음' });
@@ -121,7 +121,7 @@ test('066 실행 전 DB: 빌드 화면은 그대로 열리고, 저장을 누르�
   fakeLogin('u-me', { nickname: '나' });
   start(MATCHUP);
   await screen.findByText(/퀸으로 다리우스 이기는 법/);
-  expect(within(card('탑고수')).getByRole('button', { name: '추천 5' })).toBeDefined();
+  expect(within(card('탑고수')).queryByRole('button', { name: /^추천|^비추천/ })).toBeNull(); // 090: 추천·비추천 버튼 없음
   fireEvent.click(saveBtn('탑고수'));
   expect(await screen.findByRole('alert')).toHaveTextContent(BOOKMARKS_NOT_READY);
 });
@@ -140,9 +140,9 @@ test('메뉴 [내 목록 보기] → /lists, 로그인 전에는 로그인 안�
   expect(screen.getByRole('button', { name: '뒤로 가기' })).toBeDefined(); // 상단 ← (6-78)
 });
 
-test('저장한 빌드: 최근 저장순, /builds와 같은 줄(상대법·장인 뱃지·선마·추천 수) → 그 빌드로', async () => {
+test('저장한 빌드: 최근 저장순, /builds와 같은 줄(상대법·장인 뱃지·선마·신뢰도) → 그 빌드로', async () => {
   fakeLogin('u-me', { nickname: '나' });
-  TABLES.builds.push(fakeBuild(301, { nickname: '장인', level: 5, main_title: null, influencer: 'pro' }, { max_skill: 'E', up_count: 7 }));
+  TABLES.builds.push(fakeBuild(301, { nickname: '장인', level: 5, main_title: null, influencer: 'pro' }, { max_skill: 'E', up_count: 7, trust_count: 2, trust_sum: 150, trust_score: 75, trust_rank: 57.1429 }));
   save('u-me', 102, day(1));
   save('u-me', 301, day(5));
   save('u-me', 103, day(3));
@@ -157,7 +157,8 @@ test('저장한 빌드: 최근 저장순, /builds와 같은 줄(상대법·장�
   expect(first.querySelector('.inf-build-matchup').textContent).toBe('퀸 vs 다리우스');
   expect(within(first).getByText('장인 빌드')).toHaveClass('inf-build-tag');
   expect(first.querySelector('.skill-key').textContent).toBe('E');
-  expect(first.querySelector('.vote-count').textContent).toBe('추천 7');
+  expect(first.querySelector('.trust-score .sr-only').textContent).toBe('신뢰도 75'); // 090: 추천 수 대신 신뢰도
+  expect(first.querySelector('.vote-count')).toBeNull();
   expect(screen.getByText(/저장한 빌드 3개 \(최대 500개\)/)).toBeDefined();
   fireEvent.click(first.querySelector('a'));
   expect(where()).toBe('/champion/Darius/counter/Quinn?build=301');

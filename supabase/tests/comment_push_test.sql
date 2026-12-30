@@ -98,9 +98,9 @@ select t.ok('push_wanted 실행 권한 그대로 (anon·authenticated·service_r
   and not has_function_privilege('authenticated', 'public.push_wanted(uuid, text)', 'execute')
   and not has_function_privilege('service_role', 'public.push_wanted(uuid, text)', 'execute'));
 select t.ok('068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 set_my_champion · 081 unselect_my_champion · 083 follow_member·unfollow_member 포함)', (
-  select count(*) = 107
+  select count(*) = 108
      and count(*) filter (where p.prosrc ~ '^\s*declare\s*\n\s*_can_write constant boolean := public\.assert_can_write\(\);'
-                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 32
+                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 33
      and count(*) filter (where exists (select 1 from public.restriction_exemptions e where e.kind = 'function'
                                          and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 75
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
