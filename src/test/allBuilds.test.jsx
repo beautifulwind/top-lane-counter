@@ -1,5 +1,5 @@
 // 6-81: 첫 화면 "지금까지 N개의 빌드" 배지 → 전체 빌드 목록 /builds
-// 누구나 봄, 정렬(090: 신뢰도순 — 정렬 점수 → 평가 없음은 뒤 → 최신, 장인 먼저 없음), 줄 내용, 상대법으로 이동, 20개씩 쪽 번호(?page=에 기억), 차단 숨김 안내, 숨긴 상대법 제외, 배지 = 목록 개수
+// 누구나 봄, 정렬(091 추천순: 장인 먼저 → 각 묶음 안은 정렬 점수 → 평가 없음은 뒤 → 최신), 줄 내용, 상대법으로 이동, 20개씩 쪽 번호(?page=에 기억), 차단 숨김 안내, 숨긴 상대법 제외, 배지 = 목록 개수
 // 6-87: 안내 문장 없음(목록 이름만), 줄 = 왼쪽 강조선 카드(장인 주황 is-influencer·일반 회색), 이전 · 1 2 3 … · 다음
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -63,13 +63,16 @@ function many(n) {
   }));
 }
 
-test('정렬 (090): 정렬 점수 높은 순 → 평가 없는 빌드는 뒤(그 안에서 최신순) → 같으면 최신 → id — 장인 먼저 없음, 추천 수는 보지 않는다', () => {
+test('정렬 (091 추천순): 장인 빌드 묶음 먼저 → 각 묶음 안은 정렬 점수 높은 순 → 평가 없는 빌드는 묶음 뒤(그 안에서 최신순) → 같으면 최신 → id — 추천 수는 보지 않는다', () => {
   const b = (id, influencer, rank, d, up = 0) => ({ id, author: influencer ? { influencer: 'streamer' } : null, trust_rank: rank, up, created_at: day(d) });
   const list = [b(1, false, 61, 1, 99), b(2, true, null, 2), b(3, true, 55, 5), b(4, false, 61, 3), b(5, false, null, 4), b(6, true, 70, 9)];
-  expect(list.sort(compareAllBuilds).map((x) => x.id)).toEqual([6, 4, 1, 3, 5, 2]);
+  expect(list.sort(compareAllBuilds).map((x) => x.id)).toEqual([6, 3, 2, 4, 1, 5]); // 장인 6(70) 3(55) 2(평가 없음) → 일반 4(61, 최신) 1(61) 5(평가 없음)
+  // 평가가 하나도 없으면: 장인 먼저 + 각 묶음 안은 최신순
+  const none = [b(1, false, null, 9), b(2, true, null, 1), b(3, false, null, 5), b(4, true, null, 3)];
+  expect(none.sort(compareAllBuilds).map((x) => x.id)).toEqual([4, 2, 1, 3]);
 });
 
-test('비로그인도 본다: 공개 빌드만(숨긴 상대법·승인 대기 제외), 신뢰도순, 줄 내용 (추천 수 대신 신뢰도)', async () => {
+test('비로그인도 본다: 공개 빌드만(숨긴 상대법·승인 대기 제외), 추천순(091), 줄 내용 (추천 수 대신 신뢰도)', async () => {
   seed();
   start('/builds');
   expect(await screen.findByRole('heading', { level: 1, name: /전체 빌드/ })).toBeDefined();
@@ -242,4 +245,21 @@ test('첫 화면 배지는 /builds로 가는 링크 (스크린리더: 숫자 문
   expect(where()).toBe('/builds');
   await waitFor(() => expect(rows()).toHaveLength(6));
   expect(screen.getByRole('button', { name: '뒤로 가기' })).toBeDefined(); // 상단 ← (6-78 규칙: 그 밖의 모든 화면)
+});
+
+test('091 추천순 화면: 신뢰도가 낮은 장인 빌드도 일반 빌드보다 앞, 평가 없는 장인 빌드는 장인 묶음 맨 뒤 — 최신순은 장인 먼저 없음', async () => {
+  TABLES.builds = [
+    fakeBuild(501, user('일반고득점'), { ...tr(100, 9), created_at: day(1), counter: GAREN_DARIUS, counter_id: 11 }),
+    fakeBuild(502, inf('장인저득점'), { ...tr(20, 1), created_at: day(2), counter: GAREN_DARIUS, counter_id: 11 }),
+    fakeBuild(503, inf('장인평가없음'), { created_at: day(9), counter: TEEMO_VAYNE, counter_id: 12 }),
+    fakeBuild(504, user('일반평가없음'), { created_at: day(8), counter: TEEMO_VAYNE, counter_id: 12 }),
+  ];
+  start('/builds');
+  await waitFor(() => expect(rows()).toHaveLength(4));
+  expect(screen.getByRole('button', { name: '추천순' })).toHaveAttribute('aria-pressed', 'true');
+  const order = () => rows().map((li) => Number(li.querySelector('a').getAttribute('href').split('build=')[1]));
+  expect(order()).toEqual([502, 503, 501, 504]);
+  expect(fakeState.rpcCalls.filter((c) => c.name === 'all_builds_page').at(-1)?.args ?? { p_sort: 'recommended' }).toMatchObject({ p_sort: 'recommended' });
+  fireEvent.click(screen.getByRole('button', { name: '최신순' }));
+  await waitFor(() => expect(order()).toEqual([503, 504, 502, 501]));
 });

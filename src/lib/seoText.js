@@ -79,7 +79,7 @@ export const matchupSeo = (mine, target) => ({
   description: `${josa(mine, '으로/로')} ${josa(target, '을/를')} 이기는 법입니다. 룬, 템트리, 스킬 순서와 레벨별 딜교법을 정리했습니다. 두 챔피언의 상성을 확인할 수 있습니다.`,
 });
 
-export const BUILDS_SEO = { title: '롤 탑 상대별 빌드 모음', description: '상대 챔피언에 맞춘 룬과 템트리를 모았습니다. 신뢰도순과 최신순으로 볼 수 있습니다.' };
+export const BUILDS_SEO = { title: '롤 탑 상대별 빌드 모음', description: '상대 챔피언에 맞춘 룬과 템트리를 모았습니다. 추천순과 최신순으로 볼 수 있습니다.' };
 export const INFLUENCERS_SEO = { title: '롤 탑 장인 빌드·공략', description: '인증된 탑 장인이 올린 상대별 빌드와 라인전 공략을 모았습니다.' };
 export const BOARD_SEO = { title: '롤 탑 커뮤니티', description: '탑 라이너가 공략과 경험을 나누는 커뮤니티입니다.' };
 

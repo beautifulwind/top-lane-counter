@@ -44,7 +44,7 @@ export async function getAllPublicBuilds() {
         target: b.counter.target_champion, mine: b.counter.counter_champion,
       };
     })
-    .sort(compareAllBuilds); // 기본(신뢰도순, 090). 「최신순」 칩은 화면에서 다시 나열한다 (칩을 바꿔도 다시 받지 않음)
+    .sort(compareAllBuilds); // 기본(추천순 = 장인 먼저 + 신뢰도순, 091). 「최신순」 칩은 화면에서 다시 나열한다 (칩을 바꿔도 다시 받지 않음)
   setPublicBuildCount(list.length); // 배지 = 목록 개수 (차단으로 숨긴 것도 포함한 전체)
   return list;
 }
@@ -65,7 +65,7 @@ export function invalidateAllBuilds() {
 }
 
 const fresh = (e) => e && Date.now() - e.at < ALL_BUILDS_CACHE_MS;
-const sortKey = (sort) => (sort === 'recent' ? 'recent' : 'recommended'); // 'recommended' = 신뢰도순 (085·090 함수의 옛 이름 그대로)
+const sortKey = (sort) => (sort === 'recent' ? 'recent' : 'recommended'); // 'recommended' = 추천순 (091: 장인 먼저 + 신뢰도순, 함수 값 이름 그대로)
 const pageNo = (page) => {
   const n = Number.parseInt(page ?? '', 10);
   return Number.isFinite(n) && n >= 1 ? n : 1;

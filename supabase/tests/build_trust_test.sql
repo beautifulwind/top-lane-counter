@@ -193,9 +193,11 @@ select t.ok('follow_build_card: trust · trust_rank 칸 (옛 앱용 up_count · 
   and (public.follow_build_card(:pub) ->> 'trust')::int = 47);
 select t.ok('champion_counters_page: 대표 빌드는 신뢰도 높은 pub2(51), 평가 없는 빌드는 뒤',
   (select (i ->> 'top_build_id')::bigint from jsonb_array_elements(public.champion_counters_page('Garen', array['TrA'], 1, 20) -> 'items') i) = :pub2);
-select t.ok('함수 본문: champion_counters_page · my_champion_builds · all_builds_page에 장인 먼저 정렬 없음, 신뢰도 정렬 있음',
+select t.ok('함수 본문: champion_counters_page · my_champion_builds에 장인 먼저 정렬 없음, 신뢰도 정렬 있음 (all_builds_page는 091부터 「추천순」 = 장인 먼저 + 신뢰도순 — builds_sort_test)',
   (select bool_and(prosrc !~ 'influencer is not null\) desc' and prosrc ~ 'trust_rank( end)? desc nulls last')
-     from pg_proc where proname in ('champion_counters_page', 'my_champion_builds', 'all_builds_page') and pronamespace = 'public'::regnamespace));
+     from pg_proc where proname in ('champion_counters_page', 'my_champion_builds') and pronamespace = 'public'::regnamespace)
+  and (select prosrc ~ 'influencer is not null\) desc' and prosrc ~ 'trust_rank end desc nulls last'
+         from pg_proc where proname = 'all_builds_page' and pronamespace = 'public'::regnamespace));
 insert into public.user_champions (user_id, champion) values (:'R1', 'TrA') on conflict do nothing;
 set role authenticated;
 select pg_temp.as_user(:'R1');
