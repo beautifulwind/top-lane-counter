@@ -64,3 +64,12 @@ test('유지: 상대법 빌드 탭 점수·빌드 고르기 창 점수·상세 �
   expect(src('components/BuildCard.jsx')).toMatch(/선마/); // 빌드 상세 본문(룬·주문·아이템·선마)
   expect(src('pages/MyBuild.jsx')).toMatch(/<DifficultyEditor /);
 });
+
+// 6-202: 정렬 칩 이름 — 장인 페이지 칩도 「추천순」(내부 값 trust 그대로). 어느 칩에도 「신뢰도순」이 없다.
+test('정렬 칩 이름: 장인 페이지 「추천순」·「최신순」(내부 값 trust·recent 그대로), 칩 정의 어디에도 「신뢰도순」 없음', async () => {
+  const { PROFILE_SORTS } = await import('../components/ProfileBuilds');
+  expect(PROFILE_SORTS).toEqual([{ key: 'recent', label: '최신순' }, { key: 'trust', label: '추천순' }]);
+  for (const f of ['pages/AllBuilds.jsx', 'components/ProfileBuilds.jsx']) {
+    expect(src(f)).not.toMatch(/label:\s*['"`]신뢰도순/);
+  }
+});

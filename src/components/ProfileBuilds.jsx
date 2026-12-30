@@ -8,10 +8,10 @@ import { ErrorBox, Loading } from './Status';
 import { LayersIcon } from './Icons';
 
 /**
- * 정렬 칩 (1.3 패치 1-C, 6-98 → 090): 최신순(기본 — 서버의 최근 수정순 그대로) / 신뢰도순(정렬 점수 trust_rank 높은 순, 평가 없는 빌드는 뒤,
+ * 정렬 칩 (1.3 패치 1-C, 6-98 → 090): 최신순(기본 — 서버의 최근 수정순 그대로) / 추천순(화면 이름, 6-202 — 내부 값 trust 그대로, 090 동안은 「신뢰도순」)(정렬 점수 trust_rank 높은 순, 평가 없는 빌드는 뒤,
  * 같으면 최근 수정순). 예전 「인기순」(추천 많은 순)을 바꿨다. 선택은 ?sort=trust (예전 주소 ?sort=popular도 신뢰도순으로 연다)
  */
-export const PROFILE_SORTS = [{ key: 'recent', label: '최신순' }, { key: 'trust', label: '신뢰도순' }];
+export const PROFILE_SORTS = [{ key: 'recent', label: '최신순' }, { key: 'trust', label: '추천순' }];
 
 /** 신뢰도순: 정렬 점수 높은 순, 없으면 뒤. 같으면 받은 순서(최근 수정순) 그대로 — 안정 정렬 */
 const rank = (b) => (b.trust_rank === null || b.trust_rank === undefined ? null : Number(b.trust_rank));
