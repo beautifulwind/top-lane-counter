@@ -51,10 +51,11 @@ export const buildLabel = (b, index = 0) => b.name || `빌드 ${b.seq ?? index +
 export const isInfluencerBuild = (b) => !!b?.author?.influencer;
 
 /**
- * 전체 빌드 목록 기본 정렬 (085 전 DB 방식, 090부터 신뢰도순): 정렬 점수 높은 순 → 평가 없는 빌드는 뒤 → 최신 → id.
- * 장인 빌드를 먼저 두던 규칙(6-81)은 없앴다 — 서버(090 all_builds_page)와 같은 기준 (lib/trust compareTrust)
+ * /builds 「추천순」 (091, 085 전 DB 방식에서도 같은 기준): 장인 빌드 묶음이 먼저 → 각 묶음 안은 신뢰도순
+ * (정렬 점수 높은 순 → 평가 없는 빌드는 뒤 → 최신 → id, lib/trust compareTrust). 서버 091 all_builds_page와 같은 기준.
+ * /builds에서만 쓴다 — 상대법 빌드 탭·챔피언 대표 빌드·내 챔피언·장인 페이지는 compareTrust 그대로(장인 먼저 없음).
  */
-export const compareAllBuilds = (a, b) => compareTrust(a, b);
+export const compareAllBuilds = (a, b) => Number(isInfluencerBuild(b)) - Number(isInfluencerBuild(a)) || compareTrust(a, b);
 
 /** 전체 빌드 목록 「최신순」 (6-97): 만든 때 최신 먼저, 같으면 id 큰 것 먼저. 장인 빌드를 따로 앞세우지 않는다 */
 export function compareRecentBuilds(a, b) {

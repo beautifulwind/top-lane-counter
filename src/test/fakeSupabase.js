@@ -785,8 +785,9 @@ async function rpc(name, args) {
     const shown = pub.filter((b) => !(b.author_id && blocked.has(b.author_id)));
     const rec = args.p_sort !== 'recent';
     const t = (b) => Date.parse(b.created_at) || 0;
-    // 090: 신뢰도순(정렬 점수 → 평가 없음은 뒤 → 최신 → id) / 최신순 — 장인 먼저 없음
-    shown.sort((a, b) => (rec ? compareTrust(a, b) : 0) || t(b) - t(a) || b.id - a.id);
+    // 091: 추천순 = 장인 빌드 먼저 → 신뢰도순(정렬 점수 → 평가 없음은 뒤 → 최신 → id) / 최신순 — 장인 먼저 없음
+    const inf = (b) => (au(b)?.influencer ? 1 : 0);
+    shown.sort((a, b) => (rec ? inf(b) - inf(a) || compareTrust(a, b) : 0) || t(b) - t(a) || b.id - a.id);
     const size = Math.min(Math.max(args.p_size ?? 20, 1), 100);
     const pages = Math.max(1, Math.ceil(shown.length / size));
     const pg = Math.min(Math.max(args.p_page ?? 1, 1), pages);

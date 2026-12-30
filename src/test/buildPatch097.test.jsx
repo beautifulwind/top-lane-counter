@@ -121,28 +121,28 @@ test('최신순 비교: 만든 때 최신 먼저, 같으면 id 큰 것 (장인 �
   expect([b(1, 5, false), b(2, 2, true), b(3, 5, true)].sort(compareRecentBuilds).map((x) => x.id)).toEqual([3, 1, 2]);
 });
 
-test('/builds 정렬 칩: 기본 = 신뢰도순(090, 칩 눌림, 주소에 없음) → 최신순을 누르면 ?sort=recent, 다시 신뢰도순을 누르면 주소에서 사라짐', async () => {
+test('/builds 정렬 칩: 기본 = 추천순(091, 칩 눌림, 주소에 없음 — 090 동안의 「신뢰도순」 이름은 없음) → 최신순을 누르면 ?sort=recent, 다시 추천순을 누르면 주소에서 사라짐', async () => {
   seed();
   start('/builds');
   await waitFor(() => expect(rows()).toHaveLength(4));
-  expect(chip('신뢰도순')).toHaveAttribute('aria-pressed', 'true');
+  expect(chip('추천순')).toHaveAttribute('aria-pressed', 'true');
   expect(chip('최신순')).toHaveAttribute('aria-pressed', 'false');
-  expect(screen.queryByRole('button', { name: '추천순' })).toBeNull();
-  expect(ids()).toEqual([203, 202, 201, 204]); // 신뢰도순, 평가 없는 204는 맨 뒤
+  expect(screen.queryByRole('button', { name: '신뢰도순' })).toBeNull();
+  expect(ids()).toEqual([203, 202, 201, 204]); // 장인(203·202) 먼저 → 일반 201 → 평가 없는 204
   fireEvent.click(chip('최신순'));
   await waitFor(() => expect(where).toBe('/builds?sort=recent'));
   await waitFor(() => expect(ids()).toEqual([204, 203, 202, 201])); // 6-154: 서버에서 그 정렬로 받아 온 뒤
   expect(chip('최신순')).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(chip('신뢰도순'));
+  fireEvent.click(chip('추천순'));
   await waitFor(() => expect(where).toBe('/builds'));
   await waitFor(() => expect(ids()).toEqual([203, 202, 201, 204]));
 });
 
-test('/builds 정렬 칩: 잘못된 ?sort= 값은 신뢰도순, 칩을 바꾸면 1쪽으로(page 삭제)', async () => {
+test('/builds 정렬 칩: 잘못된 ?sort= 값은 추천순, 칩을 바꾸면 1쪽으로(page 삭제)', async () => {
   many(45);
   const first = start('/builds?sort=weird');
   await waitFor(() => expect(rows()).toHaveLength(20));
-  expect(chip('신뢰도순')).toHaveAttribute('aria-pressed', 'true');
+  expect(chip('추천순')).toHaveAttribute('aria-pressed', 'true');
   first.unmount();
   start('/builds?page=3');
   await waitFor(() => expect(rows()).toHaveLength(5));

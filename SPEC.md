@@ -3459,3 +3459,11 @@ RLS 원칙:
 - **090 전 DB 안전장치**: `api/ratings.js withTrust` — 신뢰도 칸·`build_ratings`·`rate_build`가 없다는 오류(42703·42P01·42883·PGRST200/202/204/205 + 칸·표 이름)면 그 칸 없이 다시 묻고 이번 실행 동안 기억. RPC 결과에 `trust`가 없으면 null → 「-」/「아직 평가 없음」. 내 평가 읽기 실패는 빈 값. 저장은 「빌드 평가 기능을 준비하고 있습니다. 잠시 뒤 다시 시도해 주세요.」. 검색엔진용 HTML(`prerender/data.js`)도 400이면 신뢰도 칸 없이 다시 묻는다.
 - **말투 예외**: 사용자가 정한 문구(사라져요·저장되었어요·도와주시겠어요·보시겠어요)만 `tone.test.js` 허용 목록.
 - **시험**: 새 `trust198.test.jsx`(24) — 규칙·090 전 오류 판별·막대·「아직 평가 없음」·CSS·비로그인·내 빌드·평가/고치기·낮은 점수 안내와 댓글 미리 채우기·운영자·서버 거절·090 전 화면 5곳·/admin/rate 권한·저장·090 전·장군·pickBuild. 추천 기대였던 시험 30개 파일을 신뢰도 기대로 바꿈. 가짜 DB: `build_ratings`·`rate_build`·`fakeRate`·`fakeTrustMissing`. 전체 166 파일 1843 통과, `npm run build` 성공.
+
+### 6-200. /builds 「추천순」 = 장인 빌드 먼저 + 신뢰도순 — 1단계: 설계 + SQL 초안 (2026-12-30, 브랜치 trust-sort-1, DB 091은 파일만·운영 DB 미적용, main 머지 전)
+- **DB 091** (`supabase/migrations/091_builds_sort.sql`, 맨 위 되돌리기 → 090판): `all_builds_page` 하나만 바꾼다. 기본(`p_sort` ≠ 'recent', 값 이름 'recommended' 그대로)의 순서 = 장인 빌드 묶음 먼저(작성자 `profiles.influencer`, 085와 같은 판정) → 각 묶음 안은 `trust_rank` 높은 순 → 평가 없음 묶음 뒤 → 최신 → id. 최신순·칸·쪽 나누기·차단·권한·함수 수(108/33/75/75) 그대로.
+  - 실행 전 확인: 090(build_ratings·rate_build·trust_rank) 있음, 091 표시(「091 추천순」) 없음, 본문 지문이 090판 `3d08031f3144518a7fbb498d1cabe678`. 091판 지문 `f2cef50d183c3b657005da498fd0dc0b`.
+- **확인 스크립트**: `check_sort_before.sql`(7줄)·`check_sort_after.sql`(10줄 — 모든 쪽을 이어 붙여 중복·누락·규칙 위반 0, 최신순 그대로).
+- **DB 시험** `builds_sort_test.sql`(20): 규칙 ①~④, 동점(같은 점수 → 최신, 같은 시각 → id), 쪽 크기 1·3·7·20·100 모두 같은 한 줄, 비로그인 = 로그인 = 운영자 = 장인 본인, 탈퇴 작성자·장인 해제는 일반 묶음, 되돌리기 → 090판 지문, 다시 실행·090 전이면 멈춤. `build_trust_test` 본문 검사에서 all_builds_page는 091 기준으로.
+- **웹**: /builds 칩 「신뢰도순」 → 「추천순」(내부 값 'recommended' 그대로), `compareAllBuilds`(085 전 DB 대신 방식)도 장인 먼저 + 신뢰도순, 가짜 DB `all_builds_page` 같은 규칙, /builds 검색 설명 「추천순과 최신순」. 상대법 빌드 탭·챔피언 대표 빌드·내 챔피언·장인 페이지(「신뢰도순」)는 그대로.
+- **순서**: check_sort_before → 091 → check_sort_after → 그다음 웹 머지·배포 (웹이 먼저면 「추천순」인데 장인 먼저가 아님). 쉬운 설명 `docs/builds-sort-091.md`.
