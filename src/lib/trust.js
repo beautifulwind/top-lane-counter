@@ -105,3 +105,5 @@ export const TRUST_CRITERIA = [
   ['정확성', '실제로 따라 했을 때 도움이 되는가'],
 ];
 export const TRUST_CRITERIA_NOTE = '참고 기준이며, 점수는 사용자 평가의 평균입니다.';
+/** 위 문장에서 강조하는 낱말 */
+export const TRUST_CRITERIA_KEY = '평균';

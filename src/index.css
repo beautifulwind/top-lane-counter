@@ -2070,6 +2070,7 @@ a.member-link:hover .user-nick, a.member-link:focus-visible .user-nick { text-de
 .trust-criteria ul { margin: 0; padding-left: var(--gap-lg); }
 .trust-criteria li + li { margin-top: var(--gap-2xs); }
 .trust-criteria-note { margin: var(--gap-xs) 0 0; }
+.trust-criteria-key { color: var(--text); font-weight: var(--fw-black); } /* 「평균」만 흰색 굵게 — 구간 색(빨강·주홍·노랑·초록)과 겹치지 않는다 */
 .trust-help { position: relative; }
 .trust-help-close { position: absolute; top: 0; right: 0; width: var(--tap-min); height: var(--tap-min); display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .trust-help-close:hover { color: var(--text); }

@@ -350,6 +350,7 @@ test('CSS: 구간 색 4가지(브랜드 주황과 다른 주홍), 큰 점수 색
   for (const [k, v] of [['red', '#ef4444'], ['orange', '#f4631e'], ['yellow', '#f2e03c'], ['green', '#34c759']]) expect(tokens).toContain(`--zone-${k}: ${v};`);
   expect(tokens).toMatch(/--brand: #fe9a00;/); // 구간 주황(#f4631e)은 브랜드 주황과 다른 톤
   expect(css).toMatch(/linear-gradient\(to right, var\(--zone-red\) 0 25%, var\(--zone-orange\) 25% 50%, var\(--zone-yellow\) 50% 75%, var\(--zone-green\) 75% 100%\)/);
+  expect(css).toMatch(/\.trust-criteria-key \{ color: var\(--text\); font-weight: var\(--fw-black\); \}/); // 구간 색이 아닌 흰색 굵게
   for (const z of ['red', 'orange', 'yellow', 'green']) expect(css).toContain(`.trust-bar.zone-${z} .trust-bar-score { color: var(--zone-${z}); }`);
   expect(css).toMatch(/\.trust-guide \{[^}]*color: var\(--muted\); font-size: var\(--fs-xs\);/);
   expect(css).toMatch(/\.trust-help-close \{[^}]*width: var\(--tap-min\); height: var\(--tap-min\);/);
@@ -403,6 +404,10 @@ test('막대 아래 안내 문구: 읽는 사람·비로그인·평가 없음에
     '정확성 (실제로 따라 했을 때 도움이 되는가)',
   ]);
   expect(box.lastElementChild.textContent).toBe(TRUST_CRITERIA_NOTE);
+  const key = box.lastElementChild.querySelectorAll('strong');
+  expect(key).toHaveLength(1); // 「평균」 두 글자만 강조
+  expect(key[0].textContent).toBe('평균');
+  expect(key[0].className).toBe('trust-criteria-key');
   expect(TRUST_CRITERIA_NOTE).toBe('참고 기준이며, 점수는 사용자 평가의 평균입니다.');
   fireEvent.click(btn);
   expect(bar().querySelector('.trust-criteria')).toBeNull();

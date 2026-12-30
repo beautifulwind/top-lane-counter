@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { TRUST_CRITERIA, TRUST_CRITERIA_NOTE, TRUST_GUIDE, TRUST_MARKS, cleanTrust, trustText, trustZone } from '../lib/trust';
+import { TRUST_CRITERIA, TRUST_CRITERIA_KEY, TRUST_CRITERIA_NOTE, TRUST_GUIDE, TRUST_MARKS, cleanTrust, trustText, trustZone } from '../lib/trust';
 
 /**
  * 빌드 상세 신뢰도 막대 (090, SPEC 6-198 4-1): 목차 오른쪽 칸(600px 미만은 목차 아래).
@@ -12,6 +12,7 @@ export default function TrustBar({ score }) {
   const zone = trustZone(n);
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const noteParts = TRUST_CRITERIA_NOTE.split(TRUST_CRITERIA_KEY); // 「평균」만 강조
   return (
     <section className={none ? 'trust-bar is-empty' : `trust-bar zone-${zone}`} aria-labelledby="trust-bar-title">
       <div className="trust-bar-head">
@@ -38,7 +39,7 @@ export default function TrustBar({ score }) {
           <ul>
             {TRUST_CRITERIA.map(([name, text]) => <li key={name}><strong>{name}</strong> ({text})</li>)}
           </ul>
-          <p className="trust-criteria-note">{TRUST_CRITERIA_NOTE}</p>
+          <p className="trust-criteria-note">{noteParts[0]}<strong className="trust-criteria-key">{TRUST_CRITERIA_KEY}</strong>{noteParts[1]}</p>
         </div>
       )}
     </section>
