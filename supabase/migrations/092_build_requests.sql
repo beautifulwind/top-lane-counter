@@ -421,7 +421,9 @@ $$;
 comment on function public.build_request_lock(text, text) is '챔피언 쌍 잠금 (092). 내부용';
 revoke all on function public.build_request_lock(text, text) from public, anon, authenticated;
 
--- 「나도 필요해요」 합류 알림: 처음 요청한 분(남아 있는 사람 중 가장 먼저 누른 분)에게, 안 읽은 줄이 있으면 그 줄의 수만 고친다
+-- 「나도 필요해요」 합류 알림 (Q2 확정): 이 요청에 남아 있는 모든 요청자에게(방금 합류한 본인 제외).
+--   한 사람당 안 읽은 줄이 있으면 그 줄의 수만 고치고(묶음), 없으면(처음이거나 읽은 뒤) 새 줄. 휴대폰 알림 없음(push_group null).
+--   같은 쌍은 build_request_lock으로 잠겨 있어 동시에 눌러도 한 사람에게 안 읽은 줄이 둘 생기지 않는다.
 create function public.build_request_notify_join(p_request bigint, p_actor uuid)
 returns void
 language plpgsql
@@ -430,29 +432,23 @@ security definer
 set search_path = ''
 as $$
 declare
-  owner uuid;
   n_wait integer;
-  nid bigint;
   msg text;
+  u uuid;
 begin
-  select m.user_id into owner from public.build_request_members m
-   where m.request_id = p_request order by m.joined_at, m.user_id limit 1;
-  if owner is null or owner = p_actor then
-    return;
-  end if;
   select count(*) into n_wait from public.build_request_members where request_id = p_request;
   msg := format('내가 요청한 상대법을 %s명이 기다려요.', n_wait);
-  select id into nid from public.notifications
-   where user_id = owner and kind = 'request_joined' and request_id = p_request and read_at is null
-   order by created_at limit 1 for update;
-  if found then
-    update public.notifications set message = msg where id = nid;
-  else
-    insert into public.notifications (user_id, kind, message, request_id) values (owner, 'request_joined', msg, p_request);
-  end if;
+  for u in select m.user_id from public.build_request_members m
+            where m.request_id = p_request and m.user_id is distinct from p_actor order by m.joined_at, m.user_id loop
+    update public.notifications set message = msg
+     where user_id = u and kind = 'request_joined' and request_id = p_request and read_at is null;
+    if not found then
+      insert into public.notifications (user_id, kind, message, request_id) values (u, 'request_joined', msg, p_request);
+    end if;
+  end loop;
 end;
 $$;
-comment on function public.build_request_notify_join(bigint, uuid) is '상대법 요청 합류 알림 묶음 (092, 휴대폰 알림 없음). 내부용';
+comment on function public.build_request_notify_join(bigint, uuid) is '상대법 요청 합류 알림 (092): 요청한 모든 분(합류한 본인 제외)에게, 안 읽은 줄은 숫자만 갱신. 휴대폰 알림 없음. 내부용';
 revoke all on function public.build_request_notify_join(bigint, uuid) from public, anon, authenticated;
 
 -- 완료 처리: 그 쌍의 기다리는 요청을 완료로 바꾸고, 요청한 모든 분(빌드를 쓴 본인 제외)에게 request_solved 알림.
@@ -594,6 +590,11 @@ begin
   if coalesce(p_target, '') !~ '^[A-Za-z]{1,30}$' or coalesce(p_mine, '') !~ '^[A-Za-z]{1,30}$' then
     raise exception '챔피언을 다시 골라 주세요.' using errcode = '23514';
   end if;
+  -- Q12(미확정): 지금은 이름 형식만 검사(create_matchup과 같음). 운영 champion_catalog가 모든 챔피언을 담고 있다고 확인되면
+  --   아래 세 줄의 맨 앞 "-- "를 지워 없는 챔피언 요청을 막을 수 있다(그때는 이 함수 지문·시험도 함께 바꾼다).
+  -- if not exists (select 1 from public.champion_catalog where champion_id = p_target) or not exists (select 1 from public.champion_catalog where champion_id = p_mine) then
+  --   raise exception '챔피언을 다시 골라 주세요.' using errcode = '23514';
+  -- end if;
   if p_target = p_mine then
     raise exception '같은 챔피언끼리는 요청할 수 없습니다.' using errcode = '23514';
   end if;

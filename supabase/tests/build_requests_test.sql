@@ -120,27 +120,42 @@ select t.ok('B: 같은 쌍은 같은 요청에 합류 (created false · waiting 
   and (:'r1c'::jsonb ->> 'request_id') = (:'r1'::jsonb ->> 'request_id'));
 reset role;
 select (:'r1'::jsonb ->> 'request_id')::bigint as p1 \gset
-select t.ok('합류 알림: 처음 요청한 A에게 1줄 「2명」, B에게는 없음',
+create function pg_temp.jn(u uuid, rq bigint) returns text[] language sql stable as $$
+  select coalesce(array_agg(message || case when read_at is null then '' else ' (읽음)' end order by id), '{}') from public.notifications
+   where kind = 'request_joined' and user_id = u and request_id = rq $$;
+select t.ok('합류 알림(Q2): 먼저 요청한 A에게 1줄 「2명」, 방금 합류한 B 본인에게는 없음',
   (select count(*) from public.notifications where kind = 'request_joined') = 1
-  and (select message from public.notifications where kind = 'request_joined' and user_id = :'A' and request_id = :p1) = '내가 요청한 상대법을 2명이 기다려요.');
-select t.ok('합류 알림은 휴대폰 알림을 부르지 않음 (push_wanted false)', not public.push_wanted(:'A', 'request_joined'));
+  and pg_temp.jn(:'A', :p1) = array['내가 요청한 상대법을 2명이 기다려요.'] and pg_temp.jn(:'B', :p1) = '{}');
+select t.ok('합류 알림은 휴대폰 알림을 부르지 않음 (push_wanted false · push_group null)', not public.push_wanted(:'A', 'request_joined') and not public.push_wanted(:'B', 'request_joined'));
 set role authenticated;
 select pg_temp.as_user(:'E');
 select public.request_build('Darius', 'Garen') \gset
+reset role;
+select t.ok('세 번째 합류(E): 요청한 모두(A·B)에게 「3명」 — A는 안 읽은 줄의 수만 갱신(1줄), B는 새 줄, E 본인은 없음',
+  pg_temp.jn(:'A', :p1) = array['내가 요청한 상대법을 3명이 기다려요.']
+  and pg_temp.jn(:'B', :p1) = array['내가 요청한 상대법을 3명이 기다려요.']
+  and pg_temp.jn(:'E', :p1) = '{}'
+  and (select count(*) from public.notifications where kind = 'request_joined') = 2);
+set role authenticated;
 select pg_temp.as_user(:'B');
 select public.request_build('Darius', 'Garen') \gset
 reset role;
-select t.ok('안 읽은 동안 더 합류: 같은 줄의 수만 「3명」(B 다시 누름은 안 셈)',
-  (select count(*) from public.notifications where kind = 'request_joined' and user_id = :'A') = 1
-  and (select message from public.notifications where kind = 'request_joined' and user_id = :'A') = '내가 요청한 상대법을 3명이 기다려요.'
-  and pg_temp.waiting(:p1) = 3);
+select t.ok('이미 누른 B가 다시 눌러도: 수·알림 그대로 (아무에게도 새 알림 없음)',
+  pg_temp.waiting(:p1) = 3 and (select count(*) from public.notifications where kind = 'request_joined') = 2
+  and pg_temp.jn(:'A', :p1) = array['내가 요청한 상대법을 3명이 기다려요.']);
 update public.notifications set read_at = now() where kind = 'request_joined' and user_id = :'A';
 set role authenticated;
 select pg_temp.as_user(:'D');
 select public.request_build('Darius', 'Garen') \gset
 reset role;
-select t.ok('읽은 뒤 합류: 새 줄 「4명」', (select count(*) from public.notifications where kind = 'request_joined' and user_id = :'A') = 2
-  and (select message from public.notifications where kind = 'request_joined' and user_id = :'A' and read_at is null) = '내가 요청한 상대법을 4명이 기다려요.');
+select t.ok('A가 읽은 뒤 D 합류: A는 새 줄 「4명」(읽은 줄은 그대로), B는 안 읽은 줄이 「4명」으로 갱신, E는 새 줄, D 본인은 없음',
+  pg_temp.jn(:'A', :p1) = array['내가 요청한 상대법을 3명이 기다려요. (읽음)', '내가 요청한 상대법을 4명이 기다려요.']
+  and pg_temp.jn(:'B', :p1) = array['내가 요청한 상대법을 4명이 기다려요.']
+  and pg_temp.jn(:'E', :p1) = array['내가 요청한 상대법을 4명이 기다려요.']
+  and pg_temp.jn(:'D', :p1) = '{}'
+  and (select count(*) from public.notifications where kind = 'request_joined' and read_at is null) = 3);
+select t.ok('사람마다 이 요청의 안 읽은 합류 알림은 많아야 1줄 (묶음)',
+  not exists (select 1 from public.notifications where kind = 'request_joined' and read_at is null group by user_id, request_id having count(*) > 1));
 select t.ok('같은 쌍의 살아 있는 요청은 하나 (부분 고유 색인)', (select count(*) from public.build_requests where target_champion = 'Darius' and counter_champion = 'Garen') = 1);
 select t.fails('같은 쌍 두 번째 줄 직접 넣기(운영 권한)도 막힘', $$insert into public.build_requests (target_champion, counter_champion) values ('Darius', 'Garen')$$, 'duplicate key');
 

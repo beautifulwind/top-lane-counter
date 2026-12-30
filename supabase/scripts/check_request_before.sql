@@ -3,6 +3,7 @@
 -- SQL Editor에 통째로 붙여넣어 실행하면 표 하나가 나온다.
 --   - 1번 「1」, 2번 「4 / 4」, 3번 「0」, 4번 「108 / 33 / 75 · 75」, 5번 「1」, 6번 「1」이면 실행해도 된다.
 --     2번이 4가 아니면 운영 DB의 함수 본문이 저장소와 다르다 → 092는 실행 전 확인에서 멈춘다. 실행하지 말고 그 줄의 메모(다른 함수 이름)를 알려 주기.
+--   - 10번(champion_catalog 줄 수)은 Q12(챔피언 이름 검사) 판단용 참고 — 알려 주기.
 --   - 7번~9번은 적어 둔다(092 뒤 after 스크립트와 비교 — 수는 그대로여야 한다).
 --   - 되돌리기(rollback) 뒤에 실행하면 1번~3번이 「1 · 4 / 4 · 0」이어야 정상.
 --   - 닉네임·내용은 출력하지 않는다(개수·지문만).
@@ -52,5 +53,7 @@ from (
   union all select 9, '공개 빌드가 0개인 챔피언 쌍 중 상대법이 공개 중인 수 (참고: 지금 요청할 수 있는 「빈 상대법」)',
     (select count(*) from public.counters c where c.status = 'approved'
        and not exists (select 1 from public.builds b where b.counter_id = c.id and b.status = 'approved'))::text, '(참고)', ''
+  union all select 10, '챔피언 목록(champion_catalog) 줄 수 (Q12 판단용 참고)',
+    (select count(*) from public.champion_catalog)::text, '(참고)', 'Data Dragon 챔피언 수와 같으면 092에 이름 검사를 켤 수 있다 (지금은 형식만 검사)'
 ) z
 order by ord;
