@@ -139,9 +139,9 @@ test('빌드 목록: 기본은 최신순(최근 수정순) 칩 눌림·주소에
   expect(chip('최신순')).toHaveAttribute('aria-pressed', 'true');
   expect(names().slice(0, 3)).toEqual(['빌드 2', '빌드이름5', '빌드이름4']);
   expect(screen.queryByRole('button', { name: '인기순' })).toBeNull();
-  fireEvent.click(chip('신뢰도순'));
+  fireEvent.click(chip('추천순'));
   await waitFor(() => expect(where).toBe('/u/u-102?sort=trust'));
-  await waitFor(() => expect(chip('신뢰도순')).toHaveAttribute('aria-pressed', 'true'));
+  await waitFor(() => expect(chip('추천순')).toHaveAttribute('aria-pressed', 'true'));
   await waitFor(() => expect(names().slice(0, 3)).toEqual(['빌드 2', '빌드이름4', '빌드이름3'])); // 102는 신뢰도 80으로 가장 앞
   expect(names().slice(-2)).toEqual(['빌드이름5', '빌드이름0']); // 평가 없는 빌드는 뒤 (최근 수정순)
   fireEvent.click(chip('최신순'));
@@ -158,19 +158,19 @@ test('빌드 목록: 잘못된 ?sort=는 최신순, 칩을 바꾸면 1쪽으로,
   first.unmount();
   start('/u/u-102?page=2');
   await waitFor(() => expect(names()).toHaveLength(5));
-  fireEvent.click(chip('신뢰도순'));
+  fireEvent.click(chip('추천순'));
   await waitFor(() => expect(where).toBe('/u/u-102?sort=trust')); // page 삭제 = 1쪽
   await waitFor(() => expect(names()).toHaveLength(20));
   expect(names()[0]).toBe('빌드 2'); // 신뢰도순 1쪽 맨 앞 (80) — 최신순 2쪽에 있던 빌드도 쪽을 가로질러 정렬된다
   fireEvent.click(within(screen.getByRole('navigation', { name: '쪽 이동' })).getByRole('button', { name: '2쪽' }));
   await waitFor(() => expect(where).toBe('/u/u-102?sort=trust&page=2'));
   await waitFor(() => expect(names()).toHaveLength(5));
-  expect(chip('신뢰도순')).toHaveAttribute('aria-pressed', 'true');
+  expect(chip('추천순')).toHaveAttribute('aria-pressed', 'true');
   expect(names()).not.toContain('빌드 2');
   cleanup();
   start('/u/u-102?sort=popular'); // 앱 1.5.x·예전 공유 주소
   await screen.findByRole('heading', { name: '처음 만든 빌드' });
-  expect(chip('신뢰도순')).toHaveAttribute('aria-pressed', 'true');
+  expect(chip('추천순')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('빌드 목록: 숨김·승인 대기 빌드는 나오지 않고, 영상 링크가 있는 카드에만 영상 버튼', async () => {

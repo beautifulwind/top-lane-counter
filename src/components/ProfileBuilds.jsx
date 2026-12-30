@@ -1,7 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { getInfluencerBuilds } from '../api/follow';
 import { useAsync } from '../lib/useAsync';
-import { useBuildDifficulties } from '../lib/useBuildDifficulties';
 import InfluencerBuildCard from './InfluencerBuildCard';
 import Pagination, { BUILD_PAGE_SIZE, usePaging } from './Pagination';
 import SectionHead from './SectionHead';
@@ -9,10 +8,10 @@ import { ErrorBox, Loading } from './Status';
 import { LayersIcon } from './Icons';
 
 /**
- * 정렬 칩 (1.3 패치 1-C, 6-98 → 090): 최신순(기본 — 서버의 최근 수정순 그대로) / 신뢰도순(정렬 점수 trust_rank 높은 순, 평가 없는 빌드는 뒤,
+ * 정렬 칩 (1.3 패치 1-C, 6-98 → 090): 최신순(기본 — 서버의 최근 수정순 그대로) / 추천순(화면 이름, 6-202 — 내부 값 trust 그대로, 090 동안은 「신뢰도순」)(정렬 점수 trust_rank 높은 순, 평가 없는 빌드는 뒤,
  * 같으면 최근 수정순). 예전 「인기순」(추천 많은 순)을 바꿨다. 선택은 ?sort=trust (예전 주소 ?sort=popular도 신뢰도순으로 연다)
  */
-export const PROFILE_SORTS = [{ key: 'recent', label: '최신순' }, { key: 'trust', label: '신뢰도순' }];
+export const PROFILE_SORTS = [{ key: 'recent', label: '최신순' }, { key: 'trust', label: '추천순' }];
 
 /** 신뢰도순: 정렬 점수 높은 순, 없으면 뒤. 같으면 받은 순서(최근 수정순) 그대로 — 안정 정렬 */
 const rank = (b) => (b.trust_rank === null || b.trust_rank === undefined ? null : Number(b.trust_rank));
@@ -67,7 +66,6 @@ export default function ProfileBuilds({ id, champs, first, actions }) {
   const loading = direct ? false : waiting;
   const shown = data ? (sort === 'trust' ? data.slice(pg.start, pg.end) : data) : [];
   // 6-104: influencer_builds는 별점을 주지 않아 보이는 쪽의 id로 build_difficulties를 한 번 더 부른다 (이미 받은 id는 다시 묻지 않음, 실패하면 별점만 빔)
-  const ratings = useBuildDifficulties(!loading && (direct || !error) ? shown.map((b) => b.id) : []);
 
   return (
     <section className="me-section" aria-labelledby="pp-builds">
@@ -87,7 +85,7 @@ export default function ProfileBuilds({ id, champs, first, actions }) {
       {!direct && error && <ErrorBox error={error} onRetry={retry} />}
       {total > 0 && !loading && (direct || !error) && (
         <ul className="build-cards" ref={pg.listRef} aria-label="빌드 목록">
-          {shown.map((b) => <InfluencerBuildCard key={b.id} b={{ ...b, difficulty: ratings[b.id] ?? null }} champs={champs} linkActions={actions} />)}
+          {shown.map((b) => <InfluencerBuildCard key={b.id} b={b} champs={champs} linkActions={actions} />)}
         </ul>
       )}
       <Pagination {...pg} />

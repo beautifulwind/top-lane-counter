@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { getMemberPage } from '../api/links';
 import { useAsync } from '../lib/useAsync';
-import { useBuildDifficulties } from '../lib/useBuildDifficulties';
 import FollowButton from './FollowButton';
 import InfluencerBuildCard from './InfluencerBuildCard';
 import Pagination, { usePaging } from './Pagination';
@@ -32,7 +31,6 @@ export default function MemberProfile({ first, champs, followState = null, own =
   }, [member.id, pg.page], { enabled: !direct });
   const loading = !direct && waiting;
   const shown = direct ? first.items : (loading || error ? [] : fetched ?? []);
-  const ratings = useBuildDifficulties(shown.map((b) => b.id));
   useTitleInfo(); // 받은 칭호의 이름·그림
 
   return (
@@ -80,7 +78,7 @@ export default function MemberProfile({ first, champs, followState = null, own =
         {!direct && error && <ErrorBox error={error} onRetry={retry} />}
         {shown.length > 0 && (
           <ul className="build-cards" ref={pg.listRef} aria-label="빌드 목록">
-            {shown.map((b) => <InfluencerBuildCard key={b.id} b={{ ...b, link: null, difficulty: ratings[b.id] ?? null }} champs={champs} />)}
+            {shown.map((b) => <InfluencerBuildCard key={b.id} b={{ ...b, link: null }} champs={champs} />)}
           </ul>
         )}
         <Pagination {...pg} />

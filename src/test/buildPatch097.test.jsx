@@ -127,6 +127,7 @@ test('/builds 정렬 칩: 기본 = 추천순(091, 칩 눌림, 주소에 없음 �
   await waitFor(() => expect(rows()).toHaveLength(4));
   expect(chip('추천순')).toHaveAttribute('aria-pressed', 'true');
   expect(chip('최신순')).toHaveAttribute('aria-pressed', 'false');
+  // (장인 페이지 칩도 6-202부터 「추천순」 — 어느 정렬 칩에도 「신뢰도순」은 없다)
   expect(screen.queryByRole('button', { name: '신뢰도순' })).toBeNull();
   expect(ids()).toEqual([203, 202, 201, 204]); // 장인(203·202) 먼저 → 일반 201 → 평가 없는 204
   fireEvent.click(chip('최신순'));
