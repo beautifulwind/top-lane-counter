@@ -2162,7 +2162,7 @@ a.member-link:hover .user-nick, a.member-link:focus-visible .user-nick { text-de
 .req-text { display: flex; flex-direction: column; gap: var(--gap-2xs); min-width: 0; }
 .req-pair { min-width: 0; font-weight: var(--fw-medium); line-height: var(--lh-snug); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .req-meta { color: var(--muted); font-size: var(--fs-xs); line-height: var(--lh-snug); word-break: keep-all; } /* 좁은 폰: 「3명이 기다려요 · 12월 3일 요청」이 잘리지 않고 두 줄로 */
-.req-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--gap-xs); border-radius: 50%; background: var(--trust-c3); vertical-align: middle; } /* 6-204 토큰 체계의 초록 (예전 --zone-green과 같은 색) */
+.req-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--gap-xs); border-radius: 50%; background: var(--trust-c3); vertical-align: middle; } /* 6-204 토큰 체계의 초록 (신뢰도 정지점 75와 같은 색) */
 .req-row.is-done .req-meta { color: var(--text-soft); }
 .req-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--gap-xs); max-width: 60%; }
 .req-side .btn { min-height: var(--tap-min); white-space: nowrap; }
