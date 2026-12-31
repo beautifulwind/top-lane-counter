@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://topsinbyeongja.com/</loc></url>
+  <url><loc>https://topsinbyeongja.com/about</loc></url>
+  <url><loc>https://topsinbyeongja.com/guide</loc></url>
+  <url><loc>https://topsinbyeongja.com/contact</loc></url>
   <url><loc>https://topsinbyeongja.com/champion/Aatrox</loc></url>
   <url><loc>https://topsinbyeongja.com/champion/Akali</loc></url>
   <url><loc>https://topsinbyeongja.com/champion/Ambessa</loc></url>

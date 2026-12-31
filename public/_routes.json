@@ -1,1 +1,11 @@
-{ "version": 1, "include": ["/", "/champion/*"], "exclude": [] }
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/assets/*", "/icons/*", "/og/*", "/titles/*", "/__prerender/*",
+    "/sw.js", "/manifest.json", "/version.json", "/favicon.ico", "/robots.txt", "/sitemap.xml", "/riot.txt",
+    "/offline.html", "/offline", "/go.html", "/go", "/index.html",
+    "/matchup/*", "/board/*", "/me", "/me/*", "/u/*", "/admin", "/admin/*",
+    "/login", "/welcome", "/notifications", "/following", "/lists", "/inquiries", "/requests"
+  ]
+}

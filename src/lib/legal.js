@@ -56,6 +56,10 @@ export function resolveLegalVersion(requested = null, now = Date.now(), kind = u
   return { versions, shown: versions[shownIdx], shownIdx, current: versions[currentIdx], currentIdx };
 }
 
+/** Riot 비보증 고지 (푸터·이용약관 제11조, 원본 HTML 푸터도). 6-207: components/Layout.jsx에서 옮겼다 — 문구는 그대로 */
+export const RIOT_NOTICE =
+  '이 사이트는 Riot Games가 보증하거나 후원하지 않으며, Riot Games 또는 League of Legends 제작·관리에 공식적으로 관여한 사람의 견해를 반영하지 않습니다. League of Legends 및 Riot Games는 Riot Games, Inc.의 상표 또는 등록 상표입니다.';
+
 export const SITE_NAME = '탑신병자';
 /** 검색용 이름: 홈 탭 제목 (index.html의 <title>과 같은 문구) */
 export const SITE_SEO_NAME = '탑신병자 - 롤 탑 상대법·라인전 공략';

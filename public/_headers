@@ -52,3 +52,7 @@
 # 상대법 요청 목록 (SPEC 6-203): 검색용이 아님
 /requests
   X-Robots-Tag: noindex
+# 6-207 원본 HTML용 미리 그린 글 (Pages Functions가 읽는 파일): 검색에 넣지 않는다
+/__prerender/*
+  X-Robots-Tag: noindex
+  Cache-Control: no-cache

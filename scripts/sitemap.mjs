@@ -25,11 +25,14 @@ export async function fetchMatchups({ url, key, fetch: get = fetch, timeout = 10
   return all;
 }
 
+/** 6-207 사이트가 직접 쓴 정보 페이지 (홈 다음에 넣는다) */
+export const INFO_PATHS = ['/about', '/guide', '/contact'];
+
 export function buildSitemap(rows) {
   const pairs = rows.filter((r) => ID.test(r.target_champion) && ID.test(r.counter_champion));
   const champions = [...new Set(pairs.map((r) => `/champion/${r.target_champion}`))].sort();
   const matchups = [...new Set(pairs.map((r) => `/champion/${r.target_champion}/counter/${r.counter_champion}`))].sort();
-  const lines = ['/', ...champions, ...matchups].map((p) => `  <url><loc>${canonicalUrl(p)}</loc></url>`);
+  const lines = ['/', ...INFO_PATHS, ...champions, ...matchups].map((p) => `  <url><loc>${canonicalUrl(p)}</loc></url>`);
   return {
     xml: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join('\n')}\n</urlset>\n`,
     champions: champions.length,

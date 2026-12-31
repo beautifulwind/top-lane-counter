@@ -23,7 +23,7 @@ const footer = () => screen.getByRole('contentinfo');
 
 test('푸터: 개인정보처리방침·이용약관 링크로 이동하고, Riot 고지 문구는 그대로 있다 (로그인 없이)', async () => {
   start('/');
-  const links = within(footer()).getByRole('navigation', { name: '사이트 정책' });
+  const links = within(footer()).getByRole('navigation', { name: '사이트 정보' }) // [6-207] 링크 5개라 이름을 바꿨다;
   expect(within(footer()).getByText(RIOT_NOTICE)).toBeDefined();
   fireEvent.click(within(links).getByRole('link', { name: '개인정보처리방침' }));
   expect(await screen.findByRole('heading', { level: 1, name: '개인정보처리방침' })).toBeDefined();
