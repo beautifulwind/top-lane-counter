@@ -15,6 +15,8 @@ import { SITE_ORIGIN } from '../lib/seoText';
 import About from '../pages/About';
 import Guide from '../pages/Guide';
 import Contact from '../pages/Contact';
+import GuideArticle from '../pages/GuideArticle';
+import { GUIDES, guideDescription, guidePath } from '../data/guides';
 import { STATIC_PAGES } from '../../scripts/prerender-static.mjs';
 import { INFO_PATHS } from '../../scripts/sitemap.mjs';
 import { bodyText, checkPrerenderedText, pickFromSitemap } from '../../scripts/check-prerendered-text.mjs';
@@ -25,6 +27,7 @@ const PAGES = { about: About, guide: Guide, contact: Contact };
 const staticHtml = (Page, path) => renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><Page /></MemoryRouter>);
 const text = (html) => html.replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/gi, 'x');
 const STATIC_JSON = Object.fromEntries(Object.entries(PAGES).map(([k, Page]) => [INFO_PAGES[k].path, { ...INFO_PAGES[k], body: staticHtml(Page, INFO_PAGES[k].path) }]));
+for (const g of GUIDES) STATIC_JSON[guidePath(g.slug)] = { title: g.title, description: guideDescription(g), body: staticHtml(GuideArticle, guidePath(g.slug)) }; // [6-208]
 STATIC_JSON['/privacy'] = { title: '개인정보처리방침', description: '방침 설명', body: '<article class="legal"><h1 class="doc-title">개인정보처리방침</h1><p>본문</p></article>' };
 STATIC_JSON['/terms'] = { title: '이용약관', description: '약관 설명', body: '<article class="legal"><h1 class="doc-title">이용약관</h1><p>본문</p></article>' };
 
@@ -323,7 +326,7 @@ test('배포 뒤 점검: 대표 20개 주소를 차례로 받아 <main> 글자 �
     return new Response(`<main>${'가'.repeat(path === '/terms' ? 10 : 6000)}</main>`);
   });
   const result = await checkPrerenderedText(SITE_ORIGIN, { fetch, log: () => {}, wait: async () => {} });
-  expect(result.checked).toBe(20);
+  expect(result.checked).toBe(21); // [6-208] /guide/laning-basics 추가
   expect(maxInFlight).toBe(1); // 하나씩 차례로
   expect(result.failures).toEqual(['/terms: 200 10자 (기준 3000자), 4번 시도, 폴백 아님']);
   expect(seen.filter((p) => p === '/terms')).toHaveLength(1 + 1 + 3); // 워밍업 1 + 첫 시도 1 + 다시 받기 3

@@ -196,7 +196,7 @@ export function boardPage(rows) {
 }
 
 /** 빌드 때 미리 그린 정보 페이지·방침·약관 (dist/__prerender/static.json의 한 줄: { title, description, body }) */
-export const staticPage = (path, entry) => ({ title: withSite(entry.title), description: entry.description, path, body: entry.body });
+export const staticPage = (path, entry) => ({ title: withSite(entry.title), description: entry.description, path, body: entry.body, jsonLd: entry.jsonLd });
 
 /** 앱의 index.html에만 있는 자리 — 6-207: 이게 있을 때만 404로 바꾼다 */
 export const ROOT_MARK = '<div id="root">';

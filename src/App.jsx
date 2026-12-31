@@ -5,6 +5,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import Home from './pages/Home';
 import { APPROVAL_ENABLED, APPROVAL_OFF_NOTICE } from './lib/features';
 import NotFound from './pages/NotFound';
+import { GUIDE_SLUGS } from './data/guides';
 import Login from './pages/Login';
 import Welcome from './pages/Welcome';
 import { AuthProvider, useAuth } from './lib/auth';
@@ -78,6 +79,7 @@ const Privacy = lazyPage(() => import('./pages/Privacy'));
 const Terms = lazyPage(() => import('./pages/Terms'));
 const About = lazyPage(() => import('./pages/About')); // 6-207 정보 페이지 (원본 HTML에도 본문 — 빌드 때 미리 그림)
 const Guide = lazyPage(() => import('./pages/Guide'));
+const GuideArticle = lazyPage(() => import('./pages/GuideArticle'));
 const Contact = lazyPage(() => import('./pages/Contact'));
 
 function ScrollToTop() {
@@ -152,6 +154,8 @@ export function AppRoutes() {
           <Route path="terms" element={<Terms />} />
           <Route path="about" element={<About />} />
           <Route path="guide" element={<Guide />} />
+          {/* 6-208: 가이드 글은 slug 목록에 있는 주소만 (없는 slug는 아래 * → NotFound). APP_PATHS에는 넣지 않는다 — 서버가 글 목록으로 따로 가린다 */}
+          {GUIDE_SLUGS.map((slug) => <Route key={slug} path={`guide/${slug}`} element={<GuideArticle />} />)}
           <Route path="contact" element={<Contact />} />
           <Route path="me" element={<Me />} />
           <Route path="me/settings" element={<MySettings />} />

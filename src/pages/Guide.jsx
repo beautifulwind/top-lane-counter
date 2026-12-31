@@ -6,6 +6,7 @@ import { ITEM_LIMITS } from '../lib/buildContent';
 import { REQUIRED_LEVELS } from '../lib/docContent';
 import { DIFFICULTY_MAX, DIFFICULTY_MIN } from '../lib/difficulty';
 import { BOOKMARK_LIMIT } from '../api/bookmarks';
+import { GUIDES, guideIntro, guidePath } from '../data/guides';
 
 /**
  * 이용 가이드 (/guide, SPEC 6-207) — 사이트가 직접 쓴 글. 숫자(필수 레벨·아이템 개수·별점·눈금 이름·평가 기준)는 화면이 쓰는 값을 그대로 읽는다.
@@ -103,6 +104,16 @@ export default function Guide() {
           <li><strong>알림:</strong> 빌드가 고쳐지거나 댓글이 달리거나, 팔로우한 장인이 새 빌드를 올리면 알림으로 알려 드립니다. 휴대폰 알림은 [계정 설정]에서 종류별로 끌 수 있습니다.</li>
           <li><strong>오류 신고:</strong> 빌드나 상대법 내용이 틀렸다면 ⋮ 메뉴의 &ldquo;오류 신고&rdquo;로 알려 주세요(구글·카카오·Apple 회원). 운영진이 확인해 결과를 [알림]으로 알려 드립니다.</li>
           <li><strong>문의:</strong> 그 밖의 문의는 <Link to="/contact">문의 안내</Link>를 봐 주세요.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>가이드 글</h2>
+        <p>탑 라인 라인전을 잘 풀기 위한 기본기를 글로 정리했습니다.</p>
+        <ul>
+          {GUIDES.map((g) => (
+            <li key={g.slug}><Link to={guidePath(g.slug)}>{g.title}</Link> — {guideIntro(g)}</li>
+          ))}
         </ul>
       </section>
     </article>

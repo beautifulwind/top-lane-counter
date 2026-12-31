@@ -2,6 +2,7 @@
 // 빌드할 때(vite.config.js의 liveSitemap)와 `npm run sitemap`(public/sitemap.xml 갱신)이 같이 쓴다.
 // 비로그인도 읽는 공개 줄만 읽는다(anon 키 + RLS). 쓰기는 하지 않는다.
 import { canonicalUrl } from '../src/lib/seoText.js';
+import { GUIDE_PATHS } from '../src/data/guides.js';
 
 export const PAGE = 1000; // Supabase 한 번 응답 상한
 const ID = /^[A-Za-z0-9]+$/; // 챔피언 id (Data Dragon)
@@ -27,12 +28,14 @@ export async function fetchMatchups({ url, key, fetch: get = fetch, timeout = 10
 
 /** 6-207 사이트가 직접 쓴 정보 페이지 (홈 다음에 넣는다) */
 export const INFO_PATHS = ['/about', '/guide', '/contact'];
+/** 6-208 가이드 글 (/guide/slug, 정보 페이지 다음에 넣는다) */
+export { GUIDE_PATHS };
 
 export function buildSitemap(rows) {
   const pairs = rows.filter((r) => ID.test(r.target_champion) && ID.test(r.counter_champion));
   const champions = [...new Set(pairs.map((r) => `/champion/${r.target_champion}`))].sort();
   const matchups = [...new Set(pairs.map((r) => `/champion/${r.target_champion}/counter/${r.counter_champion}`))].sort();
-  const lines = ['/', ...INFO_PATHS, ...champions, ...matchups].map((p) => `  <url><loc>${canonicalUrl(p)}</loc></url>`);
+  const lines = ['/', ...INFO_PATHS, ...GUIDE_PATHS, ...champions, ...matchups].map((p) => `  <url><loc>${canonicalUrl(p)}</loc></url>`);
   return {
     xml: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join('\n')}\n</urlset>\n`,
     champions: champions.length,
