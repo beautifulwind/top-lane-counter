@@ -13,6 +13,7 @@ import { fakeFetch } from './fakeDdragon';
 const SAVED = { ...LEGAL, revisions: [...LEGAL.revisions], privacyRevisions: [...(LEGAL.privacyRevisions ?? [])] };
 const FIRST = '2026-12-02';
 const TRUST = '2026-12-30'; // 6-198 방침만 바뀐 판
+const REQ = '2026-12-31'; // 6-203·6-205 방침·약관이 함께 바뀐 판 (상대법 요청, 추천→평가)
 const NEXT = '2027-01-01'; // 검사용 가짜 개정판
 const TODAY = '2026-12-02T03:00:00Z'; // 한국 12:00
 const LAST_MOMENT = '2026-12-31T14:59:59Z'; // 한국 12-31 23:59:59
@@ -49,20 +50,22 @@ const bodyText = (article) => {
 };
 const date = (iso) => new Date(iso).getTime();
 
-test('판: 방침은 2026-12-02 → 2026-12-30(6-198), 약관은 2026-12-02 하나', () => {
-  expect(resolveLegalVersion(null, date(TODAY), 'privacy')).toMatchObject({ versions: [FIRST, TRUST], current: FIRST });
+test('판: 방침은 12-02 → 12-30(6-198) → 12-31, 약관은 12-02 → 12-31', () => {
+  expect(resolveLegalVersion(null, date(TODAY), 'privacy')).toMatchObject({ versions: [FIRST, TRUST, REQ], current: FIRST });
   expect(resolveLegalVersion(null, date('2026-12-29T14:59:59Z'), 'privacy').current).toBe(FIRST); // 한국 12-29 23:59:59
   expect(resolveLegalVersion(null, date('2026-12-29T15:00:00Z'), 'privacy').current).toBe(TRUST); // 한국 12-30 0시
-  expect(resolveLegalVersion(null, date(TODAY))).toMatchObject({ versions: [FIRST], current: FIRST });
-  expect(resolveLegalVersion(null, date(FIRST_MOMENT))).toMatchObject({ versions: [FIRST], current: FIRST });
+  expect(resolveLegalVersion(null, date(TODAY))).toMatchObject({ versions: [FIRST, REQ], current: FIRST });
+  expect(resolveLegalVersion(null, date('2026-12-30T14:59:59Z'))).toMatchObject({ current: FIRST }); // 한국 12-30 23:59:59
+  expect(resolveLegalVersion(null, date('2026-12-30T15:00:00Z'))).toMatchObject({ current: REQ }); // 한국 12-31 0시
+  expect(resolveLegalVersion(null, date('2026-12-30T15:00:00Z'), 'privacy')).toMatchObject({ current: REQ });
 });
 
 test.each([['/privacy', 'privacy', PRIVACY], ['/terms', 'terms', TERMS]])('%s: 12-02판 본문은 저장해 둔 글 그대로', async (path, name, heading) => {
   const article = await open(path, TODAY, heading);
   expect(bodyText(article)).toBe(golden(name));
   expect(article.textContent).toContain(`시행일: ${FIRST}`);
-  if (name === 'terms') expect(note()).toBeNull();
-  else expect(note().textContent).toContain(`${TRUST}부터 새 판이 시행됩니다.`);
+  expect(note().textContent).toContain(`${REQ}부터 새 판이 시행됩니다.`);
+  if (name === 'privacy') expect(note().textContent).toContain(`${TRUST}부터 새 판이 시행됩니다.`);
 });
 
 test.each([`/privacy?version=2026-12-23`, `/privacy?version=2026-12-14`])('없어진 판 주소(%s)는 현행 판', async (path) => {
@@ -81,13 +84,57 @@ test('방침 12-30판(6-198): 신뢰도 평가 기록 — 수집·생성·이용
   ];
   const now = squash((await open('/privacy', '2026-12-30T03:00:00Z', PRIVACY)).textContent);
   expect(now).toContain(`시행일: ${TRUST}`);
-  expect(note()).toBeNull();
+  expect(note().textContent).toContain(`${REQ}부터 새 판이 시행됩니다.`); // 12-31판이 예정돼 있다
   lines.forEach((l) => expect(now).toContain(l));
   cleanup();
   const before = squash((await open('/privacy', '2026-12-29T03:00:00Z', PRIVACY)).textContent);
   expect(before).toContain(`시행일: ${FIRST}`);
   lines.forEach((l) => expect(before).not.toContain(l));
   expect(before).toContain('빌드 신뢰도 평가 기록(누가 어떤 빌드에 몇 점을 매겼는지와 그 시각)을 수집 항목에 더하고'); // 시행 예정 안내
+});
+
+test('방침 12-31판(6-203): 상대법 요청 — 수집·생성·이용 목적·보유 기간·공개 범위·알림, 12-30판에는 없다', async () => {
+  const lines = [
+    '상대법 요청: 상대법을 요청하거나 ‘나도 필요해요’를 누른 챔피언 조합과 그 시각, 신고한 경우 신고 이유와 직접 쓴 내용(200자 이내)',
+    '상대법 요청은 이용자가 [다른 고수에게 요청하기]·[나도 필요해요]를 누르거나 요청 목록에서 신고할 때 생성됩니다.',
+    '같은 요청을 모아 기다리는 사람 수를 보여 주고, 빌드가 올라오면 요청한 분께 알림을 보내고, 장난·도배 요청을 막고, 요청을 해결한 작성자에게 경험치를 주기 위해 씁니다.',
+    '누가 요청했는지(「나도 필요해요」를 누른 기록)는 요청을 취소하거나 탈퇴하면 바로 지웁니다.',
+    '사람 정보가 없는 요청 기록(챔피언 조합·요청 시각·완료 여부)은 남깁니다.',
+    '신고 기록(신고 이유와 직접 쓴 내용)은 운영자가 처리하거나 그 요청이 지워지면 지웁니다.',
+    '기다리는 사람 수만 보여 줍니다. 운영자는 남용에 대응하려고 처음 요청한 분의 닉네임을 볼 수 있습니다.',
+    '요청한 상대법에 빌드가 올라오면 요청한 분께 앱 안 알림과 휴대폰 알림을 보냅니다. 휴대폰 알림은 [계정 설정]의 알림 설정 “요청한 상대법”에서 끌 수 있으며',
+  ];
+  const now = squash((await open('/privacy', '2026-12-31T03:00:00Z', PRIVACY)).textContent);
+  expect(now).toContain(`시행일: ${REQ}`);
+  expect(note()).toBeNull();
+  lines.forEach((l) => expect(now).toContain(l));
+  cleanup();
+  const before = squash((await open('/privacy', '2026-12-30T03:00:00Z', PRIVACY)).textContent);
+  expect(before).toContain(`시행일: ${TRUST}`);
+  lines.forEach((l) => expect(before).not.toContain(l));
+  expect(before).toContain('상대법 요청 기록(요청한 챔피언 조합과 시각, 신고 이유·내용)을 수집 항목에 더하고'); // 시행 예정 안내
+});
+
+test('약관 12-31판(6-205): 추천 → 신뢰도 평가, 제4조의5 신뢰도 평가·제4조의6 상대법 요청, 12-02판에는 없다', async () => {
+  const article = await open('/terms', '2026-12-31T03:00:00Z', TERMS);
+  const t = squash(article.textContent);
+  expect(t).toContain(`시행일: ${REQ}`);
+  expect(note()).toBeNull();
+  [
+    '0~100점의 신뢰도 평가를 매길 수 있습니다',
+    '제4조의5 (빌드 신뢰도 평가)', '신뢰도 점수는 이용자 평가의 평균입니다',
+    '누가 어떤 빌드에 몇 점을 매겼는지는 다른 이용자와 빌드 작성자에게 공개하지 않습니다',
+    '장난이나 조작으로 보이는 평가', '운영자가 점수 계산에서 제외하거나 되돌릴 수 있으며',
+    '제4조의6 (상대법 요청)', '장난·도배 등 서비스 취지에 맞지 않는 요청은 운영자가 알리지 않고 숨기거나 삭제할 수 있습니다',
+    '요청을 처음 해결한 빌드의 작성자에게 운영 정책에 따른 경험치를 줄 수 있습니다',
+    '부정한 방법으로 받은 경험치는 회수하고 활동을 제한할 수 있습니다',
+  ].forEach((l) => expect(t).toContain(l));
+  expect(t).not.toContain('추천·비추천을 한 빌드에 한 표씩'); // 없어진 기능 문구
+  expect(t).not.toContain('빌드 추천·비추천, 탑신병자');
+  cleanup();
+  const old = squash((await open('/terms', TODAY, TERMS)).textContent);
+  expect(old).not.toContain('제4조의5');
+  expect(old).not.toContain('제4조의6');
 });
 
 test('방침: 저장한 빌드·빌드 수정 알림·경고 기록·내 챔피언·앱 알림 토큰·개인 페이지', async () => {
