@@ -325,7 +325,27 @@ test('배포 뒤 점검: 대표 20개 주소를 차례로 받아 <main> 글자 �
   const result = await checkPrerenderedText(SITE_ORIGIN, { fetch, log: () => {}, wait: async () => {} });
   expect(result.checked).toBe(20);
   expect(maxInFlight).toBe(1); // 하나씩 차례로
-  expect(result.failures).toEqual(['/terms: 200 10자 (기준 3000자)']);
-  expect(seen.filter((p) => p === '/terms')).toHaveLength(2); // 모자라면 한 번 더
+  expect(result.failures).toEqual(['/terms: 200 10자 (기준 3000자), 4번 시도, 폴백 아님']);
+  expect(seen.filter((p) => p === '/terms')).toHaveLength(1 + 1 + 3); // 워밍업 1 + 첫 시도 1 + 다시 받기 3
   expect(readFileSync('.github/workflows/post-deploy-check.yml', 'utf8')).toContain('node scripts/check-prerendered-text.mjs https://topsinbyeongja.com');
+});
+
+test('배포 뒤 점검: 워밍업 뒤에도 폴백이면 10초 간격으로 다시 받고, 몇 번째에 통과했는지·폴백이었는지 남긴다', async () => {
+  const waits = [];
+  const lines = [];
+  const hits = {};
+  const fetch = vi.fn(async (url) => {
+    const path = new URL(url).pathname;
+    if (path === '/sitemap.xml') return new Response('<url><loc>' + SITE_ORIGIN + '/about</loc></url>');
+    if (path.startsWith('/this-page')) return new Response('', { status: 404 });
+    hits[path] = (hits[path] ?? 0) + 1;
+    if (path === '/builds' && hits[path] <= 2) return new Response('<main><p>내용을 잠시 불러오지 못했습니다. 화면</p></main>'); // 워밍업·점검 첫 시도는 폴백
+    return new Response(`<main>${'가'.repeat(6000)}</main>`);
+  });
+  const result = await checkPrerenderedText(SITE_ORIGIN, { fetch, log: (l) => lines.push(l), wait: async (ms) => { waits.push(ms); } });
+  expect(result.failures).toEqual([]);
+  expect(waits).toEqual([10000]);
+  expect(result.warnings[0]).toContain('/builds: 2번째 시도에 통과');
+  expect(lines.some((l) => l.includes('/builds') && l.includes('2번째 시도에 통과') && l.includes('폴백(최소 본문) 응답 있었음'))).toBe(true);
+  expect(lines.some((l) => l.startsWith('워밍업'))).toBe(true);
 });
