@@ -3487,7 +3487,7 @@ RLS 원칙:
 - 다시 검색: 정렬 칩 이름으로 쓰이는 「신뢰도순」은 이것이 마지막(/builds는 091에서 이미 「추천순」). 코드 주석·문서의 낱말 「신뢰도순」은 설명이라 그대로. 빌드 상세 신뢰도 막대·평가 UI의 「신뢰도」는 안 바꿈.
 - 시험: `influencerProfile098` 칩 이름 갱신, `buildCard201`에 칩 이름 확인 추가.
 
-### 6-203. 상대법 요청 — 1단계: 설계 + SQL 초안 (2026-12-30, 브랜치 request-1, DB 092는 파일만·운영 DB 미적용, 화면 코드 없음, main 머지 전)
+### 6-203. 상대법 요청 — 1단계: 설계 + SQL 초안 (2026-12-30) · 2단계: 웹 화면 (2026-12-31) (브랜치 request-1, DB 092는 파일만·운영 DB 미적용, Edge Function 코드만·배포 전, main 머지 전)
 - **기획(확정)**: 빌드가 없는 상대법(상대법 페이지가 없어도 됨)을 로그인 회원(비회원 제외)이 챔피언 쌍 기준으로 요청. 같은 쌍은 하나로 합치고 같은 사람은 한 번만 세어 「N명이 기다려요」. 공개 빌드 1개 이상이면 요청 불가. 목록은 최초 요청 시각 오름차순, 5개 + 더보기. 첫 공개 빌드(0 → 1)에 자동 완료 + 요청한 모든 분께 알림, 해결한 작성자에게 경험치. 운영자 숨김·삭제, 회원 신고. 지식인(Q&A)은 이번 패치에서 안 함.
 - **DB 092** (`supabase/migrations/092_build_requests.sql`, 맨 위 되돌리기 → 091 상태, `pg_dump -s` 비교로 같음 확인): 표 `build_requests`(사람 칸 없음, 기다림·숨김은 쌍마다 하나) · `build_request_members`(직접 읽기 없음) · `build_request_reports`, 회원 함수 `request_build`·`cancel_build_request`(허용 목록)·`report_build_request`, 운영자 `hide_/restore_/delete_build_request`(허용 목록, 운영 처리 기록 `build_request`), 읽기 `build_requests_page`·`build_request_for`·`admin_build_requests`, 트리거 `builds_request_solve`·`counters_request_solve`·`build_request_members_cleanup`. 알림 `request_solved`(휴대폰 묶음 `requests`, `push_settings.requests` 기본 켜짐) · `request_joined`(묶음 없음, 089 방식 묶음), `notifications.request_id`. 경험치 `request_solve` 20 · 하루 `request_solve_daily_cap` 60, 보상 대상은 완료 때 고정(요청 뒤 쓴 빌드 · 작성자가 요청자 아님 · 다른 요청자 있음), 신고 접힘 `request_report_fold` 3.
   - 기존 함수 4개에 줄만 더함: `push_group` 518954ff→5ba43d22, `push_wanted` fa8eb83c→d52cce9f, `xp_should_have` 68033a7f→5dcaf9df, `xp_reason` 359598c5→38fa6d31. 함수 수 108/33/75/75 → 114/35/79/78. 탈퇴 정리 대상 표 44 → 46.
@@ -3495,3 +3495,15 @@ RLS 원칙:
 - **DB 시험** `build_requests_test.sql`(99): 거절, 합치기·한 번만, 합류 알림 묶음, 정렬·5개씩·내 요청, 완료 4가지 길 + 알림 + 설정, 보상(자기 해결·예전 빌드 없음, 하루 상한, 숨기면 회수), 다시 요청, 취소·0명 삭제·탈퇴, 신고 접힘, 운영자 숨김·다시 보이기·삭제, 옛 앱 호환, 되돌리기 블록, 다시 실행 멈춤. 함수 수·푸시 지문·표 수를 고정한 기존 시험 22개 갱신(`[092 …]` 표시).
 - **문서**: 설계·화면 구성안·2단계 작업 목록·방침/약관 초안·위험·질문 Q1~Q16 `docs/build-requests-v1.md`, 쉬운 설명 `docs/build-requests-092.md`.
 - **질문 답 반영 (2026-12-30)**: Q2 합류 알림 = **요청한 모든 분**(합류한 본인 제외), 사람마다 안 읽은 줄 하나로 묶어 숫자만 갱신, 휴대폰 알림 없음 — `build_request_notify_join` 고침(새 함수라 되돌리기·지문 영향 없음). Q3·Q4 +20 · 하루 60 · 다른 요청자 1명 이상, Q7 3명 자동 접힘 · 운영자 알림 없음, Q10 「고수를 기다리는 상대법」 맨 위 · 0개면 한 줄 안내, 나머지는 추천안. **Q12 미확정**: 형식 검사만, `champion_catalog` 검사는 `request_build` 안 주석으로만, `check_request_before.sql` 10번에 `champion_catalog` 줄 수(참고). DB 시험 99 → 101(합류 알림 모두에게 · 묶음 갱신 · 본인 제외 · 다시 눌러도 그대로). 시안 7장 내용은 설계 3-8.
+- **2단계 웹 화면 (2026-12-31, 시안 7장 컨펌 뒤)**: 함수 이름·인자는 092 그대로.
+  - API `src/api/requests.js`: 읽기(`build_requests_page`·`build_request_for`·`admin_build_requests`)는 092 전 DB(함수·표 없음 오류 또는 빈 응답)·오류면 `null` → 화면은 요청 칸·버튼만 조용히 숨김(한 번 확인하면 다시 묻지 않음). 쓰기 오류는 DB 문장 그대로.
+  - 공통 조각 `src/components/RequestParts.jsx`(쌍 하나의 상태 `usePairRequest`, 요청 줄 `RequestRow` 버튼 3상태 [나도 필요해요]/「요청함 ✓」(누르면 「요청을 취소할까요?」)/비로그인 → 로그인 화면(돌아올 주소), 비회원 안내, 신고 시트 `ReportSheet`), 글 `src/lib/requests.js`.
+  - 홈 맨 위 `HomeRequests`(`HOME_SECTIONS` 맨 앞 `requests`): 「고수를 기다리는 상대법 N」 + 「전체 보기 ›」, 5줄 + [더보기]/[접기], 0개면 한 줄 「궁금한 상대법을 고수에게 요청해 보세요 ›」. 원본 HTML에는 없음.
+  - `/matchup/missing`: [상대법 작성하기](이름 바꿈) 옆 [다른 고수에게 요청하기]/[나도 필요해요 · N명이 기다려요], 요청 뒤 「요청했어요. 빌드가 올라오면 알려 드릴게요. (N명이 기다려요)」 + [요청 취소]. 빌드 0개 상대법 빌드 칸: [+ 새 빌드] 옆 같은 버튼, 요청 뒤 「요청함 ✓ · N명이 기다려요」 + [요청 취소]. 막힌 쌍(빌드 있음·숨긴 상대법·숨긴 요청)은 버튼 없음.
+  - `/requests`(`public/_headers` noindex): 탭 [기다리는 상대법] [내 요청](?tab=mine), 「궁금한 상대법 요청하기」(챔피언 두 칸, `ChampionPickDialog`에 `title` 추가, 빌드가 있으면 「이미 빌드가 있어요 → 보러 가기」), 줄 끝 「⋯」 신고(장난·말이 안 되는 조합/도배/기타 직접 쓰기 200자), 내 요청(기다림 먼저, 완료 「빌드가 올라왔어요 · 보러 가기 ›」).
+  - 알림: `request_solved` 「요청한 상대법에 빌드가 올라왔어요」 + 「[요청] 가렌 vs 다리우스」 → 그 빌드(숨겨졌으면 상대법, 상대법도 숨겨졌으면 링크 없음), `request_joined` 문장 그대로 + 쌍 → `/requests?tab=mine`. 조회에 `request:build_requests!notifications_request_id_fkey` 관계를 붙이고, 092 전 DB면 빼고 다시 읽음.
+  - 알림 설정: 「요청한 상대법」 줄(`PUSH_DEFAULTS.requests` 기본 켜짐, 다른 줄과 같은 체크 모양), 092 전 DB면 `requests` 칸만 빼고 저장.
+  - 운영자 `/admin` 콘텐츠 탭 「상대법 요청」(`RequestAdmin`): 탭 [기다림] [신고 있음(빨간 숫자)] [숨김] [완료], 줄 = 쌍 · 기다리는 수 · 최초 요청 · 처음 요청한 분 닉네임 · 신고(이유별, 3 이상 「접힘」) · [숨기기](이유 입력) [다시 보이기] [삭제](이유 입력). 092 전 DB면 칸 없음.
+  - Edge Function `web-push`: `request_solved`만 제목 「요청한 상대법에 빌드가 올라왔어요」, 본문 「가렌 vs 다리우스」(Data Dragon 한국어 이름, 실패하면 영문 id), 주소 그 빌드. **코드만 고침, 배포 안 함**(092 적용 직후 따로).
+  - GA `request_click`(auth_state) · `request_done`(result = created·joined·cancel). 말투 검사에 사용자가 정한 「~요」 문구 허용. 경험치 내역 화면은 022부터 없어 「상대법 요청 해결」 이름은 붙일 곳이 없음.
+  - 시험 `src/test/requests203.test.jsx`(27) + 가짜 DB `fakeRequests`·`fakeRequestsMissing`(기본은 빈 응답 = 기존 시험은 요청 칸이 안 보임). 고정값 시험 갱신(`[6-203]` 표시): home157·vsRegulars(섹션 순서·「상대법 작성하기」)·nativeLogin·analytics169(이벤트 수 51)·noindex191·tone.

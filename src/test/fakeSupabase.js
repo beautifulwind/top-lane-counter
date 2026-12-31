@@ -105,6 +105,7 @@ export const TABLES = {
   build_votes: [],
   build_ratings: [], // 090
   notifications: [],
+  build_requests: [], build_request_members: [], build_request_reports: [], // 092 (resetFake가 비운다)
   influencer_applications: [], // 046 장인 신청 (influencerRpc가 쓴다)
   ext_links: [], // 047 장인 외부 링크 (linkRpc가 쓴다)
   link_domains: LINK_DOMAINS(), // 047 허용 사이트 9개
@@ -211,6 +212,12 @@ export function resetFake() {
   TABLES.build_ratings = []; // 090 { build_id, user_id, score, created_at, updated_at }
   fakeState.trustMissing = false; // true = 090 실행 전 DB (신뢰도 칸·평가 표·rate_build 없음)
   TABLES.notifications = [];
+  TABLES.build_requests = []; // 092 { id, target, mine, status, created_at, solved_at, solved_build_id, hidden_at, hide_reason }
+  TABLES.build_request_members = []; // { request_id, user_id, joined_at }
+  TABLES.build_request_reports = []; // { request_id, reporter_id, reason, detail }
+  fakeState.requestsOn = false; // false = 요청 함수가 빈 응답(data null) — 기존 시험은 요청 칸이 안 보인다. fakeRequests()로 켠다
+  fakeState.requestsMissing = false; // true = 092 실행 전 DB (요청 함수·표·알림 관계 없음 → 없다는 오류)
+  fakeState.requestsPushMissing = false; // true = push_settings.requests 칸 없음
   TABLES.influencer_applications = [];
   TABLES.ext_links = [];
   TABLES.link_domains = LINK_DOMAINS();
@@ -381,6 +388,8 @@ function visibleRows(table) {
         // 050: 공개 빌드(또는 내 빌드)만 작성자를 읽을 수 있다 — 숨겨진 남의 빌드는 RLS처럼 null
         build: n.build !== undefined ? n.build : b && (b.status === 'approved' || b.author_id === fakeState.session?.user.id) ? { author_id: b.author_id, author: b.author ? { nickname: b.author.nickname ?? null, influencer: b.author.influencer ?? null } : null, counter: counterOf(b.counter_id) } : null,
         post: n.post !== undefined ? n.post : post ? { title: post.title } : null,
+        // 092: 요청 알림의 챔피언 쌍 (092 전 DB면 run이 관계 오류를 낸다)
+        ...(fakeState.requestsMissing ? {} : { request: n.request !== undefined ? n.request : requestOf(n.request_id) }),
       };
     });
   }
@@ -478,6 +487,9 @@ function query(table) {
       const col = /trust_(score|count|rank|sum)/.exec(`${logged.select ?? ''} ${(logged.order ?? []).join(' ')}`);
       if (col) return { data: null, error: { code: '42703', message: `column builds.${col[0]} does not exist` } };
     }
+    if (fakeState.requestsMissing && table === 'notifications' && /build_requests/.test(logged.select ?? '')) {
+      return { data: null, error: { code: 'PGRST200', message: "Could not find a relationship between 'notifications' and 'build_requests' in the schema cache" } };
+    }
     if (table === 'user_blocks') return runBlocks(me);
     if (table === 'build_bookmarks') {
       if (fakeState.bookmarksMissing) return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.build_bookmarks' in the schema cache" } };
@@ -493,6 +505,9 @@ function query(table) {
       const { values, key } = upserted;
       if (table === 'push_settings' && fakeState.buildEditsMissing && 'build_edits' in values) {
         return { data: null, error: { code: 'PGRST204', message: "Could not find the 'build_edits' column of 'push_settings' in the schema cache" } };
+      }
+      if (table === 'push_settings' && fakeState.requestsPushMissing && 'requests' in values) {
+        return { data: null, error: { code: 'PGRST204', message: "Could not find the 'requests' column of 'push_settings' in the schema cache" } };
       }
       if (table === 'push_settings' && fakeState.commentsPushMissing && 'comments' in values) {
         return { data: null, error: { code: 'PGRST204', message: "Could not find the 'comments' column of 'push_settings' in the schema cache" } };
@@ -992,6 +1007,7 @@ async function rpc(name, args) {
   if (PHOTO_RPCS.includes(name)) return photoRpc(name, args);
   if (FOLLOW_RPCS.includes(name)) return followRpc(name, args);
   if (TITLE_RPCS.includes(name)) return titleRpc(name, args);
+  if (REQUEST_RPCS.includes(name)) return requestRpc(name, args);
   fakeState.rpcCalls.push({ name, args });
   if (fakeState.rpcError) return { data: null, error: { message: fakeState.rpcError, code: fakeState.rpcErrorCode ?? '42501' } };
   if (name === 'mark_all_notifications_read') {
@@ -2297,4 +2313,158 @@ function followRpc(name, args) {
     return ok({ following: false, follower_count: count(args.p_user) });
   }
   return null;
+}
+
+// ---------------- 092 상대법 요청 (SPEC 6-203) ----------------
+// 흐름만 흉내 낸다 (규칙 자체는 supabase/tests/build_requests_test.sql). 읽기(목록·한 쌍 상태·운영자 목록)는 화면이 알아서 부르므로 rpcCalls에 넣지 않는다.
+const REQUEST_RPCS = ['build_requests_page', 'build_request_for', 'request_build', 'cancel_build_request', 'report_build_request',
+  'admin_build_requests', 'hide_build_request', 'restore_build_request', 'delete_build_request'];
+const REQUEST_READS = ['build_requests_page', 'build_request_for', 'admin_build_requests'];
+function requestOf(id) {
+  const r = id != null ? TABLES.build_requests.find((x) => x.id === id) : null;
+  return r ? { target_champion: r.target, counter_champion: r.mine, status: r.status } : null;
+}
+/** 요청 기능 켜기 + 요청 줄 넣기. rows = [{ id, target, mine, status?, created_at?, members?: [user id], reports?: [{ reporter_id, reason }] }] */
+export function fakeRequests(rows = []) {
+  fakeState.requestsOn = true;
+  for (const r of rows) {
+    TABLES.build_requests.push({
+      status: 'open', created_at: `2026-12-${String(r.day ?? 3).padStart(2, '0')}T03:00:00Z`, solved_at: null, solved_build_id: null, hidden_at: null, hide_reason: null,
+      ...r, members: undefined, reports: undefined,
+    });
+    (r.members ?? []).forEach((u, i) => TABLES.build_request_members.push({ request_id: r.id, user_id: u, joined_at: `2026-12-03T0${i}:00:00Z` }));
+    (r.reports ?? []).forEach((x) => TABLES.build_request_reports.push({ request_id: r.id, detail: null, ...x }));
+  }
+}
+/** 092 실행 전 DB */
+export function fakeRequestsMissing() {
+  fakeState.requestsOn = true;
+  fakeState.requestsMissing = true;
+}
+function requestRpc(name, args) {
+  if (!REQUEST_READS.includes(name)) fakeState.rpcCalls.push({ name, args });
+  else (fakeState.requestReads ??= []).push({ name, args });
+  if (fakeState.requestsMissing) return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name} in the schema cache` } };
+  if (!fakeState.requestsOn) return { data: null, error: null }; // 요청 기능을 켜지 않은 시험: 빈 응답 → 화면은 요청 칸을 그리지 않는다
+  if (fakeState.requestError) return { data: null, error: { message: fakeState.requestError, code: 'P0001' } };
+  const uid = fakeState.session?.user.id ?? null;
+  const prof = TABLES.profiles.find((p) => p.id === uid);
+  const members = (id) => TABLES.build_request_members.filter((m) => m.request_id === id);
+  const reports = (id) => TABLES.build_request_reports.filter((x) => x.request_id === id);
+  const fold = 3;
+  const publicBuilds = (t, m) => {
+    const c = TABLES.counters.find((k) => k.target_champion === t && k.counter_champion === m && k.status === 'approved');
+    return c ? TABLES.builds.filter((b) => b.counter_id === c.id && b.status === 'approved').length : 0;
+  };
+  const counterOf = (t, m) => TABLES.counters.find((k) => k.target_champion === t && k.counter_champion === m);
+  const item = (q) => ({
+    id: q.id, target: q.target, mine: q.mine, status: q.status, created_at: q.created_at, solved_at: q.solved_at, build_id: q.solved_build_id,
+    waiting: members(q.id).length, joined: !!uid && members(q.id).some((m) => m.user_id === uid),
+  });
+  const fail = (code, message) => ({ data: null, error: { code, message } });
+  if (name === 'build_requests_page') {
+    const mine = args.p_scope === 'mine';
+    if (mine && !uid) return { data: { total: 0, offset: 0, items: [], has_more: false }, error: null };
+    let list = TABLES.build_requests.filter((q) => (mine
+      ? ['open', 'done'].includes(q.status) && members(q.id).some((m) => m.user_id === uid)
+      : q.status === 'open' && reports(q.id).length < fold));
+    list = list.sort((a, b) => (mine && a.status !== b.status ? (a.status === 'open' ? -1 : 1)
+      : a.status === 'done' && mine ? String(b.solved_at).localeCompare(String(a.solved_at)) : String(a.created_at).localeCompare(String(b.created_at)) || a.id - b.id));
+    const off = args.p_offset ?? 0;
+    const lim = args.p_limit ?? 5;
+    return { data: { total: list.length, offset: off, items: list.slice(off, off + lim).map(item), has_more: off + lim < list.length }, error: null };
+  }
+  if (name === 'build_request_for') {
+    const t = args.p_target;
+    const m = args.p_mine;
+    const n = publicBuilds(t, m);
+    const c = counterOf(t, m);
+    const r = TABLES.build_requests.find((q) => q.target === t && q.mine === m && ['open', 'hidden'].includes(q.status));
+    const why = n >= 1 ? 'has_builds' : c && c.status !== 'approved' ? 'hidden_matchup' : r?.status === 'hidden' ? 'hidden_request' : null;
+    return {
+      data: {
+        public_builds: n, counter_id: c?.status === 'approved' ? c.id : null, can_request: why === null, blocked: why,
+        request: r?.status === 'open' ? { id: r.id, created_at: r.created_at, waiting: members(r.id).length, joined: !!uid && members(r.id).some((x) => x.user_id === uid) } : null,
+      },
+      error: null,
+    };
+  }
+  if (name === 'request_build') {
+    if (!uid) return fail('42501', '로그인이 필요합니다.');
+    if (prof?.is_guest) return fail('42501', '비회원은 요청할 수 없습니다. 구글·카카오를 연결하면 요청할 수 있습니다.');
+    if (!prof?.nickname) return fail('42501', '닉네임을 정한 뒤에 요청할 수 있습니다.');
+    const t = args.p_target;
+    const m = args.p_mine;
+    if (publicBuilds(t, m) >= 1) return fail('23514', '이미 공개된 빌드가 있는 상대법입니다. 그 빌드를 먼저 확인해 주세요.');
+    let r = TABLES.build_requests.find((q) => q.target === t && q.mine === m && ['open', 'hidden'].includes(q.status));
+    if (r?.status === 'hidden') return fail('23514', '운영진이 숨긴 요청이라 요청할 수 없습니다.');
+    let created = false;
+    if (!r) {
+      r = { id: 9000 + TABLES.build_requests.length, target: t, mine: m, status: 'open', created_at: new Date().toISOString(), solved_at: null, solved_build_id: null };
+      TABLES.build_requests.push(r);
+      created = true;
+    }
+    const already = members(r.id).some((x) => x.user_id === uid);
+    if (!already) TABLES.build_request_members.push({ request_id: r.id, user_id: uid, joined_at: new Date().toISOString() });
+    return { data: { request_id: r.id, created, already, joined: true, waiting: members(r.id).length }, error: null };
+  }
+  if (name === 'cancel_build_request') {
+    if (!uid) return fail('42501', '로그인이 필요합니다.');
+    const r = TABLES.build_requests.find((q) => q.id === args.p_request);
+    if (!r || r.status === 'done') return fail('P0002', '취소할 수 있는 요청이 아닙니다. (이미 빌드가 올라왔거나 지워진 요청)');
+    if (!members(r.id).some((x) => x.user_id === uid)) return fail('P0002', '내가 요청한 상대법이 아닙니다.');
+    TABLES.build_request_members = TABLES.build_request_members.filter((x) => !(x.request_id === r.id && x.user_id === uid));
+    const removed = r.status === 'open' && members(r.id).length === 0;
+    if (removed) TABLES.build_requests = TABLES.build_requests.filter((q) => q !== r);
+    return { data: { request_id: r.id, waiting: members(r.id).length, removed }, error: null };
+  }
+  if (name === 'report_build_request') {
+    if (!uid || !prof?.nickname) return fail('42501', '로그인이 필요합니다.');
+    if (prof.is_guest) return fail('42501', '비회원은 신고할 수 없습니다. 구글·카카오를 연결하면 신고할 수 있습니다.');
+    if (!['troll', 'spam', 'other'].includes(args.p_reason)) return fail('22023', '신고 이유를 골라 주세요.');
+    if (args.p_reason === 'other' && !args.p_detail) return fail('22023', '기타 이유를 적어 주세요.');
+    if (members(args.p_request).some((x) => x.user_id === uid)) return fail('23514', '내가 요청한 상대법은 신고할 수 없습니다. 필요 없으면 요청을 취소해 주세요.');
+    if (reports(args.p_request).some((x) => x.reporter_id === uid)) return fail('23505', '이미 신고한 요청입니다.');
+    TABLES.build_request_reports.push({ request_id: args.p_request, reporter_id: uid, reason: args.p_reason, detail: args.p_detail ?? null });
+    return { data: null, error: null };
+  }
+  // 운영자
+  if (prof?.role !== 'admin') return fail('42501', '운영자만 할 수 있습니다.');
+  if (name === 'admin_build_requests') {
+    const f = args.p_filter ?? 'open';
+    const list = TABLES.build_requests.filter((q) => (f === 'all' ? true : f === 'reported' ? q.status === 'open' && reports(q.id).length > 0 : q.status === f));
+    const off = args.p_offset ?? 0;
+    const lim = args.p_limit ?? 20;
+    const items = list.slice(off, off + lim).map((q) => {
+      const first = [...members(q.id)].sort((a, b) => String(a.joined_at).localeCompare(String(b.joined_at)))[0];
+      const fp = first ? TABLES.profiles.find((p) => p.id === first.user_id) : null;
+      const reasons = {};
+      reports(q.id).forEach((x) => { reasons[x.reason] = (reasons[x.reason] ?? 0) + 1; });
+      return {
+        ...item(q), hidden_at: q.hidden_at ?? null, hide_reason: q.hide_reason ?? null, rewardable: false,
+        reports: reports(q.id).length, report_reasons: reports(q.id).length ? reasons : null,
+        first: first ? { id: first.user_id, nickname: fp?.nickname ?? null } : null,
+      };
+    });
+    return { data: { total: list.length, offset: off, items, has_more: off + lim < list.length, fold }, error: null };
+  }
+  const r = TABLES.build_requests.find((q) => q.id === args.p_request);
+  if (name === 'hide_build_request') {
+    if (!r || r.status !== 'open') return fail('P0002', '숨길 수 있는 요청이 아닙니다. (기다리는 요청만)');
+    Object.assign(r, { status: 'hidden', hidden_at: new Date().toISOString(), hide_reason: args.p_reason });
+    return { data: null, error: null };
+  }
+  if (name === 'restore_build_request') {
+    if (!r || r.status === 'done') return fail('P0002', '다시 보이게 할 수 있는 요청이 아닙니다.');
+    TABLES.build_request_reports = TABLES.build_request_reports.filter((x) => x.request_id !== r.id);
+    Object.assign(r, { status: 'open', hidden_at: null, hide_reason: null });
+    return { data: null, error: null };
+  }
+  if (name === 'delete_build_request') {
+    if (!r) return fail('P0002', '요청을 찾지 못했습니다. (이미 지워졌을 수 있습니다)');
+    TABLES.build_requests = TABLES.build_requests.filter((q) => q !== r);
+    TABLES.build_request_members = TABLES.build_request_members.filter((x) => x.request_id !== r.id);
+    return { data: null, error: null };
+  }
+  return { data: null, error: null };
 }

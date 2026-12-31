@@ -24,7 +24,7 @@ export default function PushSettings({ auth }) {
       <p className="lead">
         {APPROVAL_ENABLED
           ? `켜 두면 ${staffAccount ? '새 제안·문의·오류 신고·새 신고나 ' : ''}내 제안의 처리 결과를 휴대폰 잠금 화면 알림으로 받습니다.`
-          : `켜 두면 ${staffAccount ? (auth.isOperatorAccount ? '새 상대법·새 빌드·새 글·새 문의·새 오류 신고·새 신고·새 장인 신청이나 ' : '새 문의·새 오류 신고·새 신고나 ') : ''}숨겨졌던 내 상대법·빌드가 다시 공개된 소식, 내가 만들거나 고친 빌드의 수정 소식, 장인 인증 결과, 팔로우한 장인의 새 빌드, 내 글·댓글에 달린 새 댓글·답글, 새 공지, 내 개인 페이지가 열린 소식을 휴대폰 잠금 화면 알림으로 받습니다.`}
+          : `켜 두면 ${staffAccount ? (auth.isOperatorAccount ? '새 상대법·새 빌드·새 글·새 문의·새 오류 신고·새 신고·새 장인 신청이나 ' : '새 문의·새 오류 신고·새 신고나 ') : ''}숨겨졌던 내 상대법·빌드가 다시 공개된 소식, 내가 만들거나 고친 빌드의 수정 소식, 장인 인증 결과, 팔로우한 장인의 새 빌드, 요청한 상대법에 올라온 빌드, 내 글·댓글에 달린 새 댓글·답글, 새 공지, 내 개인 페이지가 열린 소식을 휴대폰 잠금 화면 알림으로 받습니다.`}
         알림을 누르면 그 내용을 볼 수 있는 화면으로 갑니다.
       </p>
       {support === 'ok' ? <DeviceSwitch userId={auth.user.id} />
@@ -190,6 +190,14 @@ function PushKinds({ userId, influencer, staffAccount, operatorAccount, operator
         <span>
           공지: 운영자가 새 공지를 올렸을 때, 내 개인 페이지가 열렸을 때
           <small className="hint">꺼 두어도 알림 목록에는 쌓입니다.</small>
+        </span>
+      </label>
+      <label className="check-row">
+        <input type="checkbox" checked={settings.requests !== false} onChange={(e) => change('requests', e.target.checked)} />
+        {/* 092(6-203): 푸시 묶음 requests (기본 켜짐). 「N명이 기다려요」 합류 알림은 휴대폰 알림이 없다. 092 전 DB에서는 저장되지 않는다(칸 없음) */}
+        <span>
+          요청한 상대법
+          <small className="hint">요청한 상대법에 빌드가 올라오면 알려 드려요. 꺼 두어도 알림 목록에는 쌓입니다.</small>
         </span>
       </label>
       {influencer && (

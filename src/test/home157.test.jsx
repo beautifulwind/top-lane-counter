@@ -54,7 +54,7 @@ const startGa = () => {
 
 // ---------------- 순서·제목 ----------------
 test('섹션 순서: 제목 줄 → 허브(챔피언별 롤 상대법 모음) → 많이 찾는 상대법 → 장인 → FAQ (HOME_SECTIONS 한 곳에서 정함), 소개 문장은 허브 아래 — 6-198: 「라인전 100프로 보장 빌드 top3」 없음', async () => {
-  expect(HOME_SECTIONS).toEqual(['vsRegulars', 'champions', 'matchups', 'influencers', 'faq']);
+  expect(HOME_SECTIONS).toEqual(['requests', 'vsRegulars', 'champions', 'matchups', 'influencers', 'faq']); // [6-203] 맨 앞 상대법 요청 (092 전·요청 없음이면 안 그림 — 이 시험은 요청 기능을 켜지 않음)
   inf('i-1', '페이커');
   start();
   const h1 = await screen.findByRole('heading', { level: 1, name: HOME_TITLE });

@@ -160,7 +160,7 @@ describe('앱 로그인 화면', () => {
   test('6-177 홈 「작성하러 가기」(로그인 전): 구글 → 닉네임 정하기 → 조합이 채워진 /matchup/new?target=&mine=로 돌아온다 (쿼리는 auth:pending에)', async () => {
     startNativeLogin();
     start('/matchup/missing?target=Darius&mine=Garen');
-    fireEvent.click(await screen.findByRole('link', { name: '작성하러 가기' }));
+    fireEvent.click(await screen.findByRole('link', { name: '상대법 작성하기' })); // [6-203] 이름만 바뀜
     expect(await screen.findByRole('heading', { name: '로그인 · 가입' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: '구글로 시작하기' }));
     await screen.findByRole('button', { name: '구글로 이동 중…' });

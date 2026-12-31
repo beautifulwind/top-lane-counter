@@ -7,7 +7,7 @@ import { XIcon } from './Icons';
  * 챔피언 하나 고르기 창 (SPEC 6-177). 찾기 규칙은 홈 검색과 같다 (tokenize + rankChampions: 이름·초성·영문·별명).
  * Esc·바깥 누르기·[X]로 닫힌다. role=dialog + aria-modal이라 앱 뒤로가기도 먼저 닫는다. 닫히면 초점은 연 버튼으로.
  */
-export default function ChampionPickDialog({ champions, onPick, onClose }) {
+export default function ChampionPickDialog({ champions, onPick, onClose, title = '내 챔피언 고르기' }) {
   const [query, setQuery] = useState('');
   const panel = useRef(null);
   const input = useRef(null);
@@ -45,10 +45,10 @@ export default function ChampionPickDialog({ champions, onPick, onClose }) {
     <div className="dialog-backdrop pick-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={panel} className="dialog-panel pick-panel" role="dialog" aria-modal="true" aria-labelledby="pick-title" onKeyDown={onKeyDown}>
         <div className="pick-head">
-          <h2 id="pick-title" className="dialog-title">내 챔피언 고르기</h2>
-          <button type="button" className="icon-btn" aria-label="내 챔피언 고르기 닫기" onClick={onClose}><XIcon /></button>
+          <h2 id="pick-title" className="dialog-title">{title}</h2>
+          <button type="button" className="icon-btn" aria-label={`${title} 닫기`} onClick={onClose}><XIcon /></button>
         </div>
-        <SearchField value={query} onChange={setQuery} inputRef={input} label="내 챔피언 검색" placeholder="챔피언 검색 (예: 퀸, ㄱㄹ)" />
+        <SearchField value={query} onChange={setQuery} inputRef={input} label={title === '내 챔피언 고르기' ? '내 챔피언 검색' : '챔피언 검색'} placeholder="챔피언 검색 (예: 퀸, ㄱㄹ)" />
         {list.length === 0 ? (
           <p className="status">‘{query}’에 맞는 챔피언이 없습니다.</p>
         ) : (

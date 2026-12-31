@@ -74,6 +74,9 @@ export const NOTICE_TITLE = '새 공지가 올라왔습니다';
 export const NEW_FOLLOWERS_PATH = '/me/followers';
 // 083 member_page_opened: 내 개인 페이지로 (/me/page → /u/내 id). 휴대폰 알림(web-push)도 같은 주소
 export const MY_PAGE_PATH = '/me/page';
+// 092(6-203) 상대법 요청: 완료 제목은 web-push(describePush)와 같다 — 테스트가 둘을 맞춰 본다. 합류 알림은 내 요청 탭으로
+export const REQUEST_SOLVED_TITLE = '요청한 상대법에 빌드가 올라왔어요';
+export const REQUEST_MINE_PATH = '/requests?tab=mine';
 /** 공지 알림 문장에서 「」 안의 공지 제목 (없으면 null) */
 export function noticeSubject(message) {
   const m = /「(.*)」\s*$/.exec(String(message ?? '').trim());
@@ -252,6 +255,23 @@ export function describeNotification(n, name = (id) => id, titleBook = []) {
   if (n.kind === 'member_followed') {
     // 089: 개인 페이지가 열린 회원을 누가 팔로우 (누구인지는 적지 않는다) → 내 개인 페이지
     return { icon: 'follow', title: String(n.message ?? '새 팔로워가 생겼습니다.').replace(/\.$/, ''), subject: null, detail: null, to: MY_PAGE_PATH };
+  }
+  if (n.kind === 'request_solved') {
+    // 092(6-203): 요청한 상대법에 빌드가 올라옴 → 그 빌드(?build=). 빌드가 숨겨졌으면 공개 중인 상대법, 상대법도 숨겨졌으면 링크 없음
+    const c = n.request ?? n.build?.counter ?? n.counter;
+    return {
+      icon: 'build', title: REQUEST_SOLVED_TITLE,
+      subject: c ? `[요청] ${name(c.counter_champion)} vs ${name(c.target_champion)}` : null, detail: null,
+      to: n.build ? wikiPath(n) : n.counter?.status === 'approved' ? wikiPath({ ...n, build_id: null }) : null,
+    };
+  }
+  if (n.kind === 'request_joined') {
+    // 092: 내가 요청한 상대법을 N명이 기다림 (안 읽은 동안 DB가 숫자만 고침, 휴대폰 알림 없음) → 내 요청 탭
+    const c = n.request;
+    return {
+      icon: 'users', title: String(n.message ?? '내가 요청한 상대법을 기다리는 분이 늘었습니다.').replace(/\.$/, ''),
+      subject: c ? `${name(c.counter_champion)} vs ${name(c.target_champion)}` : null, detail: null, to: REQUEST_MINE_PATH,
+    };
   }
   if (n.kind === 'warning_received') {
     // 069: 운영자 경고. 알림에는 내용이 없다 — 내용은 화면 위 안내 상자에서 본인만 본다. 누를 곳 없음

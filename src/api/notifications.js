@@ -41,15 +41,29 @@ const FIELDS = [
   'build:builds!notifications_build_id_fkey(author_id, author:profiles!builds_author_id_fkey(nickname, influencer), counter:counters!builds_counter_id_fkey(target_champion, counter_champion))',
   'post:posts!notifications_post_id_fkey(title)',
 ].join(', ');
+// 092(6-203): 요청 알림 두 종류의 챔피언 쌍. 092 전 DB에는 request_id 칸·관계가 없어 붙이면 오류(PGRST200 등) → 한 번 기억하고 빼고 다시 읽는다
+const REQUEST_FIELD = 'request:build_requests!notifications_request_id_fkey(target_champion, counter_champion, status)';
+let requestJoinMissing = false;
+/** 시험용: 기억을 지운다 */
+export function resetNotificationJoinForTest() { requestJoinMissing = false; }
+const missingRequestJoin = (error) => /build_requests|request_id/.test(error?.message ?? '')
+  && (['PGRST200', 'PGRST100', '42703', '42P01'].includes(error?.code) || /relationship|does not exist|schema cache/i.test(error?.message ?? ''));
 
 /**
  * 내 알림 최신순(번호 큰 순) NOTIFICATIONS_PAGE개. before = 지금 화면 맨 아래 알림 번호 (더 보기).
  * 돌려주는 값: { rows, more } — more = 더 오래된 알림이 남았는가
  */
 export async function getNotifications(userId, before = null) {
-  let q = db().from('notifications').select(FIELDS).eq('user_id', userId);
-  if (before != null) q = q.lt('id', before);
-  const { data, error } = await q.order('id', { ascending: false }).limit(NOTIFICATIONS_PAGE + 1);
+  const ask = (fields) => {
+    let q = db().from('notifications').select(fields).eq('user_id', userId);
+    if (before != null) q = q.lt('id', before);
+    return q.order('id', { ascending: false }).limit(NOTIFICATIONS_PAGE + 1);
+  };
+  let { data, error } = requestJoinMissing ? { data: null, error: null } : await ask(`${FIELDS}, ${REQUEST_FIELD}`);
+  if (requestJoinMissing || (error && missingRequestJoin(error))) {
+    requestJoinMissing = true;
+    ({ data, error } = await ask(FIELDS));
+  }
   if (error) throw friendly(error, '알림을 불러오지 못했습니다.');
   return { rows: data.slice(0, NOTIFICATIONS_PAGE), more: data.length > NOTIFICATIONS_PAGE };
 }
