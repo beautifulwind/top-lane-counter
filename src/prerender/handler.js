@@ -8,9 +8,10 @@ import {
   ROOT_MARK, boardPage, buildsPage, championPage, fallbackPage, fillHtml, homePage, influencersPage, matchupPage, notFoundPage, staticPage,
 } from './html.js';
 import { relatedIds } from '../lib/seoText.js';
+import { GUIDE_PATHS } from '../data/guides.js';
 
 /** 6-207 빌드 때 미리 그린 글이 있는 주소 (scripts/prerender-static.mjs STATIC_PAGES와 같다) */
-export const STATIC_PATHS = ['/about', '/guide', '/contact', '/privacy', '/terms'];
+export const STATIC_PATHS = ['/about', '/guide', '/contact', '/privacy', '/terms', ...GUIDE_PATHS]; // 6-208: 가이드 글 5편(src/data/guides.js)
 export const STATIC_JSON_PATH = '/__prerender/static.json';
 const LISTS = { builds: 'builds', influencers: 'influencers', board: 'board' };
 
@@ -40,7 +41,7 @@ export function route(pathname) {
   if (parts.length === 0) return { kind: 'home' };
   if (parts[0] !== 'champion') {
     const path = parts.join('/');
-    if (parts.length === 1 && STATIC_PATHS.includes(`/${path}`)) return { kind: 'static', path: `/${path}` };
+    if (parts.length <= 2 && STATIC_PATHS.includes(`/${path}`)) return { kind: 'static', path: `/${path}` }; // 가이드 글은 두 칸(/guide/slug). 없는 slug는 아래에서 unknown(404)
     if (parts.length === 1 && LISTS[path]) return { kind: 'list', list: LISTS[path] };
     // 대문자가 섞인 /Champion/… 등도 앱이 열어 주므로 그대로 둔다 (6-181 전과 같다)
     if (NOINDEX_PATTERNS.some((re) => re.test(path))) return { kind: 'spa', noindex: true };
@@ -128,10 +129,11 @@ export async function onRequest(context, deps = {}) {
   // 6-207: 404는 앱의 index.html이 대신 나온 경우에만 (정적 HTML 파일이 따로 있는 주소는 그 파일을 그대로 보낸다)
   if (r.kind === 'unknown' && !html.includes(ROOT_MARK)) return new Response(request.method === 'HEAD' ? null : html, base);
 
-  const reply = (text, { status = 200, noindex = false } = {}) => {
+  const reply = (text, { status = 200, noindex = false, noStore = false } = {}) => {
     const out = new Headers(base.headers);
     for (const h of ['ETag', 'Last-Modified', 'Content-Length', 'Content-Encoding']) out.delete(h);
     if (noindex) out.set('X-Robots-Tag', 'noindex');
+    if (noStore) out.set('Cache-Control', 'no-store');
     return new Response(request.method === 'HEAD' ? null : text, { status, headers: out });
   };
   if (r.kind === 'form') return reply(html, { noindex: true }); // 작성·수정 화면
@@ -143,7 +145,8 @@ export async function onRequest(context, deps = {}) {
     console.error('prerender', url.pathname, e?.message); // 주소의 쿼리는 남기지 않는다
     // 6-207: 빈 껍데기 대신 제목·설명·링크만 든 최소 본문 (그것도 안 되면 예전 HTML 그대로)
     try {
-      return reply(fillHtml(html, fallbackPage(url.pathname)));
+      // 6-208: 최소 본문은 임시 응답이라 CDN·브라우저에 저장되지 않게 한다 (다음 요청에서 바로 제대로 된 본문을 받도록)
+      return reply(fillHtml(html, fallbackPage(url.pathname)), { noStore: true });
     } catch {
       return reply(html);
     }

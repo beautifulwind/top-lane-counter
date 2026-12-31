@@ -3539,3 +3539,14 @@ RLS 원칙:
 - **sitemap**: 홈 다음에 /about·/guide·/contact (noindex 없음).
 - **배포 뒤 점검**: `scripts/check-prerendered-text.mjs` — 대표 20개(고정 9 + sitemap 챔피언 5 + 상대법 5 + 없는 주소 404)를 하나씩 받아 `<main>` 글자 수(공백 제외)를 기준과 비교, 모자라면 2초 뒤 한 번 더. post-deploy-check.yml 마지막 단계.
 - 시험 `content207.test.jsx`(17) + prerender181·noindex191·riotVerify·legal·seo142 갱신([6-207] 표시).
+
+### 6-208. 가이드 글 5편 `/guide/:slug` (2026-12-31, 브랜치 content-2, 웹만 · DB 변경 없음) — 애드센스 재신청(1월 말) 준비
+- **글 데이터는 한 파일** `src/data/guides.js`: `GUIDES = [{ slug, title, source }]`. `source` = 운영자가 확정한 원문(한 글자도 고치지 않는다). 「`**굵은 줄**`」 = h2, 「`- `」 줄 = ul, 나머지 = p. 글을 더하려면 배열 맨 뒤에 하나만 넣으면 화면·원본 HTML·sitemap·`/guide` 목록이 따라온다(`GUIDE_SLUGS`·`GUIDE_PATHS`). 작성일 `GUIDE_DATE = 2026-12-31`.
+- 글 5편: `laning-basics`(탑 라인 라인전 기본 원칙, 상대를 알면 절반은 이깁니다) · `rune-item-basics` · `matchup-criteria` · `wave-hp-recall` · `after-laning`. 설명(meta description)은 글의 앞 문장들을 90자쯤 될 때까지 이어 붙인 것(150자 이하, `guideDescription`), 목록의 한 줄 소개는 첫 문장(`guideIntro`).
+- **화면** `pages/GuideArticle.jsx`(주소의 마지막 칸으로 글을 고른다): h1 = 제목, 「작성일: 2026-12-31」, 본문, 글 끝 `nav.guide-end` — 「상대법 보러 가기」(→ `/`, 홈의 챔피언별 상대법 모음) · 이전/다음 글 · 가이드 글 목록(→ `/guide`). `/guide`(이용 가이드)는 본문 그대로 두고 맨 아래에 「가이드 글」 영역(제목 링크 + 첫 문장)만 더했다. `App.jsx`는 `GUIDE_SLUGS.map`으로 Route를 만든다(없는 slug는 `*` → NotFound).
+- **원본 HTML**: `scripts/prerender-static.mjs` STATIC_PAGES에 5편 추가(화면을 빌드 때 그려 `static.json`에), 글마다 **Article JSON-LD**(`articleJsonLd`: headline·description·datePublished/dateModified·mainEntityOfPage·author/publisher = 탑신병자)를 함께 넣는다(`staticPage`가 `jsonLd`를 받음). 고유 title(`{제목} - 탑신병자`)·description·canonical은 6-207 경로 그대로.
+- **서버**: `STATIC_PATHS`에 글 5개 추가, `route()`는 두 칸짜리 `/guide/slug`도 목록에 있을 때만 static. 없는 slug·대소문자 다른 주소·`/guide/slug/x`는 `unknown` → 6-207 규칙대로 진짜 404. `APP_PATHS`에는 넣지 않았다(넣으면 없는 slug가 404가 되지 않는다).
+- **폴백 no-store**: 조회 실패 때 내보내는 최소 본문 응답에만 `Cache-Control: no-store`(`reply(…, { noStore: true })`). 정상 응답·다른 동작은 그대로. (6-207 배포 직후 점검이 한 번 폴백을 맞은 일에서)
+- **sitemap**: 홈 → /about·/guide·/contact → 가이드 글 5개 → 챔피언 → 상대법 (`scripts/sitemap.mjs` `GUIDE_PATHS`, 저장소 `public/sitemap.xml`에도 5줄). 푸터 → /guide → 글 5편 → 글끼리·목록으로 닿는다.
+- **배포 뒤 점검**: `scripts/check-prerendered-text.mjs` FIXED에 `/guide/laning-basics`(500자 이상) 추가 → 대표 주소 21개(없는 주소 404 포함 22번 요청).
+- 시험 `content208.test.jsx`(원문 지문·화면 본문=원문·원본 HTML·sitemap·404·폴백 no-store·점검 주소) + `content207`·`seo142` 갱신. 앱(Capacitor)은 같은 웹 코드를 쓰며 앱 파일은 건드리지 않았다.

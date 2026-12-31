@@ -9,7 +9,7 @@ export const NOT_FOUND_PATH = '/this-page-does-not-exist-207';
 
 /** 주소마다 기준 글자 수 (공백 빼고). 챔피언·상대법은 sitemap에서 앞쪽 5개씩 더한다 */
 export const FIXED = [
-  ['/', 300], ['/about', 700], ['/guide', 700], ['/contact', 600], ['/privacy', 5000], ['/terms', 3000],
+  ['/', 300], ['/about', 700], ['/guide', 700], ['/contact', 600], ['/guide/laning-basics', 500], ['/privacy', 5000], ['/terms', 3000],
   ['/builds', 150], ['/influencers', 120], ['/board', 120],
 ];
 export const CHAMPION_MIN = 40; // 상대법이 1개뿐인 챔피언은 60자 남짓 (빈 껍데기는 0자)

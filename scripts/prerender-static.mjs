@@ -6,6 +6,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { INFO_PAGES } from '../src/lib/infoPages.js';
+import { GUIDES, GUIDE_DATE, guideDescription, guidePath } from '../src/data/guides.js';
+import { SITE_NAME } from '../src/lib/legal.js';
+import { canonicalUrl } from '../src/lib/seoText.js';
 
 export const STATIC_JSON = '__prerender/static.json';
 
@@ -16,7 +19,23 @@ export const STATIC_PAGES = {
   '/contact': ['/src/pages/Contact.jsx', INFO_PAGES.contact.title, INFO_PAGES.contact.description],
   '/privacy': ['/src/pages/Privacy.jsx', '개인정보처리방침', '탑신병자가 처리하는 개인정보의 항목, 목적, 보관 기간, 이용자의 권리와 행사 방법을 정한 개인정보처리방침 전문입니다.'],
   '/terms': ['/src/pages/Terms.jsx', '이용약관', '탑신병자 이용 조건, 회원의 권리와 의무, 게시물·빌드 평가·상대법 요청 등의 규칙을 정한 이용약관 전문입니다.'],
+  // 6-208: 가이드 글 (화면은 pages/GuideArticle.jsx 하나, 주소의 마지막 칸으로 글을 고른다)
+  ...Object.fromEntries(GUIDES.map((g) => [guidePath(g.slug), ['/src/pages/GuideArticle.jsx', g.title, guideDescription(g)]])),
 };
+
+/** 가이드 글의 Article 구조화 데이터 (검색엔진용, 원본 HTML에만 넣는다) */
+export const articleJsonLd = (g) => ({
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: g.title,
+  description: guideDescription(g),
+  datePublished: GUIDE_DATE,
+  dateModified: GUIDE_DATE,
+  inLanguage: 'ko',
+  mainEntityOfPage: canonicalUrl(guidePath(g.slug)),
+  author: { '@type': 'Organization', name: SITE_NAME },
+  publisher: { '@type': 'Organization', name: SITE_NAME },
+});
 
 /** root = 저장소 폴더. { "/about": { title, description, body } } */
 export async function renderStaticPages(root) {
@@ -34,7 +53,8 @@ export async function renderStaticPages(root) {
       const Page = (await server.ssrLoadModule(file)).default;
       const body = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path] }, createElement(Page)));
       if (!body.includes('<h1')) throw new Error(`${path}: 제목(h1)이 없습니다`);
-      out[path] = { title, description, body };
+      const guide = GUIDES.find((g) => guidePath(g.slug) === path);
+      out[path] = { title, description, body, ...(guide && { jsonLd: articleJsonLd(guide) }) };
     }
     return out;
   } finally {
