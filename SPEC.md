@@ -3521,3 +3521,10 @@ RLS 원칙:
 - 약관 12-31판: 빌드 「추천·비추천」 표현을 「신뢰도 평가」로 고침(제2조·제3조·제6조·제7조의2·제9조; 예전 문장은 새 `<Before v>`로 12-02판에만 보임), 제4조의5 빌드 신뢰도 평가(평균, 개별 평가 비공개, 장난·조작 평가 제외·되돌리기), 제4조의6 상대법 요청(장난·도배 요청은 알리지 않고 숨기기·삭제, 해결 작성자 경험치, 부정 경험치 회수·활동 제한).
 - `components/LegalVersion.jsx`에 `<Before v>` 추가(그 판 전에서만 보이는 예전 문장). 시험 `legalVersions`·`legal134` 갱신 + 12-31판 시험 2개.
 - 방침 제14조는 수집 항목·이용 목적 변경을 시행 30일 전부터 알린다고 적음 — 시행일 2026-12-31은 사용자 지정, 공지 시점은 사용자 판단.
+
+### 6-206. 빌드 저장 실패 GA 값 정리 (2026-12-31, 브랜치 log-build-fail-1, 웹만 · 화면 동작·DB 변경 없음)
+- 화면 검사 실패(필수 칸 부족 등)는 `build_submit_fail` 대신 **`build_submit_invalid`**(form·champion·screen·`validation_field` = runes·spells·items·skill·name·doc, 그 밖(예: 「바뀐 내용이 없습니다.」)은 other). `build_submit_fail`은 서버·네트워크 실패만.
+- `build_submit_fail` 변수 추가: `error_code`(23514·42501·TL423·TL412 등 코드 모양만, 없으면 생략), `reason_detail`(throttle·restricted·no_nickname·not_logged_in·item_unknown·counter_missing·skill_format·name_len·conflict·other), `stage`(rpc | after_save — 지금 저장 흐름의 실패는 모두 rpc, 별점 저장 실패는 던지지 않아 after_save는 아직 나오지 않음), `online`(navigator.onLine), `elapsed_ms`(등록 버튼을 누른 뒤 걸린 시간). `app_version`은 `APP_VERSION_EVENTS`에 `build_submit_fail`·`api_error`를 더해 붙임.
+- `classifyError`: 「활동이 제한된 상태입니다」(TL423)는 사유 글에 「시각」 같은 말이 섞여도 `restricted`(가장 먼저 본다).
+- 값은 고정 목록뿐(`src/lib/buildFailLog.js`) — 원문 오류 문장·닉네임·빌드 내용은 보내지 않는다. 이벤트 수 51 → 52.
+- 시험 `buildFailLog206.test.jsx`(12) + `analytics169` 갱신.

@@ -24,10 +24,10 @@ test('cta_click: 기존 cta·screen 그대로 + destination·card_rank·matchup_
   expect(GA_EVENTS.login_wall_view).toEqual(['screen', 'in_app']);
   expect(GA_EVENTS.build_open).toEqual(['build_type', 'card_kind', 'champion', 'screen']);
   expect(GA_EVENTS.push_prompt).toEqual(['step', 'trigger', 'screen']);
-  expect(Object.keys(GA_EVENTS)).toHaveLength(51); // [6-203] request_click·request_done 2개. 6-177: popular_* 7개가 더해졌다. 6-168까지 41개. 6-185: chunk_poisoned 1개
+  expect(Object.keys(GA_EVENTS)).toHaveLength(52); // [6-206] build_submit_invalid 1개. [6-203] request_click·request_done 2개. 6-177: popular_* 7개가 더해졌다. 6-168까지 41개. 6-185: chunk_poisoned 1개
   expect(Object.keys(GA_EVENTS)).not.toContain('cta_id');
   expect(JSON.stringify(GA_EVENTS)).not.toMatch(/cta_id/);
-  expect([...APP_VERSION_EVENTS]).toEqual(['cta_click']);
+  expect([...APP_VERSION_EVENTS]).toEqual(['cta_click', 'build_submit_fail', 'api_error']); // [6-206] 저장 실패·불러오기 오류에도
   expect([...APP_VERSION_SCREENS]).toEqual(['/']);
 });
 
@@ -127,7 +127,7 @@ test('app_version(앱): 시작할 때 미리 받아 cta_click에 app-<버전>', 
   expect(sent('cta_click')[0]).toMatchObject({ app_version: 'app-1.5.0', access_env: 'android' });
 });
 
-test('app_version은 cta_click에만 — 다른 이벤트에는 없다', () => {
+test('app_version은 cta_click·build_submit_fail·api_error에만 (6-206) — 다른 이벤트에는 없다', () => {
   webBuild();
   ready('/');
   trackEvent('cta_click', { cta: 'home_title', destination: '/builds' });
