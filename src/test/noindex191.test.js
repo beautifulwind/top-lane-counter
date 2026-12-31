@@ -54,14 +54,17 @@ test('_headers 규칙은 홈·/champion/*(Functions가 정함)과 겹치지 않�
   expect(JSON.parse(readFileSync('public/_routes.json', 'utf8')).include).toEqual(['/*']); // [6-207]
 });
 
-test('[6-207] noindex가 붙는 비공개 화면은 모두 Functions 밖(_routes.json exclude)이라 _headers가 그대로 붙는다', () => {
+test('[6-207] noindex가 붙는 비공개 화면은 Functions 밖(_routes.json exclude)이라 _headers가 그대로 붙거나, 함수가 같은 noindex를 붙인다', () => {
   const { exclude } = JSON.parse(readFileSync('public/_routes.json', 'utf8'));
-  const excluded = (p) => exclude.some((e) => (e.endsWith('/*') ? p.startsWith(e.slice(0, -1)) : p === e));
+  const excluded = (p) => route(p).noindex === true || exclude.some((e) => (e.endsWith('/*') ? p.startsWith(e.slice(0, -1)) : p === e));
   for (const p of PRIVATE) expect(excluded(p), p).toBe(true);
   for (const rule of RULES.filter((r) => r.headers.some(([n]) => n === 'x-robots-tag'))) {
     expect(excluded(rule.pattern.replace(/\*/g, 'x').replace(/:[A-Za-z]\w*/g, 'x')), rule.pattern).toBe(true);
   }
-  for (const p of PUBLIC) if (p !== '/sitemap.xml' && !p.startsWith('/board/')) expect(robotsTag(p), p).toBeNull();
+  // 원본 HTML에 본문이 들어가야 하는 공개 화면은 exclude에 없다 (Cloudflare의 /x/*는 /x도 잡으므로 /board/* 같은 규칙은 쓰지 않는다)
+  for (const p of ['/board', '/builds', '/influencers', '/about', '/privacy']) {
+    expect(exclude.some((e) => e === p || (e.endsWith('/*') && (p + '/').startsWith(e.slice(0, -1)))), p).toBe(false);
+  }
 });
 
 test('robots.txt는 /admin·/me만 막고, noindex를 읽어야 하는 주소는 막지 않는다', () => {

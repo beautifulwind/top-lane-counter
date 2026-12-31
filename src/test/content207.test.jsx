@@ -183,6 +183,12 @@ test('앱 화면(로그인 필요 화면 포함)은 함수가 손대지 않는�
   }
 });
 
+test('/board/글/edit은 함수를 거치지만 noindex를 붙여 원래 응답 그대로 보낸다', async () => {
+  const { res, text: out } = await ask('/board/12/edit');
+  expect([res.status, res.headers.get('x-robots-tag'), out]).toEqual([200, 'noindex', INDEX]);
+  expect((await ask('/board/12')).res.headers.get('x-robots-tag')).toBeNull();
+});
+
 test('_routes.json: /* 전체 + 정적 파일·비공개 화면 exclude (규칙 100개 이하)', () => {
   const routes = JSON.parse(readFileSync('public/_routes.json', 'utf8'));
   expect(routes.include).toEqual(['/*']);

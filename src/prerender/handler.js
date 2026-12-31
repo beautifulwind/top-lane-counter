@@ -26,7 +26,13 @@ export const APP_PATHS = [
   'admin', 'admin/proposals/:p', 'admin/order/:p', 'admin/history/:p/:p', 'admin/preview/:p/:p', 'admin/delete/:p/:p', 'admin/builds/:p', 'admin/builds/:p/history',
   'admin/reports', 'admin/inquiries', 'admin/members', 'admin/members/:p', 'admin/influencers', 'admin/rate', 'admin/moderators',
 ];
-const APP_PATTERNS = APP_PATHS.map((p) => new RegExp(`^${p.split('/').map((s) => (s === ':p' ? '[^/]+' : s)).join('/')}$`, 'i'));
+const pattern = (p) => new RegExp(`^${p.split('/').map((s) => (s === ':p' ? '[^/]+' : s)).join('/')}$`, 'i');
+const APP_PATTERNS = APP_PATHS.map(pattern);
+/**
+ * 6-207 함수를 거치는 앱 화면 중 noindex인 곳 — _headers와 같은 값을 함수가 직접 붙인다.
+ * (/board는 원본 HTML에 본문을 넣어야 해서 /board/*를 통째로 exclude할 수 없다 — Cloudflare의 /board/*는 /board도 잡는다)
+ */
+const NOINDEX_PATTERNS = ['board/:p/edit'].map(pattern);
 
 /** 주소 → 화면 종류 */
 export function route(pathname) {
@@ -37,6 +43,7 @@ export function route(pathname) {
     if (parts.length === 1 && STATIC_PATHS.includes(`/${path}`)) return { kind: 'static', path: `/${path}` };
     if (parts.length === 1 && LISTS[path]) return { kind: 'list', list: LISTS[path] };
     // 대문자가 섞인 /Champion/… 등도 앱이 열어 주므로 그대로 둔다 (6-181 전과 같다)
+    if (NOINDEX_PATTERNS.some((re) => re.test(path))) return { kind: 'spa', noindex: true };
     if (parts[0].toLowerCase() === 'champion' || APP_PATTERNS.some((re) => re.test(path))) return { kind: 'spa' };
     return { kind: 'unknown' };
   }
@@ -104,6 +111,12 @@ export async function onRequest(context, deps = {}) {
   const url = new URL(request.url);
   const r = route(url.pathname);
   // 로그인에서 돌아온 주소(?code= 등)와 GET이 아닌 요청, 앱 화면(글을 넣지 않는 곳)은 손대지 않는다
+  if (r.kind === 'spa' && r.noindex) {
+    const res = await context.next();
+    const out = new Headers(res.headers);
+    out.set('X-Robots-Tag', 'noindex');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
+  }
   if (r.kind === 'spa' || (request.method !== 'GET' && request.method !== 'HEAD') || hasAuthParams(url.searchParams)) return context.next();
 
   // 내용이 바뀌므로 「안 바뀌었으면 304」 조건은 빼고 원본을 받는다
