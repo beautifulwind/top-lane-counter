@@ -32,9 +32,15 @@ export function pickFromSitemap(xml, n = PICK) {
   ];
 }
 
+/** 함수가 데이터를 못 받았을 때 내보내는 최소 본문(src/prerender/html.js fallbackPage)에만 있는 문구 */
+export const FALLBACK_MARK = '내용을 잠시 불러오지 못했습니다';
+export const RETRIES = 3; // 첫 시도가 모자라면 더 받아 보는 횟수
+export const RETRY_WAIT_MS = 10000;
+
 async function measure(fetchFn, url) {
   const res = await fetchFn(url, { headers: { 'User-Agent': 'topsin-post-deploy-check' }, redirect: 'manual' });
-  return { status: res.status, length: bodyText(await res.text()).length };
+  const html = await res.text();
+  return { status: res.status, length: bodyText(html).length, fallback: html.includes(FALLBACK_MARK) };
 }
 
 export async function checkPrerenderedText(base = DEFAULT_BASE, { fetch: fetchFn = fetch, log = console.log, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
@@ -42,17 +48,28 @@ export async function checkPrerenderedText(base = DEFAULT_BASE, { fetch: fetchFn
   const pages = [...FIXED, ...pickFromSitemap(xml)];
   const failures = [];
   const warnings = [];
+  // 워밍업: 배포 직후엔 함수 보관값이 비어 있어 첫 응답이 최소 본문일 수 있다. 점검 전에 한 번씩 받아 채워 둔다 (결과는 보지 않는다)
+  log(`워밍업: ${pages.length}개 주소를 한 번씩 받습니다`);
+  for (const [path] of pages) {
+    try { await measure(fetchFn, base + path); } catch (e) { log(`워밍업 실패(무시): ${path} ${e?.message ?? e}`); }
+  }
   for (const [path, min] of pages) {
-    let got = await measure(fetchFn, base + path);
     const ok = (g) => g.status === 200 && g.length >= min;
-    if (!ok(got)) {
-      await wait(2000);
-      const again = await measure(fetchFn, base + path);
-      if (ok(again)) warnings.push(`${path}: 첫 시도 ${got.status} ${got.length}자 → 다시 받으니 ${again.length}자`);
-      got = again;
+    let got = await measure(fetchFn, base + path);
+    let attempt = 1;
+    const history = [got];
+    while (!ok(got) && attempt <= RETRIES) {
+      await wait(RETRY_WAIT_MS);
+      attempt += 1;
+      got = await measure(fetchFn, base + path);
+      history.push(got);
     }
-    log(`${ok(got) ? 'OK ' : 'NG '} ${path} ${got.status} ${got.length}자 (기준 ${min}자)`);
-    if (!ok(got)) failures.push(`${path}: ${got.status} ${got.length}자 (기준 ${min}자)`);
+    const note = history.some((h) => h.fallback) ? '폴백(최소 본문) 응답 있었음' : '폴백 아님';
+    log(`${ok(got) ? 'OK ' : 'NG '} ${path} ${got.status} ${got.length}자 (기준 ${min}자) — ${attempt}번째 시도${ok(got) ? '에 통과' : '까지 미달'}, ${note}`);
+    if (ok(got) && attempt > 1) {
+      warnings.push(`${path}: ${attempt}번째 시도에 통과 (${history.slice(0, -1).map((h) => `${h.status} ${h.length}자${h.fallback ? ' 폴백' : ''}`).join(' → ')})`);
+    }
+    if (!ok(got)) failures.push(`${path}: ${got.status} ${got.length}자 (기준 ${min}자), ${attempt}번 시도, ${note}`);
   }
   const missing = await measure(fetchFn, base + NOT_FOUND_PATH);
   log(`${missing.status === 404 ? 'OK ' : 'NG '} ${NOT_FOUND_PATH} ${missing.status} (404여야 함)`);
