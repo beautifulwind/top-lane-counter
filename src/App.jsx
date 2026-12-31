@@ -76,6 +76,9 @@ const Resubmit = lazyPage(() => import('./pages/Resubmit'));
 const ResubmitBuild = lazyPage(() => import('./pages/ResubmitBuild'));
 const Privacy = lazyPage(() => import('./pages/Privacy'));
 const Terms = lazyPage(() => import('./pages/Terms'));
+const About = lazyPage(() => import('./pages/About')); // 6-207 정보 페이지 (원본 HTML에도 본문 — 빌드 때 미리 그림)
+const Guide = lazyPage(() => import('./pages/Guide'));
+const Contact = lazyPage(() => import('./pages/Contact'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -147,6 +150,9 @@ export function AppRoutes() {
           <Route path="welcome" element={<Welcome />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="terms" element={<Terms />} />
+          <Route path="about" element={<About />} />
+          <Route path="guide" element={<Guide />} />
+          <Route path="contact" element={<Contact />} />
           <Route path="me" element={<Me />} />
           <Route path="me/settings" element={<MySettings />} />
           <Route path="me/influencer" element={<InfluencerApply />} />

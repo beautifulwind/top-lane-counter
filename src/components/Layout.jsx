@@ -18,14 +18,16 @@ import { isGuest, needsNickname, needsNicknameFor, useAuth } from '../lib/auth';
 import { nicknameNudgeTarget } from '../lib/nicknameNudge';
 import { noticeText, startFresh } from '../api/auth';
 import { usePageTitle } from '../lib/pageTitle';
+import { FOOTER_LINKS } from '../lib/infoPages';
+import { RIOT_NOTICE } from '../lib/legal';
 import { dropPrerendered } from '../lib/prerendered';
 import { SITE_NAME, SITE_TAGLINE } from '../lib/legal';
 import { onOpenPath, stripPushMark } from '../lib/sw';
 import { onPushOpen } from '../lib/nativePush';
 import { isSettling, leaveLogin, recordLocation, useSettleAfterBack } from '../lib/historyNav';
 
-export const RIOT_NOTICE =
-  '이 사이트는 Riot Games가 보증하거나 후원하지 않으며, Riot Games 또는 League of Legends 제작·관리에 공식적으로 관여한 사람의 견해를 반영하지 않습니다. League of Legends 및 Riot Games는 Riot Games, Inc.의 상표 또는 등록 상표입니다.';
+// Riot 비보증 고지: 문구는 lib/legal.js 한곳 (6-207 — 원본 HTML의 푸터도 같은 문구를 쓴다). 예전 import 경로도 그대로 쓸 수 있게 다시 내보낸다
+export { RIOT_NOTICE };
 
 export default function Layout() {
   const location = useLocation();
@@ -144,10 +146,11 @@ export default function Layout() {
         </ErrorBoundary>
       </main>
       <footer className="footer">
-        <nav className="footer-links" aria-label="사이트 정책">
-          <Link to="/privacy" className="footer-privacy">개인정보처리방침</Link>
-          <span aria-hidden="true"> · </span>
-          <Link to="/terms">이용약관</Link>
+        {/* 6-207: 서비스 소개·이용 가이드·문의·방침·약관 5개 (원본 HTML의 푸터도 같은 목록 — prerender/html.js) */}
+        <nav className="footer-links" aria-label="사이트 정보">
+          {FOOTER_LINKS.map(([to, label]) => (
+            <Link key={to} to={to} className={to === '/privacy' ? 'footer-privacy' : undefined}>{label}</Link>
+          ))}
         </nav>
         <AnalyticsSetting />
         {pathname !== '/login' && <StoreLinks />} {/* 로그인 화면에는 창 안의 작은 묶음만 (SPEC 6-70) */}

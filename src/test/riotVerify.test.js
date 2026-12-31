@@ -17,6 +17,7 @@ test('/riot.txt는 SPA 예외에 걸리지 않는다 — _redirects 없음, _hea
     const re = new RegExp(`^${s.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/:[A-Za-z]\w*/g, '[^/]+')}$`);
     expect(re.test('/riot.txt'), s).toBe(false);
   }
-  expect(readFileSync('public/_routes.json', 'utf8')).toContain('"include": ["/", "/champion/*"]');
-  expect(route('/riot.txt')).toBeNull();
+  // [6-207] Functions는 /* 전체로 넓혔고 /riot.txt는 exclude로 뺀다. 함수까지 와도 파일 그대로(텍스트라 404로 바꾸지 않는다)
+  expect(JSON.parse(readFileSync('public/_routes.json', 'utf8')).exclude).toContain('/riot.txt');
+  expect(route('/riot.txt')).toEqual({ kind: 'unknown' });
 });

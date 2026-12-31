@@ -159,17 +159,24 @@ test('없는 챔피언·없는 조합·모르는 하위 주소는 404이고 DB�
 test('새 챔피언: 요약본에 없으면 Data Dragon에서 확인하고, 확인하지 못하면 404로 단정하지 않는다', async () => {
   expect((await ask('/champion/Newbie')).doc.title).toBe('새챔프 상대법·카운터 챔피언 - 탑신병자');
   const down = await ask('/champion/Newbie', { fetch: vi.fn(async () => { throw new Error('끊김'); }) });
-  expect([down.res.status, down.text]).toEqual([200, INDEX]);
+  // [6-207] 빈 껍데기 대신 최소 본문(사이트 제목·설명·링크), canonical 없음
+  expect([down.res.status, down.res.headers.get('x-robots-tag'), down.text === INDEX]).toEqual([200, null, false]);
+  expect(down.doc.querySelector('#root h1').textContent).toBe('탑신병자');
+  expect(down.doc.querySelector('link[rel="canonical"]')).toBeNull();
+  expect([...down.doc.querySelectorAll('#root main a')].map((a) => a.getAttribute('href'))).toEqual(['/', '/builds', '/guide', '/about']);
 });
 
-test('DB 장애: 제목·canonical은 그대로, 본문은 예전 HTML, 404·noindex 없음. 잠깐 동안은 다시 묻지 않는다', async () => {
+test('DB 장애: 제목·canonical은 그대로, 본문은 최소 본문, 404·noindex 없음. 잠깐 동안은 다시 묻지 않는다', async () => {
   const fetch = vi.fn(async () => ({ ok: false, status: 503 }));
   for (const [path, title] of [['/champion/Darius', '다리우스 상대법·카운터 챔피언'], ['/champion/Fiora/counter/Lux', '럭스 vs 피오라 상대법·룬·빌드'], ['/', null]]) {
     const { res, doc } = await ask(path, { fetch });
     expect([res.status, res.headers.get('x-robots-tag')]).toEqual([200, null]);
     if (title) expect(doc.title).toBe(`${title} - 탑신병자`);
     expect(q(doc, 'link[rel="canonical"]', 'href')).toBe(`${SITE_ORIGIN}${path}`);
-    expect(doc.querySelector('#root').innerHTML).toBe(new DOMParser().parseFromString(INDEX, 'text/html').querySelector('#root').innerHTML);
+    // [6-207] 예전 HTML(빈 껍데기) 대신 제목(h1)·설명·「불러오지 못했습니다」·길잡이 링크
+    expect(doc.querySelector('#root main h1')?.textContent, path).toBeTruthy();
+    expect(doc.querySelector('#root main').textContent).toContain('불러오지 못했습니다');
+    expect([...doc.querySelectorAll('#root main a')].map((a) => a.getAttribute('href'))).toContain('/builds');
   }
   expect(fetch).toHaveBeenCalledTimes(1);
   expect((await ask('/champion/Darius', { env: {} })).res.status).toBe(200); // 환경 변수가 없어도
@@ -201,7 +208,8 @@ test('조회 결과만 10분 저장한다: 두 번째는 DB를 부르지 않고,
   await ask('/champion/Fiora', { caches, fetch });
   await ask('/champion/Fiora?utm_source=x', { caches, fetch });
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect([...caches.m.values()][0].headers.get('cache-control')).toBe('public, max-age=600');
+  // [6-207] 10분이 지난 값은 새로 받되, 실패하면 하루 안의 예전 값을 쓰려고 하루 동안 남긴다 (새것 여부는 저장한 시각 at으로)
+  expect([...caches.m.values()][0].headers.get('cache-control')).toBe('public, max-age=86400');
   const bad = fakeCaches();
   await ask('/champion/Darius', { caches: bad, fetch: vi.fn(async () => ({ ok: false, status: 500 })) });
   expect(bad.m.size).toBe(0);
@@ -209,10 +217,10 @@ test('조회 결과만 10분 저장한다: 두 번째는 DB를 부르지 않고,
 
 test('실행 주소는 홈과 /champion/*만. 작성 화면은 noindex, /matchup/missing은 _headers로', async () => {
   const routes = JSON.parse(readFileSync('public/_routes.json', 'utf8'));
-  expect(routes.include).toEqual(['/', '/champion/*']);
+  // [6-207] 실행 주소는 /* 전체(exclude 빼고). /go·/version.json은 exclude라 함수까지 오지 않는다
+  expect(routes.include).toEqual(['/*']);
+  expect(routes.exclude).toEqual(expect.arrayContaining(['/go', '/go.html', '/version.json', '/assets/*', '/sw.js']));
   expect(existsSync('functions/_middleware.js')).toBe(false);
-  expect(route('/go')).toBeNull();
-  expect(route('/version.json')).toBeNull();
   const form = await ask('/champion/Fiora/counter/Sett/build/new');
   expect([form.res.status, form.res.headers.get('x-robots-tag'), form.text]).toEqual([200, 'noindex', INDEX]);
   expect(readFileSync('public/_headers', 'utf8')).toMatch(/\/matchup\/missing\n\s+X-Robots-Tag: noindex/);

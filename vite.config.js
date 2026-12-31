@@ -2,16 +2,18 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { CHAMPION_PATH, MATCHUP_PATH } from './src/lib/mainPagePaths.js';
 import { makeSitemap } from './scripts/sitemap.mjs';
+import { STATIC_JSON, renderStaticPages } from './scripts/prerender-static.mjs';
 
 // 빌드 결과 파일들의 이름·내용으로 만든 번호 (6-180). sitemap.xml은 매일 바뀔 수 있고 화면과 상관없어 뺀다.
+// 6-207: 원본 HTML용 미리 그린 글(__prerender/static.json)도 화면 파일이 아니라 뺀다 (만들어지는 때가 sw.js 번호 계산과 겹칠 수 있다)
 export function contentBuildId(dir) {
   const hash = createHash('sha256');
   const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
-    .map((e) => relative(dir, join(e.parentPath, e.name)).replaceAll('\\', '/')).filter((f) => f !== 'sitemap.xml').sort();
+    .map((e) => relative(dir, join(e.parentPath, e.name)).replaceAll('\\', '/')).filter((f) => f !== 'sitemap.xml' && f !== STATIC_JSON).sort();
   for (const f of files) hash.update(`${f}\0`).update(readFileSync(join(dir, f))).update('\0');
   return hash.digest('hex').slice(0, 12);
 }
@@ -49,6 +51,24 @@ export function liveSitemap({ make = makeSitemap } = {}) {
       } catch (e) {
         config.logger.warn(`sitemap.xml을 새로 만들지 못해 저장소의 파일을 그대로 씁니다: ${e.message}`);
       }
+    },
+  };
+}
+
+// 6-207: 소개·가이드·문의·방침·약관을 빌드 때 HTML로 미리 그려 dist/__prerender/static.json에 둔다 (Pages Functions가 원본 HTML에 넣는다).
+// 못 그리면 빌드를 실패시킨다 — 글이 빠진 채 배포되지 않게.
+export function staticPrerender({ render = renderStaticPages } = {}) {
+  let config;
+  return {
+    name: 'static-prerender',
+    apply: 'build',
+    configResolved(c) { config = c; },
+    async closeBundle() {
+      const pages = await render(config.root);
+      const file = join(config.root, config.build.outDir, STATIC_JSON);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify(pages));
+      config.logger.info(`${STATIC_JSON}: ${Object.keys(pages).join(' ')}`);
     },
   };
 }
@@ -109,7 +129,7 @@ export function dropWoffFallback() {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), swBuildId(), liveSitemap(), mainPagePreload()],
+  plugins: [react(), swBuildId(), liveSitemap(), staticPrerender(), mainPagePreload()],
   css: { postcss: { plugins: [dropWoffFallback()] } },
   build: {
     // 작은 글꼴 조각도 CSS 안에 글자 데이터(data:)로 넣지 않고 파일로 둔다 → 그 글자를 쓸 때만 받는다. 다른 파일은 Vite 기본값 (SPEC 6-124)

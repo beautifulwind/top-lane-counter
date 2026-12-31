@@ -11,7 +11,7 @@ import { DEFAULT_DESCRIPTION, SITE_ORIGIN, canonicalUrl, championSeo, matchupSeo
 import { pageTitle } from '../lib/pageTitle';
 import { SITE_SEO_NAME } from '../lib/legal';
 import { liveSitemap } from '../../vite.config.js';
-import { PAGE, buildSitemap, fetchMatchups } from '../../scripts/sitemap.mjs';
+import { INFO_PATHS, PAGE, buildSitemap, fetchMatchups } from '../../scripts/sitemap.mjs';
 
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(fakeFetch());
@@ -37,6 +37,9 @@ test('sitemap.xml: 홈 + 상대법이 있는 챔피언 + 상대법 화면, canon
   expect(new Set(locs).size).toBe(locs.length);
   const matchups = locs.filter((u) => u.includes('/counter/'));
   expect(matchups.length).toBeGreaterThan(100);
+  // [6-207] 홈 다음은 정보 페이지 3개
+  expect(locs.slice(1, 1 + INFO_PATHS.length)).toEqual(INFO_PATHS.map((p) => `${SITE_ORIGIN}${p}`));
+  locs.splice(1, INFO_PATHS.length);
   for (const u of locs.slice(1)) {
     expect(u).toMatch(new RegExp(`^${SITE_ORIGIN}/champion/[A-Za-z0-9]+(/counter/[A-Za-z0-9]+)?$`));
     expect(canonicalUrl(new URL(u).pathname)).toBe(u);

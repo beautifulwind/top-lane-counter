@@ -1,6 +1,7 @@
 # 배포 뒤 점검 (SPEC 6-185): 실제 주소의 HTML이 가리키는 /assets/ 파일과 진입 JS 안의 화면 파일이
 # JS·CSS로 오는지 본다. 배포 순간 index.html이 화면 파일 이름으로 엣지에 1년 저장되는 문제를 몇 분 안에 알아채기 위해서다.
 # 이상이 있으면 파일 이름·cf-cache-status·age와 Purge 안내를 출력하고 실패로 끝난다(GitHub이 메일로 알린다). 자동 Purge는 하지 않는다.
+# 6-207: 이어서 대표 페이지 20개의 원본 HTML 본문 글자 수와 없는 주소의 404를 본다 (scripts/check-prerendered-text.mjs).
 # - main 푸시: 그 커밋의 Cloudflare Pages 체크가 끝나길 기다린 뒤, 모든 엣지에 퍼질 시간을 더 기다리고 점검한다.
 # - 하루 한 번 자동 배포(daily-deploy.yml): 배포 훅에는 커밋 체크가 없어 정해진 시간을 기다린 뒤 점검한다.
 # - 수동 실행: 기다리지 않고 바로 점검한다(Purge 뒤 확인용).
@@ -66,3 +67,8 @@ jobs:
 
       - name: 화면 파일 점검
         run: node scripts/check-deployed-assets.mjs https://topsinbyeongja.com
+
+      # 6-207: 대표 페이지 20개(정보 페이지·방침·약관·목록·챔피언·상대법·없는 주소)를 하나씩 받아 원본 HTML 본문 글자 수를 본다
+      - name: 원본 HTML 본문 점검
+        if: success() || failure()
+        run: node scripts/check-prerendered-text.mjs https://topsinbyeongja.com
