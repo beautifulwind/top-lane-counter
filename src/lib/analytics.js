@@ -108,7 +108,7 @@ export function analyticsAllowedHere() {
 /** app_version을 page_view에 붙이는 화면(정리한 경로) */
 export const APP_VERSION_SCREENS = new Set(['/']);
 /** app_version을 붙이는 이벤트 */
-export const APP_VERSION_EVENTS = new Set(['cta_click']);
+export const APP_VERSION_EVENTS = new Set(['cta_click', 'build_submit_fail', 'api_error']); // 6-206: 저장 실패·화면 불러오기 오류가 구버전 앱 때문인지 가르려고
 const VERSION_SHAPE = /^[A-Za-z0-9._-]{1,40}$/;
 let appVersionValue = null;
 let nativeAsked = false;
@@ -339,7 +339,8 @@ export const GA_EVENTS = {
   matchup_open: ['champion', 'counter', 'click_source'],
   build_start: ['form', 'champion', 'screen', 'auth_state'], // 6-153: auth_state = signed_out·guest·member
   build_submit: ['form', 'champion', 'screen'],
-  build_submit_fail: ['form', 'reason', 'champion', 'screen'],
+  build_submit_fail: ['form', 'reason', 'champion', 'screen', 'error_code', 'reason_detail', 'stage', 'online', 'elapsed_ms'], // 6-206: 서버·네트워크 실패만 (화면 검사 실패는 build_submit_invalid). app_version은 APP_VERSION_EVENTS가 붙인다
+  build_submit_invalid: ['form', 'champion', 'screen', 'validation_field'], // 6-206: 필수 칸 부족 등 화면 검사 실패 — 서버까지 가지 않았다
   search_use: ['screen', 'query_length', 'result_count'],
   search_empty: ['screen'],
   pagination: ['screen', 'page_number'],
@@ -390,7 +391,7 @@ export const GA_EVENTS = {
   request_done: ['my_champion', 'enemy_champion', 'screen', 'result'],
 };
 /** champion을 따로 안 주면 지금 화면 경로(/champion/<이름>/…)에서 뽑는 이벤트 */
-const CHAMPION_FROM_PATH = new Set(['build_start', 'build_submit', 'build_submit_fail', 'build_open']);
+const CHAMPION_FROM_PATH = new Set(['build_start', 'build_submit', 'build_submit_fail', 'build_submit_invalid', 'build_open']);
 const SAFE_STRING = /^[A-Za-z0-9_.:/~%-]{1,100}$/;
 
 /** 가는 곳: 경로(pathname)만 — 쿼리·해시(토큰·인증 값)는 버리고 회원 id 자리는 :id. http(s)가 아니거나 모르면 undefined (6-169) */
@@ -525,10 +526,12 @@ export function useSearchTrack(screen, query, resultCount) {
   }, [q, resultCount, screen]);
 }
 
-const API_KINDS = [['network', /network|fetch|load failed|offline|연결|인터넷/i], ['timeout', /timeout|시간/i], ['auth', /jwt|auth|401|403|permission|policy|권한|로그인/i], ['rate_limit', /429|too many|잦/i], ['server', /5\d\d|server|서버/i]];
+// 6-206: 활동 제한 문장(「…에 풀립니다. 사유: …」)은 「시각」·「서버」 같은 글이 섞일 수 있어 가장 먼저 본다
+const API_KINDS = [['restricted', /활동이 제한된 상태/], ['network', /network|fetch|load failed|offline|연결|인터넷/i], ['timeout', /timeout|시간/i], ['auth', /jwt|auth|401|403|permission|policy|권한|로그인/i], ['rate_limit', /429|too many|잦/i], ['server', /5\d\d|server|서버/i]];
 /** 오류 메시지를 분류 이름으로만 바꾼다 (메시지 글은 보내지 않는다) */
 export function classifyError(error) {
   const text = String(error?.message ?? error ?? '');
+  if (error?.code === 'TL423') return 'restricted'; // 오류 코드로도 (코드 글자를 다른 분류가 숫자로 오해하지 않게 메시지에는 섞지 않는다)
   return (API_KINDS.find(([, re]) => re.test(text)) ?? ['other'])[0];
 }
 

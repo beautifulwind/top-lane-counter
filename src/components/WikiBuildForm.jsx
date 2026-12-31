@@ -1,4 +1,5 @@
 import { classifyError, trackEvent, useTrackOnce } from '../lib/analytics';
+import { failParams, validationField } from '../lib/buildFailLog';
 import { offerPushNudge } from '../lib/pushNudge';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -57,7 +58,7 @@ export default function WikiBuildForm({
     const problem = (contentChanged ? wikiBuildProblem(value, game, champion) : null)
       ?? (!contentChanged && !difficultyChanged ? '바뀐 내용이 없습니다.' : null);
     if (problem) {
-      trackEvent('build_submit_fail', { form: gaForm, reason: 'validation', champion: gaChampion });
+      trackEvent('build_submit_invalid', { form: gaForm, champion: gaChampion, validation_field: validationField(problem) }); // 6-206: 서버까지 안 갔으니 실패(build_submit_fail)와 따로
       setError({ message: problem });
       return;
     }
@@ -70,13 +71,14 @@ export default function WikiBuildForm({
     }
     setBusy(true);
     setError(null);
+    const startedAt = Date.now(); // 6-206: build_submit_fail의 elapsed_ms
     try {
       await onSubmit(value, withDifficulty ? difficulty : null, { contentChanged, difficultyChanged });
       if (gate) clearDraft(); // 6-153: 등록했으면 남긴 내용은 지운다
       trackEvent('build_submit', { form: gaForm, champion: gaChampion });
       if (gaForm.startsWith('new_')) offerPushNudge('build'); // 6-151: 새 빌드·새 상대법을 등록한 직후 (수정은 제외)
     } catch (err) {
-      trackEvent('build_submit_fail', { form: gaForm, reason: classifyError(err), champion: gaChampion }); // 6-136: 이유 분류만
+      trackEvent('build_submit_fail', { form: gaForm, reason: classifyError(err), champion: gaChampion, ...failParams(err, startedAt) }); // 6-136·6-206: 분류·고정 이름만 (오류 문장은 안 보냄)
       setError(err);
       setBusy(false);
     }
