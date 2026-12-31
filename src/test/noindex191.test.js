@@ -24,7 +24,7 @@ const robotsTag = (path) => RULES.filter((r) => r.re.test(path)).flatMap((r) => 
 const PRIVATE = [
   '/board/new', '/board/12/edit', '/matchup/new', '/me', '/me/settings', '/me/builds/3/edit', '/me/proposals/4/edit',
   '/login', '/welcome', '/admin', '/admin/members/abc', '/admin/builds/9/history', '/notifications', '/following', '/lists', '/inquiries',
-  '/u/abc', '/matchup/missing',
+  '/u/abc', '/matchup/missing', '/requests', // [6-203] 상대법 요청 목록
 ];
 const PUBLIC = [
   '/', '/champion/Darius', '/champion/Mordekaiser/counter/Volibear', '/builds', '/board', '/board/12', '/influencers', '/privacy', '/terms',

@@ -53,7 +53,8 @@ create function pg_temp.app(p uuid) returns boolean language sql stable as $$ se
 create function pg_temp.old(p_user uuid, p_kind text) returns boolean language sql stable as $$ select pg_temp.core(p_user, p_kind) and pg_temp.web(p_user) $$;
 -- 알림 종류 전체 (notifications_kind_check에서 읽음) + 없는 종류 하나
 create function pg_temp.kinds() returns setof text language sql stable as $$
-  select (regexp_matches(pg_get_constraintdef(oid), '''([a-z_]+)''', 'g'))[1] from pg_constraint where conname = 'notifications_kind_check'
+  select k from (select (regexp_matches(pg_get_constraintdef(oid), '''([a-z_]+)''', 'g'))[1] as k from pg_constraint where conname = 'notifications_kind_check') x
+   where k not in ('request_solved', 'request_joined')  -- 092가 더한 종류는 뺀다 (092 검사는 build_requests_test)
   union select 'no_such_kind' $$;
 -- 트리거가 부른 알림 번호들
 create function pg_temp.called(p uuid) returns integer language sql stable as $$
@@ -70,9 +71,9 @@ insert into public.push_settings (user_id, staff_new, my_results, follow_builds,
 
 -- ===== 1. 함수 모양·권한·소유자 그대로, 본문은 마지막 조건만 =====
 select t.ok('push_wanted 본문 지문: 074가 더한 댓글 줄을 빼면 e6f1723a… (073 파일 그대로)',
-  (select md5(replace(replace(prosrc, E'\r', ''), E'\n    when ''comments'' then\n      coalesce((select s.comments from public.push_settings s where s.user_id = p_user), true)  -- 074 댓글·답글', '')) from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'e6f1723ae3a6b0126ece4b51488a067c');
+  (select md5(replace(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''request_solved'') then ''requests''  -- 092 요청한 상대법에 빌드가 올라옴 (request_joined는 묶음 없음 = 휴대폰 알림 없음)', ''), E'\n    when ''requests'' then\n      coalesce((select s.requests from public.push_settings s where s.user_id = p_user), true)  -- 092 요청한 상대법 완료', ''), E'\n    when ''comments'' then\n      coalesce((select s.comments from public.push_settings s where s.user_id = p_user), true)  -- 074 댓글·답글', '')) from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'e6f1723ae3a6b0126ece4b51488a067c');
 select t.ok('새 조건을 옛 조건으로 되바꾸면(074 댓글 줄도 빼고) 067 본문 지문 bfb8e950… (나머지 판단은 한 글자도 안 바뀜)',
-  (select md5(replace(replace(replace(prosrc, E'\r', ''), E'\n    when ''comments'' then\n      coalesce((select s.comments from public.push_settings s where s.user_id = p_user), true)  -- 074 댓글·답글', ''),
+  (select md5(replace(replace(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''request_solved'') then ''requests''  -- 092 요청한 상대법에 빌드가 올라옴 (request_joined는 묶음 없음 = 휴대폰 알림 없음)', ''), E'\n    when ''requests'' then\n      coalesce((select s.requests from public.push_settings s where s.user_id = p_user), true)  -- 092 요청한 상대법 완료', ''), E'\n    when ''comments'' then\n      coalesce((select s.comments from public.push_settings s where s.user_id = p_user), true)  -- 074 댓글·답글', ''),
      E'  and (exists (select 1 from public.push_subscriptions where user_id = p_user)\n       or exists (select 1 from public.device_push_tokens where user_id = p_user));  -- 073: 웹 구독 또는 앱 기기 토큰',
      '  and exists (select 1 from public.push_subscriptions where user_id = p_user);'))
      from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'bfb8e95016ca726a7dade1b76bb56fce');
@@ -88,12 +89,12 @@ set role authenticated;
 set request.jwt.claim.sub = :'A';
 select t.fails('로그인 사용자는 직접 못 부름', format('select push_wanted(%L, %L)', :'A', 'link_removed'), 'permission denied');
 reset role;
-select t.ok('068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 · 081 · 083 포함, push_wanted는 쓰기 함수 아님)', (
-  select count(*) = 108
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 · 081 · 083 포함, push_wanted는 쓰기 함수 아님)', (
+  select count(*) = 114
      and count(*) filter (where p.prosrc ~ '^\s*declare\s*\n\s*_can_write constant boolean := public\.assert_can_write\(\);'
-                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 33
+                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 35
      and count(*) filter (where exists (select 1 from public.restriction_exemptions e where e.kind = 'function'
-                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 75
+                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 79
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));

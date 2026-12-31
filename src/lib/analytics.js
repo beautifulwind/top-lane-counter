@@ -385,6 +385,9 @@ export const GA_EVENTS = {
   popular_matchup_open: ['my_champion', 'enemy_champion', 'screen'],
   popular_matchup_missing: ['my_champion', 'enemy_champion', 'screen'],
   popular_write_click: ['my_champion', 'enemy_champion', 'screen'],
+  // 6-203 상대법 요청: 버튼을 누름(auth_state = signed_out·guest·member) / 처리됨(result = created·joined·cancel). 챔피언 값은 영문 id
+  request_click: ['my_champion', 'enemy_champion', 'screen', 'auth_state'],
+  request_done: ['my_champion', 'enemy_champion', 'screen', 'result'],
 };
 /** champion을 따로 안 주면 지금 화면 경로(/champion/<이름>/…)에서 뽑는 이벤트 */
 const CHAMPION_FROM_PATH = new Set(['build_start', 'build_submit', 'build_submit_fail', 'build_open']);

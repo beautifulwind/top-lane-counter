@@ -74,8 +74,8 @@ select t.ok('rate_build: 로그인만 실행 · 비로그인·public 없음 · s
   and (select prosecdef and proconfig = array['search_path=""'] from pg_proc where oid = 'public.rate_build(bigint, integer)'::regprocedure)
   and not has_function_privilege('authenticated', 'public.apply_build_rating()', 'execute')
   and not has_function_privilege('anon', 'public.apply_build_rating()', 'execute'));
-select t.ok('함수 수: 쓰기 107 → 108 / 첫 줄 검사 32 → 33 (rate_build) / 허용 목록 75 그대로 · 읽기 75 그대로 (' || pg_temp.counts() || ')',
-  pg_temp.counts() = '108/33/75/75' and not exists (select 1 from public.restriction_exemptions where name like 'rate_build%'));
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 함수 수: 쓰기 107 → 108 / 첫 줄 검사 32 → 33 (rate_build) / 허용 목록 75 그대로 · 읽기 75 그대로 (' || pg_temp.counts() || ')',
+  pg_temp.counts() = '114/35/79/78' and not exists (select 1 from public.restriction_exemptions where name like 'rate_build%'));
 select t.ok('점수 칸 0~100 검사 · (빌드, 사람) 하나', (select count(*) from pg_constraint where conrelid = 'public.build_ratings'::regclass and contype in ('c', 'u')) = 2);
 
 -- ===== 2. 거절 =====

@@ -109,6 +109,9 @@ rows (ord, what, to_delete, to_keep, note) as (
   union all select 15.968, 'build_ratings (빌드 신뢰도 평가, 090)',
          case when to_regclass('public.build_ratings') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.build_ratings', false, true, '')))[1]::text::bigint end,
          0, '전부 지움 (090 실행 전이면 0). 남는 빌드의 신뢰도도 「평가 없음」으로'
+  union all select 15.969, 'build_requests + build_request_members + build_request_reports (상대법 요청 / 요청한 사람 / 신고, 092)',
+         case when to_regclass('public.build_requests') is null then 0 else (xpath('/row/c/text()', query_to_xml('select (select count(*) from public.build_requests) + (select count(*) from public.build_request_members) + (select count(*) from public.build_request_reports) as c', false, true, '')))[1]::text::bigint end,
+         0, '전부 지움 (092 실행 전이면 0). 요청 알림은 요청과 함께 지워진다'
   union all select 15.97, 'build_edit_notices (빌드 수정 알림 짝, 067)',
          case when to_regclass('public.build_edit_notices') is null then 0 else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.build_edit_notices', false, true, '')))[1]::text::bigint end,
          0, '알림과 함께 전부 지움 (067 실행 전이면 0)'

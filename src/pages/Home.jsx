@@ -9,6 +9,7 @@ import BuildCountBadge from '../components/BuildCountBadge';
 import BuildSearch from '../components/BuildSearch';
 import HomeInfluencers from '../components/HomeInfluencers';
 import HomeVsRegulars from '../components/HomeVsRegulars';
+import HomeRequests from '../components/HomeRequests';
 import NicknameNudge from '../components/NicknameNudge';
 import { CHAMP_ORDER_WAIT_MS, CHAMP_VISIBLE_ROWS, HOME_SECTIONS, gridColumnCount } from '../lib/homeLayout';
 import { useAsync } from '../lib/useAsync';
@@ -114,6 +115,7 @@ export default function Home() {
   const shown = folded ? filtered.slice(0, limit) : filtered; // 접힌 줄은 그리지 않아 키보드 초점·스크린리더에서도 빠진다
 
   const sections = {
+    requests: <HomeRequests key="requests" champions={champions} />, // 6-203 상대법 요청 (092 전 DB면 아무것도 그리지 않음)
     vsRegulars: <HomeVsRegulars key="vsRegulars" champions={champions} pending={!champions && !error} />,
     champions: (champions || !error) ? (
       <section className="section" key="champions">

@@ -33,6 +33,8 @@ export type PushNotice = {
   post_id?: number | null;
   // 050 팔로우한 장인의 새 빌드: 빌드를 만든 장인 (handlePush가 deps.buildAuthor로 채운다 — DB push_targets는 그대로)
   author_id?: string | null;
+  // 092 요청 완료: 챔피언 한글 이름 (handlePush가 deps.championNames로 채운다 — 못 읽으면 영문 id)
+  target_name?: string | null; counter_name?: string | null;
 };
 export type PushTarget = { id: number; endpoint: string; p256dh: string; auth: string };
 export type PushDeps = {
@@ -42,6 +44,8 @@ export type PushDeps = {
   send(target: PushTarget, payload: string): Promise<unknown>;
   /** 050: 빌드를 만든 사람 id (팔로우한 장인의 새 빌드 알림이 장인 페이지로 가도록). 없으면 상대법으로 */
   buildAuthor?(buildId: number): Result<string>;
+  /** 092: 챔피언 영문 id → 한글 이름 (요청 완료 본문 「가렌 vs 다리우스」). 없거나 실패하면 영문 id 그대로 */
+  championNames?(): Promise<Record<string, string>>;
   /** P-2 앱(iOS·Android) 발송. 없으면 웹만 (P-2 전과 같음) */
   app?: AppDeps;
   /** 앱 발송을 응답 뒤로 미룰 수 있으면 미루고 true (Supabase EdgeRuntime.waitUntil). 없거나 false면 끝날 때까지 기다린 뒤 응답 */
@@ -134,6 +138,14 @@ export function commentPath(n: PushNotice): string {
   }
   return n.post_id ? `/board/${n.post_id}` : '/notifications';
 }
+// 092 상대법 요청 (SPEC 6-203, 푸시 묶음 requests): 휴대폰 알림은 「완료」 한 종류만. 합류(request_joined)는 DB push_group이 묶음 없음(null)이라
+//   push_wanted가 거짓 → 이 함수까지 오지 않는다. 제목은 화면 src/lib/notifications.js REQUEST_SOLVED_TITLE과 같다.
+//   본문 「가렌 vs 다리우스」(내 챔피언 먼저), 누르면 그 빌드(?build=) — 상대법 정보가 없으면 알림 목록.
+export const REQUEST_SOLVED_TITLE = '요청한 상대법에 빌드가 올라왔어요';
+export function requestPairText(n: PushNotice): string {
+  if (!n.target_champion || !n.counter_champion) return '눌러서 새 빌드를 확인해 주세요.';
+  return `${n.counter_name || n.counter_champion} vs ${n.target_name || n.target_champion}`;
+}
 const BODY_MAX = 120;
 const cut = (s: string) => ([...s].length > BODY_MAX ? `${[...s].slice(0, BODY_MAX - 1).join('')}…` : s);
 
@@ -155,6 +167,9 @@ export function describePush(n: PushNotice): { title: string; body: string; url:
   }
   if (n.kind === 'new_followers') {
     return { title: '새 팔로워', body: cut(n.message ?? '오늘 새 팔로워가 생겼습니다.'), url: NEW_FOLLOWERS_PATH, tag };
+  }
+  if (n.kind === 'request_solved') {
+    return { title: REQUEST_SOLVED_TITLE, body: cut(requestPairText(n)), url: matchupUrl(n), tag };
   }
   // 083 「개인 페이지가 열렸다」 (푸시 묶음 notice): 본문은 DB 문장 그대로, 누르면 내 개인 페이지 (화면 notifications.js MY_PAGE_PATH와 같음)
   if (n.kind === 'member_page_opened') {
@@ -211,7 +226,8 @@ export async function handlePush(req: Request, env: Env, deps: PushDeps): Promis
 
 type WebShared = { notice?: PushNotice; enriched?: PushNotice };
 
-/** 050: 장인 페이지 주소를 만들려고 빌드 작성자를 읽는다. 못 읽으면 상대법으로 (알림은 그대로 보낸다) */
+/** 050: 장인 페이지 주소를 만들려고 빌드 작성자를 읽는다. 못 읽으면 상대법으로 (알림은 그대로 보낸다)
+ *  092: 요청 완료는 챔피언 한글 이름을 붙인다. 못 읽으면 영문 id (알림은 그대로 보낸다) */
 async function withAuthor(n: PushNotice, deps: PushDeps): Promise<PushNotice> {
   let notice = n;
   if (notice.kind === 'followed_build_created' && notice.build_id && deps.buildAuthor) {
@@ -219,7 +235,36 @@ async function withAuthor(n: PushNotice, deps: PushDeps): Promise<PushNotice> {
     if (a.error) console.error('web-push: 빌드 작성자 조회 실패', a.error.message);
     if (a.data) notice = { ...notice, author_id: a.data };
   }
+  if (notice.kind === 'request_solved' && notice.target_champion && notice.counter_champion && deps.championNames) {
+    const names = await deps.championNames().catch(() => ({} as Record<string, string>));
+    notice = { ...notice, target_name: names[notice.target_champion] ?? null, counter_name: names[notice.counter_champion] ?? null };
+  }
   return notice;
+}
+
+// 092: Data Dragon 한국어 챔피언 이름 (인스턴스가 떠 있는 동안 기억, 한 번에 2초까지만 기다림 — 실패하면 빈 값 = 영문 id)
+export const DDRAGON = 'https://ddragon.leagueoflegends.com';
+let championNameCache: Record<string, string> | null = null;
+export async function loadChampionNames(fetcher: typeof fetch, timeoutMs = 2000): Promise<Record<string, string>> {
+  if (championNameCache) return championNameCache;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const versions = await (await fetcher(`${DDRAGON}/api/versions.json`, { signal: ctrl.signal })).json();
+    const v = Array.isArray(versions) ? String(versions[0]) : '';
+    if (!/^[\d.]+$/.test(v)) return {};
+    const body = await (await fetcher(`${DDRAGON}/cdn/${v}/data/ko_KR/champion.json`, { signal: ctrl.signal })).json();
+    const out: Record<string, string> = {};
+    for (const c of Object.values((body?.data ?? {}) as Record<string, { id?: string; name?: string }>)) {
+      if (c?.id && c?.name) out[c.id] = c.name;
+    }
+    if (Object.keys(out).length > 0) championNameCache = out;
+    return out;
+  } catch {
+    return {};
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** 웹 푸시 발송 (037~). P-2 전 handlePush의 POST 처리 그대로 - 응답·로그·지우기 규칙 같음 */
@@ -574,6 +619,7 @@ if (typeof Deno !== 'undefined') {
     handlePush(req, Deno.env, {
       targets: (id) => admin.rpc('push_targets', { p_notification_id: id }),
       forget: (ids) => admin.rpc('push_forget', { p_ids: ids }),
+      championNames: () => loadChampionNames(fetch),
       buildAuthor: async (buildId) => {
         const { data, error } = await admin.from('builds').select('author_id').eq('id', buildId).maybeSingle();
         return { data: (data?.author_id as string | null) ?? null, error };

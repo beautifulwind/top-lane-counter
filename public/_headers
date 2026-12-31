@@ -49,3 +49,6 @@
   X-Robots-Tag: noindex
 /u/*
   X-Robots-Tag: noindex
+# 상대법 요청 목록 (SPEC 6-203): 검색용이 아님
+/requests
+  X-Robots-Tag: noindex

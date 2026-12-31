@@ -36,6 +36,7 @@ import { matchupTitle } from '../../lib/josa';
 import SectionHead from '../../components/SectionHead';
 import { InfluencerLink } from '../../components/InfluencerAdmin';
 import LinkDomainAdmin from '../../components/LinkDomainAdmin';
+import RequestAdmin from '../../components/RequestAdmin';
 import { APPROVAL_ENABLED } from '../../lib/features';
 import {
   ClockIcon, CoinsIcon, DiceIcon, EyeOffIcon, HelpIcon, ImageIcon, LayersIcon, MessageIcon, SendIcon, ShieldIcon, TrashIcon, UsersIcon, SparklesIcon, LinkIcon,
@@ -203,6 +204,8 @@ function PendingList() {
             <Link to="/admin/rate" className="btn btn-small btn-op">일괄 평가 열기</Link>
           </div>
         </section>
+        {/* 6-203: 상대법 요청 관리 (092 전 DB면 그리지 않음) */}
+        <RequestAdmin champs={data?.champs} />
         {APPROVAL_ENABLED && <section className="section">
           <SectionHead icon={SendIcon} count={data?.pending.length}>승인 대기</SectionHead>
           {loading && <Loading />}

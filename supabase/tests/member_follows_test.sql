@@ -72,7 +72,7 @@ create function pg_temp.state(u uuid, m text) returns jsonb language plpgsql as 
 begin perform pg_temp.as_user(u); return public.member_follow_state(m); end $$;
 
 -- ===== 1. 모양·권한·함수 수 =====
-select t.ok('함수 수: 쓰기 105 → 107 / 첫 줄 검사 31 → 32 / 허용 목록 74 → 75 · 읽기 70 → 72(+ 084 member_pages_open · 085 all_builds_page = 74) (' || pg_temp.counts() || ')', pg_temp.counts() = '108/33/75/75');
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 함수 수: 쓰기 105 → 107 / 첫 줄 검사 31 → 32 / 허용 목록 74 → 75 · 읽기 70 → 72(+ 084 member_pages_open · 085 all_builds_page = 74) (' || pg_temp.counts() || ')', pg_temp.counts() = '114/35/79/78');
 select t.ok('권한: follow_member·unfollow_member·my_follows_page = 로그인만 / member_follow_state = 비로그인·로그인 / public 회수',
   has_function_privilege('authenticated', 'public.follow_member(uuid)', 'execute') and not has_function_privilege('anon', 'public.follow_member(uuid)', 'execute')
   and has_function_privilege('authenticated', 'public.unfollow_member(uuid)', 'execute') and not has_function_privilege('anon', 'public.unfollow_member(uuid)', 'execute')
@@ -98,10 +98,10 @@ select t.ok('표 잠금: member_follows·member_page_notices = RLS 켬 · 정책
 select t.ok('push_group: member_page_opened → notice(알림 설정 「공지」), 다른 종류는 그대로',
   public.push_group('member_page_opened') = 'notice' and public.push_group('notice_posted') = 'notice'
   and public.push_group('post_comment') = 'comments' and public.push_group('title_earned') is null);
-select t.ok('push_group 본문: 083 줄을 빼면 074 본문(2be75ed9…) 그대로 · push_wanted 본문(fa8eb83c…) 그대로',
-  md5(replace(replace((select prosrc from pg_proc where oid = 'public.push_group(text)'::regprocedure), E'\r', ''),
+select t.ok('push_group 본문: 083·092 줄을 빼면 074 본문(2be75ed9…) 그대로 · push_wanted 본문(fa8eb83c…) 그대로',
+  md5(replace(replace(replace((select prosrc from pg_proc where oid = 'public.push_group(text)'::regprocedure), E'\r', ''), E'\n    when p_kind in (''request_solved'') then ''requests''  -- 092 요청한 상대법에 빌드가 올라옴 (request_joined는 묶음 없음 = 휴대폰 알림 없음)', ''),
               E'\n    when p_kind in (''member_page_opened'') then ''notice''  -- 083 개인 페이지 열림 (알림 설정 「공지」)', '')) = '2be75ed999aa158e20557beda4db0814'
-  and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'fa8eb83cd5786a7155e5f2439917b04e');
+  and (select md5(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''request_solved'') then ''requests''  -- 092 요청한 상대법에 빌드가 올라옴 (request_joined는 묶음 없음 = 휴대폰 알림 없음)', ''), E'\n    when ''requests'' then\n      coalesce((select s.requests from public.push_settings s where s.user_id = p_user), true)  -- 092 요청한 상대법 완료', '')) from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'fa8eb83cd5786a7155e5f2439917b04e');
 
 -- ===== 2. 자동 알림: 넘어가는 순간 한 번 =====
 select pg_temp.one_by_one(:'B', 4);
@@ -406,8 +406,8 @@ alter table public.notifications add constraint notifications_kind_check check (
   'build_edited',
   'warning_received'));
 commit;
-select t.ok('되돌리기: 쓰기 105/31/74 · 읽기 71(085 포함, 089 뒤 72) · push_group 074 본문(2be75ed9…) · 표·트리거·허용 목록 줄 없음 (' || pg_temp.counts() || ')',
-  pg_temp.counts() = '106/32/74/72'
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 되돌리기: 쓰기 105/31/74 · 읽기 71(085 포함, 089 뒤 72) · push_group 074 본문(2be75ed9…) · 표·트리거·허용 목록 줄 없음 (' || pg_temp.counts() || ')',
+  pg_temp.counts() = '112/34/78/75'
   and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.push_group(text)'::regprocedure) = '2be75ed999aa158e20557beda4db0814'
   and to_regclass('public.member_follows') is null and to_regclass('public.member_page_notices') is null
   and not exists (select 1 from pg_trigger where tgname in ('member_follows_to_influencer', 'counters_member_page_notice', 'builds_member_page_notice', 'user_blocks_unfollow_member'))

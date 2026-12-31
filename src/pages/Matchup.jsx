@@ -38,6 +38,8 @@ import FollowButton from '../components/FollowButton';
 import { getFollowStatus } from '../api/follow';
 import { safeImport } from '../lib/chunkRecovery';
 import RelatedMatchups from '../components/RelatedMatchups';
+import { PairCancel, PairError, PairRequestButton, canShowRequest, usePairRequest } from '../components/RequestParts';
+import { REQ_TEXT, waitingText } from '../lib/requests';
 
 // 일찍 시작한 요청이 먼저 실패해도 처리 안 된 거부가 되지 않게 결과를 담아 두고, 원래 순서대로 풀어 본다
 const settle = (p) => Promise.resolve(p).then((value) => ({ value }), (error) => ({ error }));
@@ -262,9 +264,7 @@ export default function Matchup() {
         {builds.length === 0 ? (
           <>
             <p className="empty">공개된 빌드가 없습니다.</p>
-            <div className="actions">
-              <Link to={`${path}/build/new`} className="btn btn-primary" data-write data-ga-click="cta_click" data-ga-cta="matchup_new_build">+ 새 빌드</Link>
-            </div>
+            <EmptyBuildActions path={path} target={targetId} mine={counterId} />
           </>
         ) : (
           <BuildTabs builds={builds} selected={selected} onSelect={select} newTo={`${path}/build/new?from=${selected.id}`} />
@@ -323,6 +323,30 @@ export default function Matchup() {
       <DocComments counterRowId={data.matchup.counter.id} auth={auth} live preload={data.preload} prefill={say} />
       <RelatedMatchups target={target} mine={counter} /> {/* 6-186: 같은 상대를 이기는 다른 챔피언 + 챔피언 화면 링크 */}
     </article>
+  );
+}
+
+/**
+ * 빌드 0개 칸 (6-203): [+ 새 빌드] 옆에 요청 버튼(아직 없는 상대법 화면과 같은 조각).
+ * 요청 뒤에는 「요청함 ✓ · N명이 기다려요」 + [요청 취소]. 092 전 DB·빌드가 있음(차단한 작성자의 빌드만 남은 경우 등)이면 버튼 없음
+ */
+function EmptyBuildActions({ path, target, mine }) {
+  const pair = usePairRequest(target, mine);
+  const joined = canShowRequest(pair.info) && pair.info.request?.joined;
+  return (
+    <>
+      <div className="actions req-actions">
+        <Link to={`${path}/build/new`} className="btn btn-primary" data-write data-ga-click="cta_click" data-ga-cta="matchup_new_build">+ 새 빌드</Link>
+        <PairRequestButton pair={pair} />
+      </div>
+      {joined && (
+        <p className="req-joined-line">
+          <span className="req-joined-tag">{REQ_TEXT.joined} · {waitingText(pair.info.request.waiting)}</span>
+          <PairCancel pair={pair} />
+        </p>
+      )}
+      <PairError pair={pair} />
+    </>
   );
 }
 

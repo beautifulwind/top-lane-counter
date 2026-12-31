@@ -85,17 +85,17 @@ select t.ok('새 함수 2개: 아무도(anon·authenticated·public) 실행 못 
                   and not exists (select 1 from unnest(p.proacl) a where a::text like '=%')
                   and p.prosecdef and p.proconfig = array['search_path=""']) and count(*) = 2
     from pg_proc p where p.oid in ('public.grant_kept_titles(uuid, boolean)'::regprocedure, 'public.kept_titles_on_change()'::regprocedure)));
-select t.ok('068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 · 081 · 083 포함)', (
-  select count(*) = 108
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] 068 쓰기 함수 수: 107 / 첫 줄 검사 32 / 허용 목록 75 (080 · 081 · 083 포함)', (
+  select count(*) = 114
      and count(*) filter (where p.prosrc ~ '^\s*declare\s*\n\s*_can_write constant boolean := public\.assert_can_write\(\);'
-                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 33
+                             or p.prosrc ~ '^\s*begin\s*\n\s*perform public\.assert_can_write\(\);') = 35
      and count(*) filter (where exists (select 1 from public.restriction_exemptions e where e.kind = 'function'
-                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 75
+                                         and e.name = p.proname || '(' || oidvectortypes(p.proargtypes) || ')')) = 79
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
-select t.ok('[089 admin_member_activity 포함 +1 → 75][085 all_builds_page 포함 +1 → 74] 읽기 함수 73개 (075 뒤 66 + 079 my_following_cards + 080 my_champions·my_champion_builds + 082 champion_counters_page + 083 2개 + 084 member_pages_open)', (
-  select count(*) = 75 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+select t.ok('[092 상대법 요청: 쓰기 +6 · 검사 +2 · 허용 목록 +4 · 읽기 +3] [089 admin_member_activity 포함 +1 → 75][085 all_builds_page 포함 +1 → 74] 읽기 함수 73개 (075 뒤 66 + 079 my_following_cards + 080 my_champions·my_champion_builds + 082 champion_counters_page + 083 2개 + 084 member_pages_open)', (
+  select count(*) = 78 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and p.provolatile in ('s', 'i') and p.prorettype <> 'trigger'::regtype
      and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))));
 select t.ok('트리거 2개(077에서 edit_proposals_kept_titles 삭제): deferrable initially deferred, 지우기에는 반응 안 함', (
@@ -111,9 +111,9 @@ select t.ok('sync_rewards: 090 지문(076 줄 + 090 장군 조건), 076 줄만 �
          from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure) = 'c958ea38d189d074e9410c79e7f9da00'
   and (select pg_get_function_result(oid) = 'void' and prosecdef and proconfig = array['search_path=""'] and array_to_string(proacl, ',') = 'postgres=X/postgres'
          from pg_proc where oid = 'public.sync_rewards(uuid, boolean)'::regprocedure));
-select t.ok('push_group(083 줄 뺌)·push_wanted 본문은 074 그대로, title_earned·title_revoked는 묶음 없음',
-  (select md5(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''member_page_opened'') then ''notice''  -- 083 개인 페이지 열림 (알림 설정 「공지」)', '')) from pg_proc where oid = 'public.push_group(text)'::regprocedure) = '2be75ed999aa158e20557beda4db0814'
-  and (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'fa8eb83cd5786a7155e5f2439917b04e'
+select t.ok('push_group(083·092 줄 뺌)·push_wanted(092 줄 뺌)·push_wanted 본문은 074 그대로, title_earned·title_revoked는 묶음 없음',
+  (select md5(replace(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''request_solved'') then ''requests''  -- 092 요청한 상대법에 빌드가 올라옴 (request_joined는 묶음 없음 = 휴대폰 알림 없음)', ''), E'\n    when ''requests'' then\n      coalesce((select s.requests from public.push_settings s where s.user_id = p_user), true)  -- 092 요청한 상대법 완료', ''), E'\n    when p_kind in (''member_page_opened'') then ''notice''  -- 083 개인 페이지 열림 (알림 설정 「공지」)', '')) from pg_proc where oid = 'public.push_group(text)'::regprocedure) = '2be75ed999aa158e20557beda4db0814'
+  and (select md5(replace(replace(replace(prosrc, E'\r', ''), E'\n    when p_kind in (''request_solved'') then ''requests''  -- 092 요청한 상대법에 빌드가 올라옴 (request_joined는 묶음 없음 = 휴대폰 알림 없음)', ''), E'\n    when ''requests'' then\n      coalesce((select s.requests from public.push_settings s where s.user_id = p_user), true)  -- 092 요청한 상대법 완료', '')) from pg_proc where oid = 'public.push_wanted(uuid, text)'::regprocedure) = 'fa8eb83cd5786a7155e5f2439917b04e'
   and public.push_group('title_earned') is null and public.push_group('title_revoked') is null);
 select t.ok('fixtures 빌드(작성자 없음)에는 칭호를 주지 않음', not exists (select 1 from public.user_titles where user_id is null));
 

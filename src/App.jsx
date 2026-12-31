@@ -71,6 +71,7 @@ const Following = lazyPage(() => import('./pages/Following')); // 050 팔로우 
 const AllBuilds = lazyPage(() => import('./pages/AllBuilds')); // 6-81 전체 빌드 목록 (첫 화면 빌드 수 배지)
 const Influencers = lazyPage(() => import('./pages/Influencers')); // 1-B1 전체 장인 목록
 const MyLists = lazyPage(() => import('./pages/MyLists')); // 6-82 내 목록 (저장한 빌드·팔로우한 장인)
+const Requests = lazyPage(() => import('./pages/Requests')); // 6-203 상대법 요청 (noindex)
 const Resubmit = lazyPage(() => import('./pages/Resubmit'));
 const ResubmitBuild = lazyPage(() => import('./pages/ResubmitBuild'));
 const Privacy = lazyPage(() => import('./pages/Privacy'));
@@ -156,6 +157,7 @@ export function AppRoutes() {
           <Route path="following" element={<Following />} />
           <Route path="builds" element={<AllBuilds />} />
           <Route path="lists" element={<MyLists />} />
+          <Route path="requests" element={<Requests />} />
           <Route path="influencers" element={<Influencers />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="inquiries" element={<Inquiries />} />

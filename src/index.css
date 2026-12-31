@@ -2131,3 +2131,102 @@ a.member-link:hover .user-nick, a.member-link:focus-visible .user-nick { text-de
   .rate-form { flex-wrap: wrap; }
   .rate-form .trust-slider { flex-basis: 100%; }
 }
+
+/* 상대법 요청 (SPEC 6-203): 요청 줄(홈·/requests) · 쌍 하나의 요청 버튼(빌드 0개·아직 없는 상대법) · 신고 시트 · 운영자 관리 */
+.req-head { flex-wrap: nowrap; justify-content: space-between; gap: var(--gap-sm); }
+.req-head .section-title { min-width: 0; flex-wrap: nowrap; word-break: keep-all; }
+.req-head .title-icon { flex: none; }
+@media (max-width: 420px) { .req-head .section-title { font-size: var(--fs-lg); } }
+.req-count { color: var(--muted); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.req-all {
+  flex: none; display: inline-flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--gap-2xs);
+  color: var(--muted); font-size: var(--fs-sm); white-space: nowrap;
+}
+.req-list { display: flex; flex-direction: column; gap: var(--gap-sm); margin: 0; padding: 0; list-style: none; }
+.req-row {
+  display: flex; align-items: center; gap: var(--gap-sm); min-width: 0; padding: var(--gap-sm) var(--gap-sm) var(--gap-sm) 0;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper);
+}
+.req-main {
+  display: flex; align-items: center; gap: var(--gap-md); flex: 1 1 auto; min-width: 0; min-height: var(--tap-min);
+  padding-left: var(--gap-md); color: var(--text); text-decoration: none;
+}
+.req-main:hover { text-decoration: none; }
+.req-main:hover .req-pair, .req-main:focus-visible .req-pair { text-decoration: underline; }
+.req-champs { display: inline-flex; align-items: center; flex: none; }
+.req-ico { width: 32px; height: 32px; border-radius: 50%; box-sizing: border-box; flex: none; border: 2px solid var(--paper); }
+.req-ico.missing { background: var(--placeholder); }
+.req-champs .req-ico + .req-ico { margin-left: -8px; }
+.req-text { display: flex; flex-direction: column; gap: var(--gap-2xs); min-width: 0; }
+.req-pair { min-width: 0; font-weight: var(--fw-medium); line-height: var(--lh-snug); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.req-meta { color: var(--muted); font-size: var(--fs-xs); line-height: var(--lh-snug); word-break: keep-all; } /* 좁은 폰: 「3명이 기다려요 · 12월 3일 요청」이 잘리지 않고 두 줄로 */
+.req-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--gap-xs); border-radius: 50%; background: var(--trust-c3); vertical-align: middle; } /* 6-204 토큰 체계의 초록 (신뢰도 정지점 75와 같은 색) */
+.req-row.is-done .req-meta { color: var(--text-soft); }
+.req-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--gap-xs); max-width: 60%; }
+.req-side .btn { min-height: var(--tap-min); white-space: nowrap; }
+.btn.req-join { border-color: var(--brand); background: transparent; color: var(--brand-dark); }
+.btn.req-joined { border-color: var(--soft-line); background: var(--soft); color: var(--brand-light); }
+.req-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--gap-xs); }
+.req-confirm-q { width: 100%; text-align: right; font-size: var(--fs-xs); color: var(--text-soft); }
+.req-side .req-error { margin: 0; font-size: var(--fs-xs); text-align: right; }
+.req-more { flex: none; width: var(--tap-min); height: var(--tap-min); font-size: var(--fs-lg); color: var(--muted); }
+.req-row.has-menu { flex-wrap: wrap; row-gap: 0; } /* /requests: 「⋯」가 있는 줄은 이름 칸 + ⋯ 윗줄, 버튼은 아랫줄 오른쪽 */
+.req-row.has-menu .req-main { flex: 1 1 calc(100% - 64px); }
+.req-row.has-menu .req-more { order: 1; }
+.req-row.has-menu .req-side { order: 2; margin-left: auto; max-width: none; }
+.req-more-row { display: flex; justify-content: center; margin-top: var(--gap-md); }
+.req-home-empty { margin: 0 0 var(--gap-section); }
+.req-home-empty-link {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--gap-sm); min-height: var(--tap-min);
+  padding: var(--gap-sm) var(--gap-md); border: 1px dashed var(--line-hover); border-radius: var(--radius); color: var(--text-soft);
+}
+.req-home-empty-link:hover { text-decoration: none; border-color: var(--brand); color: var(--text); }
+/* 쌍 하나의 요청 버튼: [상대법 작성하기]·[+ 새 빌드] 옆, 좁으면 아래로 쌓인다 */
+.req-actions { display: flex; flex-wrap: wrap; gap: var(--gap-sm); }
+.btn.req-ask { min-height: var(--control-h); border-color: var(--brand); background: transparent; color: var(--brand-dark); }
+@media (max-width: 380px) { .req-actions > .btn { flex: 1 1 100%; justify-content: center; } }
+.req-cancel-row { display: flex; justify-content: flex-end; }
+.req-cancel {
+  min-height: var(--tap-min); padding: 0 var(--gap-2xs); border: 0; background: none; cursor: pointer;
+  color: var(--muted); font: inherit; font-size: var(--fs-sm); text-decoration: underline;
+}
+.req-done-text { color: var(--text); font-weight: var(--fw-medium); }
+.req-joined-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-sm); margin: var(--gap-sm) 0 0; }
+.req-joined-tag {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--gap-md); border: 1px solid var(--soft-line);
+  border-radius: var(--radius-pill); background: var(--soft); color: var(--brand-light); font-size: var(--fs-sm); font-weight: var(--fw-bold);
+}
+.req-error { margin-top: var(--gap-sm); }
+/* /requests */
+.req-ask-box { padding: var(--pad-card); border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.req-ask-box .section-title { font-size: var(--fs-lg); margin-bottom: var(--gap-md); }
+.req-pick-row { display: flex; align-items: center; gap: var(--gap-sm); margin-bottom: var(--gap-md); }
+.req-vs { flex: none; color: var(--muted); font-weight: var(--fw-bold); }
+.req-slot {
+  display: flex; align-items: center; gap: var(--gap-sm); flex: 1 1 0; min-width: 0; min-height: 56px; padding: var(--gap-sm);
+  border: 1px solid var(--line-hover); border-radius: var(--radius-sm); background: var(--field); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.req-slot:hover { border-color: var(--brand); }
+.req-slot-ico { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.req-slot-plus { display: inline-flex; align-items: center; justify-content: center; border: 2px dashed var(--brand); color: var(--brand); font-size: var(--fs-xl); box-sizing: border-box; }
+.req-slot-text { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-bold); }
+.req-slot-text small { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-medium); }
+.req-has-builds { margin: 0; color: var(--text-soft); }
+.req-sheet { display: flex; flex-direction: column; gap: var(--gap-sm); }
+.req-reasons { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--gap-2xs); }
+.req-detail { width: 100%; box-sizing: border-box; padding: var(--gap-sm); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--field); color: var(--text); font: inherit; font-size: var(--fs-md); }
+@media (max-width: 600px) {
+  .dialog-backdrop.sheet.req-sheet-back { align-items: flex-end; padding: calc(var(--gutter) + env(safe-area-inset-top)) 0 0; }
+  .req-sheet-back .req-sheet { max-width: none; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; padding-bottom: calc(var(--pad-card) + env(safe-area-inset-bottom)); }
+}
+/* 운영자 관리 */
+.req-red-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 var(--gap-xs);
+  border-radius: var(--radius-pill); background: var(--alert); color: var(--on-alert); font-size: var(--fs-xs); font-weight: var(--fw-black);
+}
+.req-admin-row { padding: var(--gap-md) 0; }
+.req-admin-pair { display: flex; align-items: center; gap: var(--gap-sm); margin: 0 0 var(--gap-xs); font-weight: var(--fw-bold); }
+.req-fold-tag { padding: 0 var(--gap-sm); border: 1px solid var(--warn-line); border-radius: var(--radius-tag); background: var(--warn-soft); color: var(--warn-light); font-size: var(--fs-xs); }
+.req-admin-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--gap-xs) var(--gap-md); margin: 0 0 var(--gap-sm); font-size: var(--fs-sm); }
+.req-admin-facts dt { color: var(--muted); font-size: var(--fs-xs); }
+.req-admin-facts dd { margin: 0; overflow-wrap: anywhere; }

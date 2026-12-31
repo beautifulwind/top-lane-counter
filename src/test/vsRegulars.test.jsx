@@ -39,7 +39,8 @@ test('상대 3명: 겹치면 레넥톤 → 모데카이저 → 볼리베어로 �
 });
 
 test('비어 있을 때: 홈 맨 위(6-198에서 인기 빌드 top3를 없앴다), 상대 챔피언 앞, 안내 문구·카드 3장', async () => {
-  expect(HOME_SECTIONS.indexOf('vsRegulars')).toBe(0);
+  expect(HOME_SECTIONS.indexOf('vsRegulars')).toBe(1); // [6-203] 맨 앞은 「고수를 기다리는 상대법」(requests)
+  expect(HOME_SECTIONS[0]).toBe('requests');
   expect(HOME_SECTIONS.indexOf('vsRegulars')).toBeLessThan(HOME_SECTIONS.indexOf('champions'));
   start();
   const sec = await section();
@@ -68,7 +69,7 @@ test('+ → 상대법이 없으면 안내 화면 → 작성하러 가기(로그�
   choose('가렌');
   expect(await screen.findByRole('heading', { level: 1, name: '가렌 vs 다리우스' })).toBeDefined();
   expect(where()).toBe('/matchup/missing?target=Darius&mine=Garen');
-  const write = screen.getByRole('link', { name: '작성하러 가기' });
+  const write = screen.getByRole('link', { name: '상대법 작성하기' }); // [6-203] 「작성하러 가기」 → 「상대법 작성하기」 (옆에 요청 버튼)
   expect(write.getAttribute('href')).toBe('/matchup/new?target=Darius&mine=Garen');
   fireEvent.click(write);
   expect(await screen.findByRole('heading', { name: '로그인 · 가입' })).toBeDefined();
