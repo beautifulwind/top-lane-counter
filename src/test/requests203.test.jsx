@@ -320,6 +320,14 @@ test('/requests 내 요청 탭: 기다리는 것(요청함 ✓) 먼저, 완료�
   expect(await screen.findByText(REQ_TEXT.loginMine)).toBeDefined();
 });
 
+test('CSS: 「완료」 초록 점은 6-204 토큰 체계의 초록(--trust-c3) — 없어진 --zone-* 색을 쓰지 않는다', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync('src/index.css', 'utf8');
+  const req = css.slice(css.indexOf('/* 상대법 요청 (SPEC 6-203)'));
+  expect(req).toMatch(/\.req-dot \{[^}]*background: var\(--trust-c3\);/);
+  expect(req).not.toMatch(/--zone-/);
+});
+
 test('/requests: 092 전 DB면 「준비하고 있습니다」 한 줄', async () => {
   fakeRequestsMissing();
   start('/requests');
