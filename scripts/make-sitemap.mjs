@@ -5,6 +5,6 @@ import { loadEnv } from 'vite';
 import { makeSitemap } from './sitemap.mjs';
 
 const env = loadEnv('production', process.cwd(), 'VITE_');
-const { xml, champions, matchups } = await makeSitemap({ url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY });
+const { xml, champions, matchups, thin } = await makeSitemap({ url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY });
 writeFileSync(new URL('../public/sitemap.xml', import.meta.url), xml);
-console.log(`sitemap.xml: 홈 1 + 챔피언 ${champions} + 상대법 ${matchups} = ${1 + champions + matchups}개`);
+console.log(`sitemap.xml: 홈 1 + 챔피언 ${champions}(기준 미달로 뺀 ${thin}) + 상대법 ${matchups} = ${1 + champions + matchups}개`);

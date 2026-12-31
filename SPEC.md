@@ -3550,3 +3550,12 @@ RLS 원칙:
 - **sitemap**: 홈 → /about·/guide·/contact → 가이드 글 5개 → 챔피언 → 상대법 (`scripts/sitemap.mjs` `GUIDE_PATHS`, 저장소 `public/sitemap.xml`에도 5줄). 푸터 → /guide → 글 5편 → 글끼리·목록으로 닿는다.
 - **배포 뒤 점검**: `scripts/check-prerendered-text.mjs` FIXED에 `/guide/laning-basics`(500자 이상) 추가 → 대표 주소 21개(없는 주소 404 포함 22번 요청).
 - 시험 `content208.test.jsx`(원문 지문·화면 본문=원문·원본 HTML·sitemap·404·폴백 no-store·점검 주소) + `content207`·`seo142` 갱신. 앱(Capacitor)은 같은 웹 코드를 쓰며 앱 파일은 건드리지 않았다.
+
+### 6-209. 얇은 챔피언 화면 noindex·sitemap 제외 (2026-12-31, 브랜치 thin-champ-1, 웹만 · DB·앱 변경 없음) — 애드센스 재신청(1월 말) 준비
+- **기준 상수 한 곳** `src/lib/seoText.js` `MIN_COUNTERS_FOR_INDEX = 2` + `isThinChampion(total)`. 공개 상대법이 이 수 미만인 챔피언 화면(`/champion/X`)은 원본 HTML 응답에 `X-Robots-Tag: noindex`(`html.js` championPage, 전엔 0개일 때만)가 붙고, `scripts/sitemap.mjs` `buildSitemap`도 같은 상수로 그 챔피언을 sitemap에서 뺀다 → 둘이 어긋나지 않는다(noindex 페이지가 sitemap에 남지 않음).
+- **상대법 화면(`/champion/X/counter/Y`)은 그대로** 색인 대상·sitemap 포함. 챔피언 화면이 빠져도 영향 없음.
+- **조회 실패(상대법 수를 모름)는 noindex를 붙이지 않는다**(`isThinChampion`이 수가 없으면 false) — 잠깐 실패로 색인에서 빠지지 않게. 폴백 본문 동작 그대로.
+- **화면·링크·앱 동작·제목·본문 변경 없음**(noindex 헤더와 sitemap 줄만). 상대법이 늘어 기준에 닿으면 noindex는 보관값(10분) 뒤 저절로 풀리고, sitemap은 다음 배포 때 갱신된다.
+- `buildSitemap` 반환에 `thin`(기준 미달로 뺀 챔피언 수) 추가, `npm run sitemap` 로그에 표시. 저장소의 대체 `public/sitemap.xml`도 같은 기준으로 챔피언 22줄 정리(상대법 줄은 그대로).
+- 배포 뒤 점검(`check-prerendered-text.mjs`)의 챔피언 기준 40자는 그대로 — sitemap에는 상대법 2개 이상 챔피언만 남아 실측 최소가 60자 남짓(더 여유).
+- 시험 `thin209.test.jsx`(상수·0/1/2/3개 noindex·조회 실패·sitemap 포함/제외·두 곳 일치·대체 sitemap) + `seo142` 갱신. 운영 실측(2026-12-31): 챔피언 57 → 색인 35 · 제외 22.

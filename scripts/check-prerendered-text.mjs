@@ -12,7 +12,7 @@ export const FIXED = [
   ['/', 300], ['/about', 700], ['/guide', 700], ['/contact', 600], ['/guide/laning-basics', 500], ['/privacy', 5000], ['/terms', 3000],
   ['/builds', 150], ['/influencers', 120], ['/board', 120],
 ];
-export const CHAMPION_MIN = 40; // 상대법이 1개뿐인 챔피언은 60자 남짓 (빈 껍데기는 0자)
+export const CHAMPION_MIN = 40; // sitemap에는 상대법 2개 이상(6-209)인 챔피언만 있다 — 실측 최소 60자 남짓 (빈 껍데기는 0자)
 export const MATCHUP_MIN = 200;
 export const PICK = 5;
 

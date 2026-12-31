@@ -1,7 +1,7 @@
-// sitemap.xml 내용 (SPEC 6-179): 홈 + 공개 상대법이 있는 챔피언 화면 + 공개 상대법 화면. 주소는 canonical과 같다(?build= 없음).
+// sitemap.xml 내용 (SPEC 6-179): 홈 + 공개 상대법이 MIN_COUNTERS_FOR_INDEX개 이상인 챔피언 화면(6-209) + 공개 상대법 화면. 주소는 canonical과 같다(?build= 없음).
 // 빌드할 때(vite.config.js의 liveSitemap)와 `npm run sitemap`(public/sitemap.xml 갱신)이 같이 쓴다.
 // 비로그인도 읽는 공개 줄만 읽는다(anon 키 + RLS). 쓰기는 하지 않는다.
-import { canonicalUrl } from '../src/lib/seoText.js';
+import { MIN_COUNTERS_FOR_INDEX, canonicalUrl } from '../src/lib/seoText.js';
 import { GUIDE_PATHS } from '../src/data/guides.js';
 
 export const PAGE = 1000; // Supabase 한 번 응답 상한
@@ -33,12 +33,17 @@ export { GUIDE_PATHS };
 
 export function buildSitemap(rows) {
   const pairs = rows.filter((r) => ID.test(r.target_champion) && ID.test(r.counter_champion));
-  const champions = [...new Set(pairs.map((r) => `/champion/${r.target_champion}`))].sort();
+  // 6-209: 챔피언 화면은 공개 상대법이 MIN_COUNTERS_FOR_INDEX개 이상일 때만 (미달이면 화면이 noindex — src/prerender/html.js와 같은 상수). 상대법 화면은 그대로 모두 넣는다
+  const count = new Map();
+  for (const r of pairs) count.set(r.target_champion, (count.get(r.target_champion) ?? 0) + 1);
+  const all = [...count.keys()].sort();
+  const champions = all.filter((id) => count.get(id) >= MIN_COUNTERS_FOR_INDEX).map((id) => `/champion/${id}`);
   const matchups = [...new Set(pairs.map((r) => `/champion/${r.target_champion}/counter/${r.counter_champion}`))].sort();
   const lines = ['/', ...INFO_PATHS, ...GUIDE_PATHS, ...champions, ...matchups].map((p) => `  <url><loc>${canonicalUrl(p)}</loc></url>`);
   return {
     xml: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join('\n')}\n</urlset>\n`,
     champions: champions.length,
+    thin: all.length - champions.length, // 기준 미달로 뺀 챔피언 수
     matchups: matchups.length,
   };
 }

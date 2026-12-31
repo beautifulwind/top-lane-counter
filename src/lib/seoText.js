@@ -60,6 +60,14 @@ export function canonicalUrl(pathname) {
 // 회원이 쓴 글(한 줄 결론 등)은 설명에 넣지 않는다.
 export const seoProps = ({ title, description }) => ({ 'data-page-title': title, 'data-page-desc': description });
 
+/**
+ * 6-209 챔피언 화면을 검색에 내보내는 최소 공개 상대법 수. 이보다 적은 챔피언 화면은 noindex(src/prerender/html.js)이고 sitemap에서도 빠진다(scripts/sitemap.mjs).
+ * 기준을 바꿀 때는 이 값 하나만 고친다. 상대법 화면(/champion/X/counter/Y)에는 적용하지 않는다.
+ */
+export const MIN_COUNTERS_FOR_INDEX = 2;
+/** 공개 상대법 수 total이 기준에 못 미치는가 (null·undefined = 수를 모름 → false: 조회 실패로 색인에서 빠지지 않게) */
+export const isThinChampion = (total) => Number.isFinite(total) && total < MIN_COUNTERS_FOR_INDEX;
+
 /** 챔피언 화면. count = 공개 상대법 수 (검색 중이라 전체 수를 모르면 null, 0 = 아직 없음) */
 export function championSeo(name, count = null) {
   if (count === 0) return {

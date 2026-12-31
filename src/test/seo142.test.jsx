@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AppRoutes } from '../App';
 import { fakeFetch } from './fakeDdragon';
-import { DEFAULT_DESCRIPTION, SITE_ORIGIN, canonicalUrl, championSeo, matchupSeo } from '../lib/seo';
+import { DEFAULT_DESCRIPTION, MIN_COUNTERS_FOR_INDEX, SITE_ORIGIN, canonicalUrl, championSeo, matchupSeo } from '../lib/seo';
 import { pageTitle } from '../lib/pageTitle';
 import { SITE_SEO_NAME } from '../lib/legal';
 import { liveSitemap } from '../../vite.config.js';
@@ -47,8 +47,10 @@ test('sitemap.xml: 홈 + 상대법이 있는 챔피언 + 상대법 화면, canon
     expect(u).toMatch(new RegExp(`^${SITE_ORIGIN}/champion/[A-Za-z0-9]+(/counter/[A-Za-z0-9]+)?$`));
     expect(canonicalUrl(new URL(u).pathname)).toBe(u);
   }
-  // 챔피언 화면은 상대법이 있는 챔피언만, 빠짐없이
-  expect(locs.slice(1).filter((u) => !u.includes('/counter/'))).toEqual([...new Set(matchups.map((u) => u.split('/counter/')[0]))]);
+  // 챔피언 화면은 공개 상대법이 MIN_COUNTERS_FOR_INDEX개 이상인 챔피언만, 빠짐없이 (6-209)
+  const per = new Map();
+  for (const u of matchups) per.set(u.split('/counter/')[0], (per.get(u.split('/counter/')[0]) ?? 0) + 1);
+  expect(locs.slice(1).filter((u) => !u.includes('/counter/'))).toEqual([...per].filter(([, n]) => n >= MIN_COUNTERS_FOR_INDEX).map(([u]) => u));
 });
 
 test('사이트맵 만들기: 챔피언은 한 번씩, 이상한 id는 빼고, 1000줄이 넘으면 이어 받는다', async () => {
@@ -56,9 +58,11 @@ test('사이트맵 만들기: 챔피언은 한 번씩, 이상한 id는 빼고, 1
     { target_champion: 'Fiora', counter_champion: 'Sett' }, { target_champion: 'Fiora', counter_champion: 'Gwen' },
     { target_champion: 'Sett', counter_champion: 'Fiora' }, { target_champion: 'A<b', counter_champion: 'Gwen' },
   ]);
-  expect(made).toMatchObject({ champions: 2, matchups: 3 });
+  expect(made).toMatchObject({ champions: 1, thin: 1, matchups: 3 }); // 6-209: Sett(상대법 1개)는 챔피언 화면만 빠지고 상대법 화면은 그대로
   expect(made.xml).toContain(`<loc>${SITE_ORIGIN}/champion/Fiora/counter/Sett</loc>`);
   expect(made.xml).not.toContain('A<b');
+  expect(made.xml).toContain(`<loc>${SITE_ORIGIN}/champion/Fiora</loc>`);
+  expect(made.xml).not.toContain(`<loc>${SITE_ORIGIN}/champion/Sett</loc>`);
   const row = { target_champion: 'Fiora', counter_champion: 'Sett' };
   const get = vi.fn(async (u) => ({ ok: true, json: async () => (u.includes('offset=0') ? Array(PAGE).fill(row) : [row]) }));
   expect(await fetchMatchups({ url: 'https://db.test', key: 'k', fetch: get })).toHaveLength(PAGE + 1);

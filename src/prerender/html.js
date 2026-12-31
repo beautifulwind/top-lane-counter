@@ -5,7 +5,7 @@ import { INFLUENCER_KINDS } from '../lib/nickname.js';
 import { matchupTitle } from '../lib/josa.js';
 import {
   DEFAULT_DESCRIPTION, SITE_ORIGIN, canonicalUrl, championSeo, matchupHeading, matchupSeo, championAliasLine, matchupAliasLine,
-  CHAMPION_HUB_LINK, HOME_BUILDS_LINK, HOME_FAQ, HOME_FAQ_TITLE, HOME_H1, HOME_HUB_TITLE, HOME_LEAD, HOME_MATCHUPS_TITLE, homeJsonLd, relatedMore, relatedTitle,
+  CHAMPION_HUB_LINK, HOME_BUILDS_LINK, HOME_FAQ, HOME_FAQ_TITLE, HOME_H1, HOME_HUB_TITLE, HOME_LEAD, HOME_MATCHUPS_TITLE, homeJsonLd, isThinChampion, relatedMore, relatedTitle,
 } from '../lib/seoText.js';
 import { matchupHref } from '../lib/popularMatchups.js';
 import { compareTrust } from '../lib/trust.js';
@@ -97,7 +97,7 @@ export function championPage(champ, list, champs) {
     title: withSite(seo.title),
     description: seo.description,
     path,
-    noindex: list?.total === 0,
+    noindex: isThinChampion(list?.total), // 6-209: 공개 상대법이 MIN_COUNTERS_FOR_INDEX개 미만 (조회 실패 = list null → 붙이지 않는다)
     jsonLd: breadcrumb([[`${champ.name} 상대법`, path]]),
     // 6-207: 목록을 못 받으면 빈 껍데기 대신 제목·설명·길잡이만 (noindex는 붙이지 않는다)
     body: `<article><nav class="crumbs"><a href="/">홈</a> › ${esc(champ.name)}</nav>`
