@@ -25,6 +25,13 @@ export function Since({ v, children }) {
   return at >= 0 && shownIdx >= at ? children : null;
 }
 
+/** v판(시행일) 전 판에서만 보이는 부분 (v판에서 바뀐 문장의 예전 모습 — 앞 판은 한 글자도 안 바뀐다). 보고 있는 판이 v판 이후면 그리지 않는다 */
+export function Before({ v, children }) {
+  const { versions, shownIdx } = useContext(VersionContext);
+  const at = versions.indexOf(v);
+  return at >= 0 && shownIdx < at ? children : null;
+}
+
 /**
  * 판 안내 상자 (제목 아래):
  *  - 현행 판을 보는데 더 새 판이 있으면: 「○○부터 새 판이 시행됩니다」 + 바뀐 내용 + [시행 예정 판 미리 보기].

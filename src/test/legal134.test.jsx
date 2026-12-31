@@ -21,17 +21,18 @@ const page = async (path, heading) => {
   return squash(document.querySelector('article.legal').textContent);
 };
 
-test('시행일 2026-12-02 — 약관은 그 판 하나, 방침은 6-198의 2026-12-30판이 뒤에 있다', async () => {
+test('시행일 2026-12-02 — 첫 판, 뒤에 방침 12-30판(6-198)과 방침·약관 12-31판(6-205)', async () => {
   expect(LEGAL.effectiveDate).toBe('2026-12-02');
   expect(LEGAL.privacyEffectiveDate).toBe('2026-12-02');
-  expect(LEGAL.revisions).toEqual([]);
-  expect(legalVersions('privacy')).toEqual(['2026-12-02', '2026-12-30']);
-  expect(legalVersions('terms')).toEqual(['2026-12-02']);
+  expect(LEGAL.revisions).toEqual(['2026-12-31']);
+  expect(legalVersions('privacy')).toEqual(['2026-12-02', '2026-12-30', '2026-12-31']);
+  expect(legalVersions('terms')).toEqual(['2026-12-02', '2026-12-31']);
   for (const [path, name] of [['/privacy', '개인정보처리방침'], ['/terms', '이용약관']]) {
     const t = await page(path, name);
     expect(t).toContain('시행일: 2026-12-02');
-    if (name === '이용약관') expect(screen.queryByRole('note', { name: '판 안내' })).toBeNull();
-    else expect(screen.getByRole('note', { name: '판 안내' }).textContent).toContain('2026-12-30부터 새 판이 시행됩니다.');
+    const box = screen.getByRole('note', { name: '판 안내' }).textContent;
+    expect(box).toContain('2026-12-31부터 새 판이 시행됩니다.');
+    if (name === '개인정보처리방침') expect(box).toContain('2026-12-30부터 새 판이 시행됩니다.');
     cleanup();
   }
 });
