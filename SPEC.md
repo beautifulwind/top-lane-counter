@@ -3559,3 +3559,11 @@ RLS 원칙:
 - `buildSitemap` 반환에 `thin`(기준 미달로 뺀 챔피언 수) 추가, `npm run sitemap` 로그에 표시. 저장소의 대체 `public/sitemap.xml`도 같은 기준으로 챔피언 22줄 정리(상대법 줄은 그대로).
 - 배포 뒤 점검(`check-prerendered-text.mjs`)의 챔피언 기준 40자는 그대로 — sitemap에는 상대법 2개 이상 챔피언만 남아 실측 최소가 60자 남짓(더 여유).
 - 시험 `thin209.test.jsx`(상수·0/1/2/3개 noindex·조회 실패·sitemap 포함/제외·두 곳 일치·대체 sitemap) + `seo142` 갱신. 운영 실측(2026-12-31): 챔피언 57 → 색인 35 · 제외 22.
+
+### 6-210. 앱 1.6.0 빌드 준비 (2027-01-01, 브랜치 app-160, 앱 버전만 · DB·version.json 변경 없음)
+- **버전(전 → 후)**: Android `versionName` "1.5.3" → "1.6.0", `versionCode`(저장소) 12 → 13. Codemagic이 max(빌드 번호, 저장소 + 1)로 올려 14 이상이 나간다(Play 1.5.3은 13 이상). iOS `MARKETING_VERSION` 1.5.3 → 1.6.0(Debug·Release 두 줄), `CURRENT_PROJECT_VERSION`(저장소 2)은 그대로 — 빌드 번호는 Codemagic이 TestFlight 최신 + 1. package.json `version`(0.1.0)·capacitor.config.json·codemagic.yaml 그대로.
+- **앱에 들어가는 것(1.5.3 이후 main)**: 신뢰도 막대·추천순/최신순(6-198~6-204), 상대법 요청 `/requests`·알림 설정 「요청한 상대법」(6-203), 정보 페이지 `/about`·`/guide`·`/contact`·가이드 글 5편·푸터 링크(6-207·6-208), 방침·약관 2026-12-30/12-31판(6-205). 모두 앱 안 라우터(App.jsx) 화면이라 앱에서도 그대로 열린다. noindex·sitemap·원본 HTML은 서버(Functions·_headers) 쪽이라 앱과 관계없다.
+- **휴대폰 알림**: 「요청한 상대법」 완료(request_solved)는 같은 Edge Function `web-push`가 웹 구독과 앱 기기 토큰(APNs·FCM) 모두로 보낸다(push_wanted = 웹 구독 또는 앱 토큰). 누르면 상대법 화면 주소로 이동. 앱 코드 변경 없음 — 서버에 web-push 새 코드가 배포돼 있어야 한다.
+- **광고**: index.html에는 애드센스 소유 확인 메타 태그만, 광고 스크립트 없음(adsenseMeta 시험). 빌드된 앱 파일에도 없음.
+- **챔피언 요약본**(16.23.1): 처음 그리기용. 새 패치·새 챔피언은 앱이 Data Dragon에서 받아 더하므로 27.1 때 앱을 다시 낼 필요는 없다(docs/patch-checklist.md).
+- 출시 노트 초안 `docs/release-notes-1.6.0.md`. `appUpdate` 시험은 저장소 버전 검사만 1.6.0·versionCode ≥ 13으로, version.json 기대값(1.5.3)은 그대로.
