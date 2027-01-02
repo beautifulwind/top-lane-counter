@@ -39,9 +39,9 @@ test('상대 3명: 겹치면 레넥톤 → 모데카이저 → 볼리베어로 �
 });
 
 test('비어 있을 때: 홈 맨 위(6-198에서 인기 빌드 top3를 없앴다), 상대 챔피언 앞, 안내 문구·카드 3장', async () => {
-  expect(HOME_SECTIONS.indexOf('vsRegulars')).toBe(1); // [6-203] 맨 앞은 「고수를 기다리는 상대법」(requests)
-  expect(HOME_SECTIONS[0]).toBe('requests');
-  expect(HOME_SECTIONS.indexOf('vsRegulars')).toBeLessThan(HOME_SECTIONS.indexOf('champions'));
+  expect(HOME_SECTIONS.indexOf('vsRegulars')).toBe(3); // [6-214] 허브(champions)·제목 줄(title) 다음 requests, 그다음 vsRegulars
+  expect(HOME_SECTIONS.indexOf('requests')).toBe(2);
+  expect(HOME_SECTIONS.indexOf('vsRegulars')).toBeGreaterThan(HOME_SECTIONS.indexOf('champions')); // [6-214] 허브가 위
   start();
   const sec = await section();
   expect(sec.textContent).toContain(VS_GUIDE_EMPTY);

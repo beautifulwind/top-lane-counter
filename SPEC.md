@@ -3567,3 +3567,13 @@ RLS 원칙:
 - **광고**: index.html에는 애드센스 소유 확인 메타 태그만, 광고 스크립트 없음(adsenseMeta 시험). 빌드된 앱 파일에도 없음.
 - **챔피언 요약본**(16.23.1): 처음 그리기용. 새 패치·새 챔피언은 앱이 Data Dragon에서 받아 더하므로 27.1 때 앱을 다시 낼 필요는 없다(docs/patch-checklist.md).
 - 출시 노트 초안 `docs/release-notes-1.6.0.md`. `appUpdate` 시험은 저장소 버전 검사만 1.6.0·versionCode ≥ 13으로, version.json 기대값(1.5.3)은 그대로.
+
+### 6-214. 홈 「챔피언별 롤 상대법 모음」을 맨 위로 (2027-01-02, 브랜치 home-order-1, 웹만 · DB·앱 버전·version.json·codemagic.yaml·Capacitor 변경 없음)
+- **순서만 바꿨다** — 섹션 내용·디자인·동작(검색·챔피언 격자·모두 보기)은 그대로. 순서는 `src/lib/homeLayout.js` `HOME_SECTIONS` 한 곳에서 정한다.
+- **전 → 후(위에서 아래)**: 전 = 닉네임 안내 · h1 「롤 상대법」 · 「전체 빌드 둘러보기」 줄(+ 빌드 수 알약) · 상대법 요청 · 내 챔피언 vs 단골 · **허브(제목·173개 배지·소개·검색창·격자·모두 보기)** · 많이 찾는 상대법 · 장인 · FAQ.
+  후 = **허브** · 닉네임 안내 · h1 · 링크 줄(+ 알약) · 상대법 요청 · 내 챔피언 vs 단골 · 많이 찾는 상대법 · 장인 · FAQ. (`HOME_SECTIONS = ['champions', 'title', 'requests', 'vsRegulars', 'matchups', 'influencers', 'faq']`, `title` = 닉네임 안내 + h1 + 링크 줄 한 덩어리)
+- **원본 HTML(`src/prerender/html.js` homePage)도 같은 순서**: 허브 → h1 → 링크 줄 → 단골 빈 자리 → 많이 찾는 상대법 → FAQ. (장인·상대법 요청은 원래 원본에 없다.)
+- **CLS 대응(허브가 맨 위라 아래 전체가 밀리기 쉬워서)**: ① 원본 HTML에 검색창 자리(`.pre-search` 64px)·격자를 화면의 접힌 4줄 높이(`.pre-grid` 377.6px, 링크는 HTML에 모두 남김)·「모두 보기」 자리(`.pre-more` 44px), 아이콘 자리 56→48px(화면과 같게). ② 화면이 상대법 수를 기다리는 동안(`Loading`) `.champ-hold`가 같은 높이를 미리 잡는다. 격자·검색·모두 보기 자체는 변경 없음.
+- **실측(운영 빌드 + 원본 HTML 교체 포함, 헤드리스 Chrome, 3회)**: 기존 순서 375 폭 0.24 · 390 0.23 · 430 0.21 · 1280 0.09 → 새 순서 0.000 · 0.000 · 0.01 · 0.000.
+- h1은 이제 허브 아래(첫 화면 맨 위는 허브 h2). 되돌리려면 `HOME_SECTIONS`에서 `'champions'`를 `'vsRegulars'` 뒤로 옮기고(`.pre-*`·`.champ-hold`는 그대로 둬도 무해) 원본 HTML 순서를 같이 되돌린다.
+- 시험 순서 기대값만 수정: `home157`·`homeHub`·`requests203`·`vsRegulars`·`prerender181`.
