@@ -54,7 +54,7 @@ const startGa = () => {
 
 // ---------------- 순서·제목 ----------------
 test('섹션 순서: 제목 줄 → 허브(챔피언별 롤 상대법 모음) → 많이 찾는 상대법 → 장인 → FAQ (HOME_SECTIONS 한 곳에서 정함), 소개 문장은 허브 아래 — 6-198: 「라인전 100프로 보장 빌드 top3」 없음', async () => {
-  expect(HOME_SECTIONS).toEqual(['requests', 'vsRegulars', 'champions', 'matchups', 'influencers', 'faq']); // [6-203] 맨 앞 상대법 요청 (092 전·요청 없음이면 안 그림 — 이 시험은 요청 기능을 켜지 않음)
+  expect(HOME_SECTIONS).toEqual(['champions', 'title', 'requests', 'vsRegulars', 'matchups', 'influencers', 'faq']); // [6-214] 허브 맨 위 → 제목 줄(닉네임 안내·h1·링크 줄) → 상대법 요청(092 전·요청 없음이면 안 그림) → … 
   inf('i-1', '페이커');
   start();
   const h1 = await screen.findByRole('heading', { level: 1, name: HOME_TITLE });
@@ -63,7 +63,7 @@ test('섹션 순서: 제목 줄 → 허브(챔피언별 롤 상대법 모음) �
   const faq = screen.getByRole('heading', { level: 2, name: '자주 묻는 질문' });
   expect(screen.queryByRole('heading', { name: /100프로 보장|top ?3/i })).toBeNull();
   expect(document.querySelector('.home-popular')).toBeNull();
-  const order = [h1, champ, infHead, faq];
+  const order = [champ, h1, infHead, faq]; // [6-214] 허브 → h1
   for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const lead = screen.getByText(HOME_LEAD);
   expect(champ.closest('section').contains(lead)).toBe(true);

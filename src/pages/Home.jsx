@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getChampions, onChampionsUpdate } from '../api/ddragon';
 import { getPublicBuildCount } from '../api/buildCount';
@@ -145,7 +145,7 @@ export default function Home() {
             )}
           </>
         ))}
-        {(loading || (champions && !order.ready)) && <Loading />}
+        {(loading || (champions && !order.ready)) && <div className="champ-hold"><Loading /></div>} {/* 6-214: 허브가 맨 위라, 격자가 뜰 때 아래가 밀리지 않게 접힌 격자(4줄 + 모두 보기) 높이를 미리 잡아 둔다 */}
         {error && <ErrorBox error={error} onRetry={retry} />}
       </section>
     ) : (
@@ -159,8 +159,8 @@ export default function Home() {
 
   // 6-157: 링크 줄 전체(알약 빼고)가 /builds 링크 — 링크를 줄 전체로 늘리고(.home-title-link::after), 알약은 그 위에 따로 있는 링크
   // 6-186: h1은 링크 줄 위 (원본 HTML src/prerender/html.js homePage와 같은 순서·class)
-  return (
-    <>
+  sections.title = (
+    <Fragment key="title">
       <NicknameNudge /> {/* 6-161: 닉네임 없는 정식 회원만 (홈에서는 Layout의 띠 대신) */}
       <h1 className="doc-title home-title">{HOME_TITLE}</h1>
       <div className="home-title-row">
@@ -170,7 +170,7 @@ export default function Home() {
         {buildCount === null && <span className="build-count-hold" aria-hidden="true" />}
         {buildCount > 0 && <BuildCountBadge count={buildCount} gaCta="home_pill" />}
       </div>
-      {HOME_SECTIONS.map((k) => sections[k])}
-    </>
+    </Fragment>
   );
+  return <>{HOME_SECTIONS.map((k) => sections[k])}</>;
 }

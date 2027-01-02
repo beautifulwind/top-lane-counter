@@ -111,7 +111,7 @@ test('검색창은 「상대 챔피언」 제목 바로 아래·격자 위에 �
   const grid = await waitFor(() => { const g = document.querySelector('.champ-grid'); expect(g).not.toBeNull(); return g; });
   expect(heading.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(search.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByRole('heading', { level: 1 }).compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(heading.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // [6-214] 허브가 맨 위, h1은 그 아래
   expect(screen.queryByRole('button', { name: '장인 찾기' })).toBeNull();
   expect([...document.querySelector('.topbar').querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['메뉴 열기']);
 });
