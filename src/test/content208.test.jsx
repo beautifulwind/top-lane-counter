@@ -14,7 +14,7 @@ import GuideArticle from '../pages/GuideArticle';
 import { GUIDES, GUIDE_DATE, GUIDE_PATHS, guideDescription, guideIntro, guideNeighbors, guidePath, parseGuide } from '../data/guides';
 import { articleJsonLd } from '../../scripts/prerender-static.mjs';
 import { buildSitemap } from '../../scripts/sitemap.mjs';
-import { FIXED } from '../../scripts/check-prerendered-text.mjs';
+import { FIXED, GUIDE_MIN } from '../../scripts/check-prerendered-text.mjs';
 
 const INDEX = readFileSync('index.html', 'utf8');
 const ENV = { VITE_SUPABASE_URL: 'https://db.test', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_x' };
@@ -38,22 +38,22 @@ const plain = (s) => s.replace(/\*\*/g, '').replace(/^- /gm, '');
 beforeEach(() => { resetPause(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const SHORT = new Set(['gank-response', 'teleport-usage', 'solo-kill-tempo', 'when-behind']); // 6-213
 // 운영자가 확정한 원문의 지문 — 글을 고치면 이 시험이 알려 준다 (의도한 수정이면 값을 같이 고친다)
 const SOURCE_SHA = {
-  'laning-basics': '75057ea78e8847a9cdb0df394f4cd18f456bddb71b56201c4187ee0e93fff330',
-  'rune-item-basics': 'a6bc898f4c0435bd39edbdf0f6a8f69f62c9c109f24bf7472f6d868a86da1eec',
-  'matchup-criteria': '43d45c93e537593c1a898c12877d81656040443310015290486dbb2ef7b37260',
-  'wave-hp-recall': 'a1b72ebbf2fa85253cc142aae97213ac6b4b7f920562678a309481b43fbebe5e',
-  'after-laning': '2548b52bdcdb9c6c75d7f4fce55a1b50b7bbb8f705a26edfcc31703aa7f2430a',
-  'gank-response': 'bfe4372ffe883baf68df67f83d2697c1cff431311b7684dbbd9cb181f47732a4',
-  'teleport-usage': '7aa313e550088f088d3c936043a3ac766519d56ca1bff01e2864328347b910fa',
-  'solo-kill-tempo': 'c4d2da44f7c4279bddb93eaec490f95d7ae81aaee6a55a4d12f349a6d5f21f07',
-  'when-behind': 'd22da7d6c0eb0f323288a5ebd7f189e7d039a15279c3c510ab714670583e0122',
+  'laning-basics': 'ed9a7f2aad29274e1f41123d1b1d1207528a678c199a4c97cd3c47a5c41f809e',
+  'rune-item-basics': 'db7a2954c92a446b7dbea65412e37a8a16a9a3827d3d89ddc17cd154669cb693',
+  'matchup-criteria': '2efa0dbc4548cd2a849ed6804731146787672069c7828ce8ab6ac35bac4d8b1c',
+  'wave-hp-recall': 'b72fac14ddb73c54f5194908efef4f2a3173c2dbd9f741ebf9b857f3fa604bd8',
+  'after-laning': '3db9234abb747edd895ae322d1cbed9f01529e58ffba085b4beb2bf3b72c24fc',
+  'gank-response': '9a0fb34e9190a7d63f3aafebb21f38db8b307f1e34a15ed091407ae8a034f7e1',
+  'teleport-usage': 'feee21141ba9242efd0c08527d0577e70d9dc16f52dbdec096a12c9e9f73335c',
+  'solo-kill-tempo': '993f4cd318e6c004a2ba6759d4ce09e842991f9d8d85aadbe9b5c9ff10e29eb9',
+  'when-behind': '9b2516890b5557f7619d0ce6311bfa5d4642927431f589915f9f5aa1dd1cb831',
+  'champion-pool': 'ef4729c437dca1adb2f3229d3d04a7cff1f74478fdbc666816662ca5bb277551',
 };
 
-test('글 9편(6-213: 6~9편 추가): 슬러그 순서·제목, 원문 지문, 글 데이터는 한 파일에서 읽는다', () => {
-  expect(GUIDES.map((g) => g.slug)).toEqual(['laning-basics', 'rune-item-basics', 'matchup-criteria', 'wave-hp-recall', 'after-laning', 'gank-response', 'teleport-usage', 'solo-kill-tempo', 'when-behind']);
+test('글 10편(6-213: 6~10편, 1~10편 보강 확정본): 슬러그 순서·제목, 원문 지문, 글 데이터는 한 파일에서 읽는다', () => {
+  expect(GUIDES.map((g) => g.slug)).toEqual(['laning-basics', 'rune-item-basics', 'matchup-criteria', 'wave-hp-recall', 'after-laning', 'gank-response', 'teleport-usage', 'solo-kill-tempo', 'when-behind', 'champion-pool']);
   expect(GUIDES.map((g) => g.title)).toEqual([
     '탑 라인 라인전 기본 원칙, 상대를 알면 절반은 이깁니다',
     '룬과 아이템, 많이 가는 걸 고르지 말고 상대에 맞게 고르세요',
@@ -64,6 +64,7 @@ test('글 9편(6-213: 6~9편 추가): 슬러그 순서·제목, 원문 지문, �
     '탑 텔레포트는 합류보다 라인 복귀에 쓰세요',
     '솔킬은 계산보다 기세에서 나옵니다',
     '크게 밀렸을 때는 혼자 버티지 말고 정글을 부르세요',
+    '탑 챔피언 풀, 많이 말고 손에 익는 2~3개를 고르세요',
   ]);
   for (const g of GUIDES) {
     if (SOURCE_SHA[g.slug]) expect(createHash('sha256').update(g.source).digest('hex'), g.slug).toBe(SOURCE_SHA[g.slug]);
@@ -112,17 +113,19 @@ test('글 끝: 상대법 보러 가기(홈의 챔피언 목록) + 이전/다음 
   ]);
   expect(guideNeighbors('laning-basics').prev).toBeNull();
   expect(guideNeighbors('after-laning').next.slug).toBe('gank-response'); // 6-213: 5편 다음에 6편
-  expect(guideNeighbors('when-behind').next).toBeNull();
+  expect(guideNeighbors('when-behind').next.slug).toBe('champion-pool'); // 6-213: 9편 다음에 10편
+  expect(guideNeighbors('champion-pool').next).toBeNull();
+  expect(guideNeighbors('champion-pool').prev.slug).toBe('when-behind');
   expect(guideNeighbors('gank-response').prev.slug).toBe('after-laning');
 });
 
-test('/guide 목록: 이용 가이드 본문은 그대로, 아래에 가이드 글 9편의 제목(링크)과 첫 문장', () => {
+test('/guide 목록: 이용 가이드 본문은 그대로, 아래에 가이드 글 10편의 제목(링크)과 첫 문장', () => {
   const doc = new DOMParser().parseFromString(renderToStaticMarkup(<MemoryRouter initialEntries={['/guide']}><Guide /></MemoryRouter>), 'text/html');
   const h2s = [...doc.querySelectorAll('h2')].map((h) => h.textContent);
   expect(h2s.at(-1)).toBe('가이드 글');
   expect(h2s[0]).toBe('1. 상대법 찾기');
   const items = [...doc.querySelectorAll('section:last-of-type li')];
-  expect(items).toHaveLength(9);
+  expect(items).toHaveLength(10);
   GUIDES.forEach((g, i) => {
     expect(items[i].querySelector('a').getAttribute('href')).toBe(guidePath(g.slug));
     expect(items[i].querySelector('a').textContent).toBe(g.title);
@@ -149,23 +152,23 @@ test('원본 HTML: h1·본문·고유 title/description·canonical·Article JSON
     for (const b of parseGuide(g.source)) {
       for (const t of b.t === 'ul' ? b.items : [b.text]) expect(main, `${g.slug}: ${t.slice(0, 12)}`).toContain(t);
     }
-    expect(main.replace(/\s/g, '').length).toBeGreaterThan(SHORT.has(g.slug) ? 400 : 500); // 6-213: 6~9편은 원문이 짧아 400자 넘게
+    expect(main.replace(/\s/g, '').length).toBeGreaterThan(GUIDE_MIN); // 6-213: 보강 확정본은 모두 점검 기준(GUIDE_MIN)을 넘는다
     const ld = JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent);
     expect(ld).toMatchObject({ '@type': 'Article', headline: g.title, datePublished: '2026-12-31', mainEntityOfPage: `${SITE_ORIGIN}${path}` });
-    expect(new Set(GUIDES.map((x) => guideDescription(x))).size).toBe(9); // 설명이 서로 다르다
+    expect(new Set(GUIDES.map((x) => guideDescription(x))).size).toBe(10); // 설명이 서로 다르다
   }
 });
 
-test('sitemap: 홈 · 정보 페이지 3개 다음에 가이드 글 9개, 글 주소는 모두 한 번씩', () => {
+test('sitemap: 홈 · 정보 페이지 3개 다음에 가이드 글 10개, 글 주소는 모두 한 번씩', () => {
   const { xml } = buildSitemap([{ target_champion: 'Aatrox', counter_champion: 'Jax' }]);
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  expect(locs.slice(4, 13)).toEqual(GUIDE_PATHS.map((p) => `${SITE_ORIGIN}${p}`));
-  expect(GUIDE_PATHS).toHaveLength(9);
+  expect(locs.slice(4, 14)).toEqual(GUIDE_PATHS.map((p) => `${SITE_ORIGIN}${p}`));
+  expect(GUIDE_PATHS).toHaveLength(10);
   const file = readFileSync('public/sitemap.xml', 'utf8');
   for (const p of GUIDE_PATHS) expect(file).toContain(`<loc>${SITE_ORIGIN}${p}</loc>`);
 });
 
-test('크롤러가 닿는 길: 푸터 → /guide → 글 9편 → 서로·목록', () => {
+test('크롤러가 닿는 길: 푸터 → /guide → 글 10편 → 서로·목록', () => {
   const footer = readFileSync('src/components/Layout.jsx', 'utf8') + readFileSync('src/lib/infoPages.js', 'utf8');
   expect(footer).toContain("['/guide', '이용 가이드']");
   const list = renderToStaticMarkup(<MemoryRouter initialEntries={['/guide']}><Guide /></MemoryRouter>);
@@ -207,8 +210,7 @@ test('폴백(조회 실패 때 최소 본문) 응답은 Cache-Control: no-store,
   expect(readFileSync('src/prerender/handler.js', 'utf8').match(/noStore/g)).toHaveLength(3);
 });
 
-test('배포 뒤 점검: /guide/laning-basics(500자)·/guide/gank-response(6-213, 500자, 실측 592자)가 대표 주소에 들어 있다', () => {
-  expect(FIXED).toContainEqual(['/guide/laning-basics', 500]);
-  expect(FIXED).toContainEqual(['/guide/gank-response', 500]);
-  for (const path of GUIDE_PATHS) expect(html(path).replace(/<[^>]+>/g, '').replace(/\s/g, '').length, path).toBeGreaterThan(SHORT.has(path.split('/').pop()) ? 400 : 500);
+test('배포 뒤 점검: /guide/laning-basics·/guide/gank-response·/guide/champion-pool(6-213, 기준 GUIDE_MIN)이 대표 주소에 들어 있고 모든 글이 기준을 넘는다', () => {
+  for (const slug of ['laning-basics', 'gank-response', 'champion-pool']) expect(FIXED).toContainEqual([`/guide/${slug}`, GUIDE_MIN]);
+  for (const path of GUIDE_PATHS) expect(html(path).replace(/<[^>]+>/g, '').replace(/\s/g, '').length, path).toBeGreaterThan(GUIDE_MIN);
 });

@@ -1,4 +1,4 @@
-// SPEC 6-207: 배포 뒤 점검 — 대표 페이지 20개의 원본 HTML(자바스크립트를 실행하기 전 글)을 하나씩 차례로 받아,
+// SPEC 6-207: 배포 뒤 점검 — 대표 페이지 23개의 원본 HTML(자바스크립트를 실행하기 전 글)을 하나씩 차례로 받아,
 // 본문(<main>) 글자 수(공백 빼고)가 기준 이상인지 본다. 빈 껍데기(0자)로 오면 실패로 끝난다. 없는 주소는 404인지도 본다.
 // 첫 시도가 모자라면 2초 뒤 한 번 더 받아 보고, 그때 괜찮으면 경고만 남긴다.
 // 사용: node scripts/check-prerendered-text.mjs [https://topsinbyeongja.com]
@@ -7,9 +7,12 @@ import { pathToFileURL } from 'node:url';
 export const DEFAULT_BASE = 'https://topsinbyeongja.com';
 export const NOT_FOUND_PATH = '/this-page-does-not-exist-207';
 
+/** 가이드 글 본문(<main>) 기준 (공백 빼고) — 6-213 보강 확정본 1~10편의 실측 최소치(GUIDE_MEASURED_MIN)의 80% 남짓. 글 한 편이 통째로 빠지거나 빈 껍데기로 오면 걸린다 */
+export const GUIDE_MIN = 540;
+
 /** 주소마다 기준 글자 수 (공백 빼고). 챔피언·상대법은 sitemap에서 앞쪽 5개씩 더한다 */
 export const FIXED = [
-  ['/', 300], ['/about', 700], ['/guide', 700], ['/contact', 600], ['/guide/laning-basics', 500], ['/guide/gank-response', 500], ['/privacy', 5000], ['/terms', 3000],
+  ['/', 300], ['/about', 700], ['/guide', 700], ['/contact', 600], ['/guide/laning-basics', GUIDE_MIN], ['/guide/gank-response', GUIDE_MIN], ['/guide/champion-pool', GUIDE_MIN], ['/privacy', 5000], ['/terms', 3000],
   ['/builds', 150], ['/influencers', 120], ['/board', 120],
 ];
 export const CHAMPION_MIN = 40; // sitemap에는 상대법 2개 이상(6-209)인 챔피언만 있다 — 실측 최소 60자 남짓 (빈 껍데기는 0자)
