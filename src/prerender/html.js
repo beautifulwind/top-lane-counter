@@ -63,12 +63,15 @@ export function homePage(counts, champs, popular = null) {
     jsonLd: homeJsonLd(SITE_NAME, SITE_SEO_NAME),
     // 6-207: 목록을 못 받아도 빈 껍데기 대신 제목·안내·FAQ와 길잡이 링크는 넣는다
     body: rows.length === 0 ? `<h1 class="doc-title home-title">${esc(HOME_H1)}</h1><p class="lead home-champ-lead">${esc(HOME_LEAD)}</p><p class="empty">${esc(LOAD_FAILED)}</p>${hubLinks(GUIDE_LINKS)}${faqHtml()}`
-      : `<h1 class="doc-title home-title">${esc(HOME_H1)}</h1>`
+      // 6-214: 화면(HOME_SECTIONS)과 같은 순서 — 허브(제목·소개·격자) → h1 → 링크 줄 → 단골 빈 자리 → 많이 찾는 상대법 → FAQ
+      : `<section class="section">${sectionHead(HOME_HUB_TITLE)}`
+      + `<p class="lead home-champ-lead">${esc(HOME_LEAD)}</p>`
+      + '<div class="pre-search" aria-hidden="true"></div>' // 6-214: 화면의 검색창 자리 (허브가 맨 위라 화면으로 바뀔 때 아래가 밀리지 않게)
+      + `<ul class="champ-grid pre-grid">${rows.map(([id]) => `<li><a href="/champion/${esc(id)}" class="champ-cell"><i class="pre-icon"></i><span>${esc(champs.get(id).name)}</span></a></li>`).join('')}</ul>`
+      + '<div class="pre-more" aria-hidden="true"></div></section>' // 격자는 화면처럼 4줄 높이만 보이고(링크는 HTML에 모두 있다), 「모두 보기」 자리
+      + `<h1 class="doc-title home-title">${esc(HOME_H1)}</h1>`
       + `<div class="home-title-row"><a href="/builds" class="home-title-link">${esc(HOME_BUILDS_LINK)}</a><span class="build-count-hold" aria-hidden="true"></span></div>`
       + REGULARS_HOLD
-      + `<section class="section">${sectionHead(HOME_HUB_TITLE)}`
-      + `<p class="lead home-champ-lead">${esc(HOME_LEAD)}</p>`
-      + `<ul class="champ-grid">${rows.map(([id]) => `<li><a href="/champion/${esc(id)}" class="champ-cell"><i class="pre-icon"></i><span>${esc(champs.get(id).name)}</span></a></li>`).join('')}</ul></section>`
       + (matchups.length ? `<section class="section home-matchups" aria-labelledby="home-matchups-title">${sectionHead(HOME_MATCHUPS_TITLE, 'home-matchups-title')}${hubLinks(matchups)}</section>` : '')
       + faqHtml(),
   };
@@ -229,7 +232,7 @@ export const notFoundPage = () => ({
 
 // 로그인 기록이 있으면(Supabase 기본 저장 이름 sb-…-auth-token) 본문을 숨기고 예전처럼 「불러오는 중…」: 차단한 사람의 글이 잠깐 보이지 않게
 export const SESSION_SCRIPT = "try{for(var i=0;i<localStorage.length;i++)if(/^sb-.+-auth-token$/.test(localStorage.key(i))){document.documentElement.classList.add('has-session');break}}catch(e){}";
-const STYLE = '.has-session [data-prerender]{display:none}html:not(.has-session) #root>p{display:none}.pre-icon{display:block;width:56px;height:56px;border-radius:12px;background:var(--placeholder)}';
+const STYLE = '.has-session [data-prerender]{display:none}html:not(.has-session) #root>p{display:none}.pre-icon{display:block;width:48px;height:48px;border-radius:12px;background:var(--placeholder)}.pre-search{height:64px}.pre-grid{max-height:377.6px;overflow:hidden}.pre-more{height:44px;margin-top:12px}';
 
 // 뒤로 가기·로고는 자리만 (화면이 그릴 때 사이트 이름이 옆으로 밀리지 않게)
 // 6-207: 푸터(정보 페이지 링크 5개 + Riot 비보증 고지)도 화면(Layout)과 같은 모양으로 넣는다

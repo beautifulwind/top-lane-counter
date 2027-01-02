@@ -49,7 +49,7 @@ test('규칙: 「N명이 기다려요」, 「12월 3일 요청」(한국 시간)
   expect(isMissingRequests({ code: '42883', message: 'function public.request_build(text, text) does not exist' })).toBe(true);
   expect(isMissingRequests({ code: '42501', message: 'permission denied for function request_build' })).toBe(false);
   expect(isMissingRequests({ code: 'PGRST202', message: 'Could not find the function public.rate_build' })).toBe(false);
-  expect(HOME_SECTIONS[0]).toBe('requests');
+  expect(HOME_SECTIONS.indexOf('requests')).toBe(2); // [6-214] 허브·제목 줄 다음 (허브가 맨 위)
 });
 
 // ---------------- 홈 섹션 ----------------
