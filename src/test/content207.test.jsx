@@ -326,7 +326,7 @@ test('배포 뒤 점검: 대표 20개 주소를 차례로 받아 <main> 글자 �
     return new Response(`<main>${'가'.repeat(path === '/terms' ? 10 : 6000)}</main>`);
   });
   const result = await checkPrerenderedText(SITE_ORIGIN, { fetch, log: () => {}, wait: async () => {} });
-  expect(result.checked).toBe(21); // [6-208] /guide/laning-basics 추가
+  expect(result.checked).toBe(23); // [6-208] /guide/laning-basics, [6-213] /guide/gank-response·/guide/champion-pool 추가
   expect(maxInFlight).toBe(1); // 하나씩 차례로
   expect(result.failures).toEqual(['/terms: 200 10자 (기준 3000자), 4번 시도, 폴백 아님']);
   expect(seen.filter((p) => p === '/terms')).toHaveLength(1 + 1 + 3); // 워밍업 1 + 첫 시도 1 + 다시 받기 3
