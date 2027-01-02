@@ -3567,3 +3567,9 @@ RLS 원칙:
 - **광고**: index.html에는 애드센스 소유 확인 메타 태그만, 광고 스크립트 없음(adsenseMeta 시험). 빌드된 앱 파일에도 없음.
 - **챔피언 요약본**(16.23.1): 처음 그리기용. 새 패치·새 챔피언은 앱이 Data Dragon에서 받아 더하므로 27.1 때 앱을 다시 낼 필요는 없다(docs/patch-checklist.md).
 - 출시 노트 초안 `docs/release-notes-1.6.0.md`. `appUpdate` 시험은 저장소 버전 검사만 1.6.0·versionCode ≥ 13으로, version.json 기대값(1.5.3)은 그대로.
+
+### 6-213. 가이드 글 4편 추가 — 6~9편 (2027-01-02, 브랜치 content-3, 웹만 · DB·앱 변경 없음) — 애드센스 재신청(1월 말) 준비
+- `src/data/guides.js` GUIDES 맨 뒤에 운영자 확정본(2026-12-31) 4편을 **한 글자도 고치지 않고** 추가: 6편 `/guide/gank-response`, 7편 `/guide/teleport-usage`, 8편 `/guide/solo-kill-tempo`, 9편 `/guide/when-behind`. 화면·원본 HTML(프리렌더 static.json)·Article JSON-LD·canonical·sitemap·`/guide` 목록·이전/다음 글은 1~5편과 같은 코드가 배열을 읽어 자동 처리(코드 변경 없음). 작성일은 확정일과 같은 `GUIDE_DATE` 하나(2026-12-31).
+- 글 안의 다른 편 언급(8편의 「6편」, 9편의 「4편」)은 원문 글자로만 두고 링크는 만들지 않았다. 5편 → 6편 → … → 9편 순서로 이전/다음 글이 이어지고, `/guide` 목록에 9편이 모두 나온다(푸터 → /guide → 글 9편 → 서로·목록 시험).
+- 배포 뒤 점검 `check-prerendered-text.mjs` FIXED에 `/guide/gank-response` 추가(21 → 22개 주소). **기준은 500자**: 요청은 700자였으나 실측 본문(`<main>`)이 592자(글 본문 486자)라 700을 넘지 못해, 원문을 늘리지 않고 1편(727자 실측, 기준 500)과 같은 500으로 뒀다.
+- 시험: 원문 지문(SHA) 4개 추가, 슬러그·제목 9편, 목록 9개, sitemap 9개, 새 글은 400자 넘게(원문이 짧음), meta description 하한 90 → 80(7편 83자), `tone.test.js` 허용 끝말에 「되세요·쓰세요·밀어붙이세요·부르세요·요청하세요·피하세요·되살리세요」 추가. 대체 `public/sitemap.xml`에 새 주소 4줄 추가(상대법 줄은 그대로).

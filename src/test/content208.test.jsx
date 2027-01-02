@@ -38,6 +38,7 @@ const plain = (s) => s.replace(/\*\*/g, '').replace(/^- /gm, '');
 beforeEach(() => { resetPause(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
+const SHORT = new Set(['gank-response', 'teleport-usage', 'solo-kill-tempo', 'when-behind']); // 6-213
 // 운영자가 확정한 원문의 지문 — 글을 고치면 이 시험이 알려 준다 (의도한 수정이면 값을 같이 고친다)
 const SOURCE_SHA = {
   'laning-basics': '75057ea78e8847a9cdb0df394f4cd18f456bddb71b56201c4187ee0e93fff330',
@@ -45,16 +46,24 @@ const SOURCE_SHA = {
   'matchup-criteria': '43d45c93e537593c1a898c12877d81656040443310015290486dbb2ef7b37260',
   'wave-hp-recall': 'a1b72ebbf2fa85253cc142aae97213ac6b4b7f920562678a309481b43fbebe5e',
   'after-laning': '2548b52bdcdb9c6c75d7f4fce55a1b50b7bbb8f705a26edfcc31703aa7f2430a',
+  'gank-response': 'bfe4372ffe883baf68df67f83d2697c1cff431311b7684dbbd9cb181f47732a4',
+  'teleport-usage': '7aa313e550088f088d3c936043a3ac766519d56ca1bff01e2864328347b910fa',
+  'solo-kill-tempo': 'c4d2da44f7c4279bddb93eaec490f95d7ae81aaee6a55a4d12f349a6d5f21f07',
+  'when-behind': 'd22da7d6c0eb0f323288a5ebd7f189e7d039a15279c3c510ab714670583e0122',
 };
 
-test('글 5편: 슬러그 순서·제목, 원문 지문, 글 데이터는 한 파일에서 읽는다', () => {
-  expect(GUIDES.map((g) => g.slug)).toEqual(['laning-basics', 'rune-item-basics', 'matchup-criteria', 'wave-hp-recall', 'after-laning']);
+test('글 9편(6-213: 6~9편 추가): 슬러그 순서·제목, 원문 지문, 글 데이터는 한 파일에서 읽는다', () => {
+  expect(GUIDES.map((g) => g.slug)).toEqual(['laning-basics', 'rune-item-basics', 'matchup-criteria', 'wave-hp-recall', 'after-laning', 'gank-response', 'teleport-usage', 'solo-kill-tempo', 'when-behind']);
   expect(GUIDES.map((g) => g.title)).toEqual([
     '탑 라인 라인전 기본 원칙, 상대를 알면 절반은 이깁니다',
     '룬과 아이템, 많이 가는 걸 고르지 말고 상대에 맞게 고르세요',
     '상성은 알아보면 되고, 중요한 건 그다음입니다',
     '웨이브는 정해 놓고 밀고 당기세요',
     '라인전이 끝나면 탑의 진짜 역할이 시작됩니다',
+    '갱이 오면 피하기만 하지 말고, 둘 다 잡아서 주인공이 되세요',
+    '탑 텔레포트는 합류보다 라인 복귀에 쓰세요',
+    '솔킬은 계산보다 기세에서 나옵니다',
+    '크게 밀렸을 때는 혼자 버티지 말고 정글을 부르세요',
   ]);
   for (const g of GUIDES) {
     if (SOURCE_SHA[g.slug]) expect(createHash('sha256').update(g.source).digest('hex'), g.slug).toBe(SOURCE_SHA[g.slug]);
@@ -102,16 +111,18 @@ test('글 끝: 상대법 보러 가기(홈의 챔피언 목록) + 이전/다음 
     ['가이드 글 목록', '/guide'],
   ]);
   expect(guideNeighbors('laning-basics').prev).toBeNull();
-  expect(guideNeighbors('after-laning').next).toBeNull();
+  expect(guideNeighbors('after-laning').next.slug).toBe('gank-response'); // 6-213: 5편 다음에 6편
+  expect(guideNeighbors('when-behind').next).toBeNull();
+  expect(guideNeighbors('gank-response').prev.slug).toBe('after-laning');
 });
 
-test('/guide 목록: 이용 가이드 본문은 그대로, 아래에 가이드 글 5편의 제목(링크)과 첫 문장', () => {
+test('/guide 목록: 이용 가이드 본문은 그대로, 아래에 가이드 글 9편의 제목(링크)과 첫 문장', () => {
   const doc = new DOMParser().parseFromString(renderToStaticMarkup(<MemoryRouter initialEntries={['/guide']}><Guide /></MemoryRouter>), 'text/html');
   const h2s = [...doc.querySelectorAll('h2')].map((h) => h.textContent);
   expect(h2s.at(-1)).toBe('가이드 글');
   expect(h2s[0]).toBe('1. 상대법 찾기');
   const items = [...doc.querySelectorAll('section:last-of-type li')];
-  expect(items).toHaveLength(5);
+  expect(items).toHaveLength(9);
   GUIDES.forEach((g, i) => {
     expect(items[i].querySelector('a').getAttribute('href')).toBe(guidePath(g.slug));
     expect(items[i].querySelector('a').textContent).toBe(g.title);
@@ -130,7 +141,7 @@ test('원본 HTML: h1·본문·고유 title/description·canonical·Article JSON
     expect(doc.title).toBe(`${g.title} - 탑신병자`);
     const desc = doc.querySelector('meta[name="description"]').getAttribute('content');
     expect(desc).toBe(guideDescription(g));
-    expect(desc.length).toBeGreaterThanOrEqual(90);
+    expect(desc.length).toBeGreaterThanOrEqual(80); // 6-213: 7편(teleport-usage)은 첫 두 문장이 150자를 넘어 83자
     expect(desc.length).toBeLessThanOrEqual(150);
     expect(doc.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(`${SITE_ORIGIN}${path}`);
     expect(doc.querySelector('#root main h1').textContent).toBe(g.title);
@@ -138,23 +149,23 @@ test('원본 HTML: h1·본문·고유 title/description·canonical·Article JSON
     for (const b of parseGuide(g.source)) {
       for (const t of b.t === 'ul' ? b.items : [b.text]) expect(main, `${g.slug}: ${t.slice(0, 12)}`).toContain(t);
     }
-    expect(main.replace(/\s/g, '').length).toBeGreaterThan(500);
+    expect(main.replace(/\s/g, '').length).toBeGreaterThan(SHORT.has(g.slug) ? 400 : 500); // 6-213: 6~9편은 원문이 짧아 400자 넘게
     const ld = JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent);
     expect(ld).toMatchObject({ '@type': 'Article', headline: g.title, datePublished: '2026-12-31', mainEntityOfPage: `${SITE_ORIGIN}${path}` });
-    expect(new Set(GUIDES.map((x) => guideDescription(x))).size).toBe(5); // 설명이 서로 다르다
+    expect(new Set(GUIDES.map((x) => guideDescription(x))).size).toBe(9); // 설명이 서로 다르다
   }
 });
 
-test('sitemap: 홈 · 정보 페이지 3개 다음에 가이드 글 5개, 글 주소는 모두 한 번씩', () => {
+test('sitemap: 홈 · 정보 페이지 3개 다음에 가이드 글 9개, 글 주소는 모두 한 번씩', () => {
   const { xml } = buildSitemap([{ target_champion: 'Aatrox', counter_champion: 'Jax' }]);
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  expect(locs.slice(4, 9)).toEqual(GUIDE_PATHS.map((p) => `${SITE_ORIGIN}${p}`));
-  expect(GUIDE_PATHS).toHaveLength(5);
+  expect(locs.slice(4, 13)).toEqual(GUIDE_PATHS.map((p) => `${SITE_ORIGIN}${p}`));
+  expect(GUIDE_PATHS).toHaveLength(9);
   const file = readFileSync('public/sitemap.xml', 'utf8');
   for (const p of GUIDE_PATHS) expect(file).toContain(`<loc>${SITE_ORIGIN}${p}</loc>`);
 });
 
-test('크롤러가 닿는 길: 푸터 → /guide → 글 5편 → 서로·목록', () => {
+test('크롤러가 닿는 길: 푸터 → /guide → 글 9편 → 서로·목록', () => {
   const footer = readFileSync('src/components/Layout.jsx', 'utf8') + readFileSync('src/lib/infoPages.js', 'utf8');
   expect(footer).toContain("['/guide', '이용 가이드']");
   const list = renderToStaticMarkup(<MemoryRouter initialEntries={['/guide']}><Guide /></MemoryRouter>);
@@ -196,7 +207,8 @@ test('폴백(조회 실패 때 최소 본문) 응답은 Cache-Control: no-store,
   expect(readFileSync('src/prerender/handler.js', 'utf8').match(/noStore/g)).toHaveLength(3);
 });
 
-test('배포 뒤 점검: /guide/laning-basics가 대표 주소(500자 이상)에 들어 있다', () => {
+test('배포 뒤 점검: /guide/laning-basics(500자)·/guide/gank-response(6-213, 500자, 실측 592자)가 대표 주소에 들어 있다', () => {
   expect(FIXED).toContainEqual(['/guide/laning-basics', 500]);
-  for (const path of GUIDE_PATHS) expect(html(path).replace(/<[^>]+>/g, '').replace(/\s/g, '').length, path).toBeGreaterThan(500);
+  expect(FIXED).toContainEqual(['/guide/gank-response', 500]);
+  for (const path of GUIDE_PATHS) expect(html(path).replace(/<[^>]+>/g, '').replace(/\s/g, '').length, path).toBeGreaterThan(SHORT.has(path.split('/').pop()) ? 400 : 500);
 });
